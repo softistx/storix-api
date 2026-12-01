@@ -637,7 +637,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    # The pulsarix widget's project key and identity secret, provisioned on
+    # the host (mode 0600, never committed). Optional: without it the UI
+    # starts with no widget.
+    env_file:
+      - path: pulsarix.env
+        required: false
     environment:
+      PULSARIX_API_BASE: https://pulsarix.softistx.com
       NODE_ENV: production
       PORT: "3000"
       STORIX_API_URL: http://${STACK_PREFIX:+${STACK_PREFIX}-}storix-api:3000/graphql

@@ -51,6 +51,10 @@ One job at a time, and each new `jobs` container runs all three once at start (t
 
 storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). Build the widget on the host before `up --ui` (`bun run build` in `storix-widget`); a missing folder fails `up` (the mount never creates it empty). storix-ui must read `WIDGET_DIST_DIR` for this to serve anything (it has no such route yet).
 
+## Pulsarix widget environment
+
+The `ui` service loads `deploy/pulsarix.env` through `env_file` (`required: false`, so the UI starts with no widget when the file is absent). The pulsarix session provisions this file on the host. It is mode 0600 and is never committed (it is git-ignored). It holds two variables: `PULSARIX_PROJECT_KEY` and `PULSARIX_IDENTITY_SECRET`. The compose file sets `PULSARIX_API_BASE` (`https://pulsarix.softistx.com`) itself. Never paste the values into the repository, a PR or a log.
+
 ## First deploy
 
 ```sh
