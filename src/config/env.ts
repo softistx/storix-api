@@ -1,7 +1,8 @@
 import { defineEnv } from "@softistx/alxia-env";
 import { z } from "zod";
+import { mailEnv } from "./mail-env";
 
-const production = Bun.env.NODE_ENV === "production";
+export const production = Bun.env.NODE_ENV === "production";
 
 // A comma separated list; an empty value is unset.
 const trustedProxies = z
@@ -44,10 +45,6 @@ const unsetIfEmpty = z
   .string()
   .transform((value) => value || undefined)
   .optional();
-
-const smtpUrl = z
-  .string()
-  .regex(/^smtps?:\/\/[^/]/, "not an smtp:// or smtps:// URL");
 
 const flag = z.preprocess(
   (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
@@ -147,9 +144,7 @@ export const env = defineEnv({
   ),
   // MAIL_FROM: the address every mail is sent from.
   MAIL_FROM: inProduction(z.email(), "noreply@storix.test"),
-  // MAIL_URL: the SMTP server mails leave through. Required in production;
-  // unset elsewhere, mails are printed to the console.
-  MAIL_URL: orUnset(smtpUrl),
+  ...mailEnv(production),
   // TOTP_KEYS: the sealing keys of the accounts' TOTP secrets. Required in
   // production; a development key stands in elsewhere.
   TOTP_KEYS: inProduction(totpKeys, `dev:${devTotpKey}`),

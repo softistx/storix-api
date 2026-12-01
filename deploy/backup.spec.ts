@@ -31,6 +31,19 @@ describe("backupProblems", () => {
     expect(problems.join()).toContain("BACKUP_S3_BUCKET");
     expect(problems.join()).toContain("BACKUP_S3_SECRET_KEY");
   });
+  test("BACKUP_ALERT_TO needs an smtp MAIL_URL", () => {
+    expect(backupProblems({ ...ok, BACKUP_ALERT_TO: "ops@x.test" })).toEqual([
+      "BACKUP_ALERT_TO mails over SMTP: set MAIL_URL (smtp:// or smtps://)",
+    ]);
+    expect(
+      backupProblems({
+        ...ok,
+        BACKUP_ALERT_TO: "ops@x.test",
+        MAIL_URL: "smtp://u:p@bumail:587",
+      }),
+    ).toEqual([]);
+    expect(backupProblems({ ...ok, BACKUP_ALERT_TO: "" })).toEqual([]);
+  });
   test("MONGO_BACKUP_PASSWORD is required and must be URL safe", () => {
     const { MONGO_BACKUP_PASSWORD: _, ...without } = ok;
     expect(backupProblems(without)).toEqual([

@@ -1,7 +1,7 @@
 import { bucket } from "./config/bucket";
 import { closeDatabases } from "./config/db";
 import { env } from "./config/env";
-import { serverMailer } from "./config/mailer";
+import { serverMailer, startMailer } from "./config/mailer";
 import { appRedis, closeQueues } from "./config/redis";
 import { startMailsWorker } from "./workers/mails";
 import { startRenditionsWorker } from "./workers/renditions";
@@ -21,7 +21,8 @@ if (bucket === undefined) {
 }
 startRenditionsWorker(appRedis, bucket);
 console.log("renditions worker started");
-startMailsWorker(appRedis, serverMailer(env.MAIL_URL), env.MAIL_FROM);
+await startMailer();
+startMailsWorker(appRedis, serverMailer(), env.MAIL_FROM);
 console.log("mails worker started");
 
 let stopping = false;

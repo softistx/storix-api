@@ -6,5 +6,8 @@ build
 .env
 .env.local
 generated
+
+# The bumail service key of deploy/ (docs/deployment.md, "Mail"): never committed.
+deploy/secrets/
 # Provisioned on the host by the pulsarix session (widget project key)
 deploy/pulsarix.env

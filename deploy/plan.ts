@@ -21,7 +21,6 @@ export const REQUIRED = [
   "AUDIT_IP_KEY",
   "CONTACT_EMAIL",
   "MAIL_FROM",
-  "MAIL_URL",
 ] as const;
 
 /** Passwords that sit in a URL: no character that needs escaping there. */
@@ -104,8 +103,9 @@ export function deploySteps(input: {
     },
     {
       name: "network",
-      detail: "the external docker network `proxy` exists",
-      command: "docker network inspect proxy",
+      detail:
+        "the external docker networks `proxy` and `bumail-internal` exist",
+      command: "docker network inspect proxy bumail-internal",
     },
   ];
   if (options.noPull) {

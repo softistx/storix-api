@@ -7,6 +7,7 @@ const base = {
   MONGO_URI: "mongodb://localhost:27017",
   UI_ORIGIN: "https://storix.test",
   MAIL_FROM: "noreply@storix.test",
+  MAIL_TRANSPORT: "smtp",
   MAIL_URL: "smtp://localhost:1025",
   REDIS_URL: "redis://localhost:6379",
   TRUSTED_PROXIES: "10.0.0.0/8",
@@ -15,7 +16,7 @@ const base = {
   TOTP_KEYS: "k1:c3RvcmF4LXNwZWMtdG90cC1rZXktMzItYnl0ZXMhISE",
 };
 
-async function load(overrides: Record<string, string | undefined>) {
+async function load(overrides: Record<string, string | undefined>, print = "") {
   const env: Record<string, string> = {
     PATH: process.env["PATH"] ?? "",
     HOME: process.env["HOME"] ?? "",
@@ -24,14 +25,20 @@ async function load(overrides: Record<string, string | undefined>) {
     if (value !== undefined) env[key] = value;
   }
   const proc = Bun.spawn(
-    ["bun", "--no-env-file", "-e", 'await import("./src/config/env")'],
+    [
+      "bun",
+      "--no-env-file",
+      "-e",
+      `const { env } = await import("./src/config/env"); ${print}`,
+    ],
     { cwd: `${import.meta.dir}/../..`, env, stdout: "pipe", stderr: "pipe" },
   );
-  const [stderr, code] = await Promise.all([
+  const [stderr, stdout, code] = await Promise.all([
     new Response(proc.stderr).text(),
+    new Response(proc.stdout).text(),
     proc.exited,
   ]);
-  return { code, stderr };
+  return { code, stderr, stdout: stdout.trim() };
 }
 
 describe("env in production", () => {
@@ -42,7 +49,6 @@ describe("env in production", () => {
   for (const name of [
     "UI_ORIGIN",
     "MAIL_FROM",
-    "MAIL_URL",
     "REDIS_URL",
     "TRUSTED_PROXIES",
     "API_PROXY_SECRET",
@@ -54,6 +60,17 @@ describe("env in production", () => {
       expect(stderr).toContain(name);
     });
   }
+
+  test("MAIL_TRANSPORT is api or smtp, smtp by default, bumail an alias of api", async () => {
+    const show = "console.log(env.MAIL_TRANSPORT)";
+    expect((await load({ MAIL_TRANSPORT: "carrier-pigeon" })).code).not.toBe(0);
+    expect((await load({ MAIL_TRANSPORT: undefined }, show)).stdout).toBe(
+      "smtp",
+    );
+    expect((await load({ MAIL_TRANSPORT: "api" }, show)).stdout).toBe("api");
+    expect((await load({ MAIL_TRANSPORT: "bumail" }, show)).stdout).toBe("api");
+    expect((await load({ MAIL_URL: "http://x" })).code).not.toBe(0);
+  });
 
   test("AUDIT_IP_KEY needs at least 32 characters", async () => {
     const short = await load({ AUDIT_IP_KEY: "k".repeat(31) });

@@ -8,11 +8,8 @@ import {
   queuedSender,
 } from "../modules/notifications/public";
 import { env } from "./env";
-import { serverMailer } from "./mailer";
+import { lazyMailer } from "./mailer";
 import { appRedis } from "./redis";
-
-// The mailer of the server's notification mails, shared by every request.
-const defaultMailer = serverMailer(env.MAIL_URL);
 
 // The notifier an app runs: the notifications module's, over the identity
 // (recipients' addresses and languages), the translations (the mail texts) and
@@ -28,7 +25,7 @@ export function notifierOf(
     accounts: identity.accounts,
     send: queue
       ? queuedSender(queue)
-      : directSender(mailer ?? defaultMailer, env.MAIL_FROM),
+      : directSender(mailer ?? lazyMailer(), env.MAIL_FROM),
     text: (language, key, params) =>
       translations ? translations.text(language, key, params) : key,
   });
