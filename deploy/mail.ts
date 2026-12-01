@@ -25,16 +25,19 @@ export function mailKeyPath(
   return file ? resolve(deployDir, file) : undefined;
 }
 
+/** The uid of the image's `bun` user: the key file must belong to it to be readable in the container. */
+export const MAIL_KEY_UID = 1000;
+
 /**
  * What is wrong with the mail settings and the key file. `key` is what the
  * caller found at `mailKeyPath` (nothing is read here, and never its content):
  * the key file matters only with the api transport, where it must be named by
- * MAIL_API_KEY_FILE and exist with mode 600 or 400; with smtp (the default),
+ * MAIL_API_KEY_FILE and exist with mode 600 or 400, owned by uid 1000; with smtp (the default),
  * MAIL_URL is required instead and the key file is not looked at.
  */
 export function mailProblems(
   values: Record<string, string>,
-  key: { exists: boolean; mode: number },
+  key: { exists: boolean; mode: number; uid?: number },
 ): string[] {
   if (mailTransportOf(values) === "smtp") {
     const url = values["MAIL_URL"];
@@ -51,7 +54,12 @@ export function mailProblems(
     return [
       `${where} is missing: the bumail service key, mode 600 (docs/deployment.md, "Mail")`,
     ];
-  return key.mode === 0o600 || key.mode === 0o400
-    ? []
-    : [`${where} has mode ${key.mode.toString(8)}: chmod 600`];
+  const problems: string[] = [];
+  if (key.mode !== 0o600 && key.mode !== 0o400)
+    problems.push(`${where} has mode ${key.mode.toString(8)}: chmod 600`);
+  if (key.uid !== undefined && key.uid !== MAIL_KEY_UID)
+    problems.push(
+      `${where} is owned by uid ${key.uid}, not ${MAIL_KEY_UID} (the image's bun user): chown ${MAIL_KEY_UID}:${MAIL_KEY_UID} (docs/deployment.md, "Mail")`,
+    );
+  return problems;
 }

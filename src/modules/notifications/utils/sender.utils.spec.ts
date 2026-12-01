@@ -37,6 +37,22 @@ describe("the senders of a prepared mail", () => {
   });
 
   test("a mailer that fails makes the handler throw, so the queue retries", async () => {
+    for (const code of ["UNAUTHENTICATED", "SEND_DOMAIN_UNVERIFIED"]) {
+      const config = {
+        send: async () => {
+          throw new MailRefused("no", { cause: { code } });
+        },
+      } as never;
+      await expect(
+        mailsHandler(
+          config,
+          "noreply@storix.test",
+        )({
+          data: mail,
+          id: "n",
+        } as never),
+      ).rejects.toBeInstanceOf(MailRefused);
+    }
     const failing = {
       send: async () => {
         throw new Error("smtp down");
@@ -58,7 +74,7 @@ describe("the senders of a prepared mail", () => {
     const refusing = {
       send: async () => {
         throw new MailRefused("no", {
-          cause: { code: "SEND_DOMAIN_UNVERIFIED" },
+          cause: { code: "SEND_RECIPIENTS_SUPPRESSED" },
         });
       },
     } as never;
@@ -67,7 +83,7 @@ describe("the senders of a prepared mail", () => {
       id: "n",
     } as never);
     expect(logs).toEqual([
-      "mails job n refused, dropped: SEND_DOMAIN_UNVERIFIED",
+      "mails job n refused, dropped: SEND_RECIPIENTS_SUPPRESSED",
     ]);
     const failing = {
       send: async () => {

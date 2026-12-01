@@ -120,9 +120,13 @@ export async function probeMailer(
     });
   } catch (error) {
     const code = (error as { cause?: { code?: string | null } }).cause?.code;
-    if (code === "UNAUTHENTICATED")
+    if (
+      code === "UNAUTHENTICATED" ||
+      code === "FORBIDDEN" ||
+      code === "SEND_SCOPE_REQUIRED"
+    )
       throw new Error(
-        "bumail refused the service key (UNAUTHENTICATED): revoked or wrong, rotate it (docs/deployment.md, Mail)",
+        `bumail refused the service key (${code}): revoked, wrong or without the mail:send scope, rotate it (docs/deployment.md, Mail)`,
       );
     if (error instanceof MailRefused || error instanceof MailFailure)
       warn(`bumail key probe: ${code ?? "no code"}`);
@@ -139,6 +143,5 @@ export async function startMailer(): Promise<void> {
     smtpUrl: env.MAIL_URL,
     production,
   });
-  if (transport === "api" && env.BUMAIL_API_KEY_FILE)
-    await probeMailer(mailer);
+  if (transport === "api" && env.BUMAIL_API_KEY_FILE) await probeMailer(mailer);
 }

@@ -54,6 +54,7 @@ async function withTimeout(
 // Specs mail through a memory mailer they inject, never through an SMTP server
 // of the developer's .env.
 delete Bun.env["MAIL_URL"];
+delete Bun.env["MAIL_TRANSPORT"];
 
 // Specs run without Redis (local limits and channels), never through the
 // developer's Redis.

@@ -62,7 +62,9 @@ function mailKeyFile(values: Record<string, string>) {
       ? mailKeyPath(values, DEPLOY_DIR)
       : undefined;
   return path !== undefined && existsSync(path)
-    ? { exists: true, mode: statSync(path).mode & 0o777 }
+    ? (({ mode, uid }) => ({ exists: true, mode: mode & 0o777, uid }))(
+        statSync(path),
+      )
     : { exists: false, mode: 0 };
 }
 

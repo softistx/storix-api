@@ -16,10 +16,7 @@ const base = {
   TOTP_KEYS: "k1:c3RvcmF4LXNwZWMtdG90cC1rZXktMzItYnl0ZXMhISE",
 };
 
-async function load(
-  overrides: Record<string, string | undefined>,
-  print = "",
-) {
+async function load(overrides: Record<string, string | undefined>, print = "") {
   const env: Record<string, string> = {
     PATH: process.env["PATH"] ?? "",
     HOME: process.env["HOME"] ?? "",

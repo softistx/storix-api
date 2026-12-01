@@ -33,8 +33,15 @@ describe("mailProblems", () => {
     expect(mailProblems({ MAIL_TRANSPORT: "api" }, ok)[0]).toContain(
       "MAIL_API_KEY_FILE is required",
     );
-    expect(mailProblems({ ...api, MAIL_TRANSPORT: "bumail" }, none)[0]).toContain(
-      "is missing",
+    expect(
+      mailProblems({ ...api, MAIL_TRANSPORT: "bumail" }, none)[0],
+    ).toContain("is missing");
+  });
+
+  test("api needs the key file owned by uid 1000, the image's user", () => {
+    expect(mailProblems(api, { ...ok, uid: 1000 })).toEqual([]);
+    expect(mailProblems(api, { ...ok, uid: 501 })[0]).toContain(
+      "owned by uid 501, not 1000",
     );
   });
 
