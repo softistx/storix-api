@@ -6,3 +6,5 @@ build
 .env
 .env.local
 generated
+# Provisioned on the host by the pulsarix session (widget project key)
+deploy/pulsarix.env
