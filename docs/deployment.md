@@ -68,9 +68,9 @@ Check: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env ps` 
 
 ## Mail
 
-Mail leaves through bumail's Mail API (`@softistx/mail-bumail`), from the `api` and the `worker` (the worker sends the queued notification mails). Both join bumail's external network `bumail-internal` and reach `http://bumail-app:8090/graphql` (`BUMAIL_URL`); the endpoint is private, never published. `MAIL_FROM` (`no-reply@softistx.com`) must be on a domain verified with DKIM in the bumail Compte that issued the key.
+Mail leaves through bumail's Mail API (`@softistx/mail-bumail`), from the `api` and the `worker` (the worker sends every queued notification mail). Both join bumail's external network `bumail-internal` and reach `http://bumail-app:8090/graphql` (`BUMAIL_URL`); the endpoint is private, never published. `MAIL_FROM` (`no-reply@softistx.com`) must be on a domain verified with DKIM in the bumail Compte that issued the key.
 
-The service key (`bumail_...`, scope `mail:send`, restricted to the sender's domain, lifetime "Never") is one line in `deploy/secrets/mail_api_key` (git-ignored). Compose mounts it read only at `/run/secrets/mail_api_key` and the API reads it from `BUMAIL_API_KEY_FILE`; it is never an environment value or on a command line. The image runs as uid 1000 (`bun`), so the file is owned by 1000 with mode 600. One-time, on the host (writing from a prompt, then renaming over the file, so the key never shows in `ps` or the shell history):
+The service key (`bumail_...`, scope `mail:send`, restricted to the sender's domain, lifetime "Never") is one line in `deploy/secrets/mail_api_key` (git-ignored; `MAIL_API_KEY_FILE` in `deploy/.env` moves it). Compose mounts it read only in the `api` and the `worker` at `/run/secrets/mail_api_key` and the API reads it from `BUMAIL_API_KEY_FILE`; it is never an environment value or on a command line. The image runs as uid 1000 (`bun`), so the file is owned by 1000 with mode 600. One-time, on the host (writing from a prompt, then renaming over the file, so the key never shows in `ps` or the shell history):
 
 ```sh
 mkdir -p deploy/secrets && chmod 700 deploy/secrets
@@ -78,7 +78,7 @@ mkdir -p deploy/secrets && chmod 700 deploy/secrets
 docker run --rm -v "$PWD/deploy/secrets:/s" alpine chown 1000:1000 /s/mail_api_key   # the host user can no longer read it; that is expected
 ```
 
-`deploy.ts` (and `--dry-run`) checks that the file exists with mode 600 (or 400), never its content, and that `bumail-internal` exists. The API refuses to start in production without a key that starts with `bumail_`; the refusal quotes no value. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
+`deploy.ts` (and `--dry-run`) checks that the file exists with mode 600 (or 400), never its content, and that `bumail-internal` exists. The API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
 
 A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final: the worker logs its code and drops the job, while a failure (`MailFailure`: outage, rate limit, quota) is retried by the queue. Every mail carries its notification id as `idempotencyKey`, so a retry never sends it twice.
 

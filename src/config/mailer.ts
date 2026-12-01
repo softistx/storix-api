@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
-import { createConsoleMailer, type Mailer } from "@softistx/mail";
+import {
+  createConsoleMailer,
+  type Mailer,
+  MailFailure,
+  MailRefused,
+} from "@softistx/mail";
 import { createBumailMailer } from "@softistx/mail-bumail";
 import { createSmtpMailer } from "@softistx/mail-smtp";
 import nodemailer from "nodemailer";
-import { env } from "./env";
+import { env, production } from "./env";
 
 export type MailSettings = {
   transport: "bumail" | "smtp" | undefined;
@@ -38,9 +43,7 @@ export function buildMailer(
   settings: MailSettings,
   read?: (file: string) => string,
 ): Mailer {
-  const transport =
-    settings.transport ??
-    (settings.production ? "bumail" : settings.smtpUrl ? "smtp" : undefined);
+  const transport = transportOf(settings);
   if (transport === "smtp") {
     if (!settings.smtpUrl)
       throw new Error("MAIL_URL is required with MAIL_TRANSPORT=smtp");
@@ -75,7 +78,64 @@ export function serverMailer(): Mailer {
     bumailUrl: env.BUMAIL_URL,
     keyFile: env.BUMAIL_API_KEY_FILE,
     from: env.MAIL_FROM,
-    production: Bun.env.NODE_ENV === "production",
+    production,
   });
   return shared;
+}
+
+// A thin Mailer that builds the server's one on its first send, so a process
+// that never sends (db:sync, db:migrate, the jobs) needs no key.
+export function lazyMailer(): Mailer {
+  return { send: (message) => serverMailer().send(message) };
+}
+
+// The transport the settings select, as buildMailer reads them.
+export function transportOf(
+  settings: Pick<MailSettings, "transport" | "smtpUrl" | "production">,
+): "bumail" | "smtp" | undefined {
+  return (
+    settings.transport ??
+    (settings.production ? "bumail" : settings.smtpUrl ? "smtp" : undefined)
+  );
+}
+
+// Boot check of the bumail key, with a send that sends nothing: from a domain
+// no key may send from. A valid key answers SEND_DOMAIN_FORBIDDEN; a revoked
+// or wrong one answers UNAUTHENTICATED, a configuration error that must stop
+// the boot rather than be retried for ever. Any other answer (an outage, a
+// refusal) only warns: whether bumail is up is not the boot's to decide.
+export async function probeMailer(
+  mailer: Mailer,
+  warn: (message: string) => void = (message) => console.warn(message),
+): Promise<void> {
+  try {
+    await mailer.send({
+      from: { address: "probe@invalid.example" },
+      to: "probe@invalid.example",
+      subject: "probe",
+      text: "probe",
+    });
+  } catch (error) {
+    const code = (error as { cause?: { code?: string | null } }).cause?.code;
+    if (code === "UNAUTHENTICATED")
+      throw new Error(
+        "bumail refused the service key (UNAUTHENTICATED): revoked or wrong, rotate it (docs/deployment.md, Mail)",
+      );
+    if (error instanceof MailRefused || error instanceof MailFailure)
+      warn(`bumail key probe: ${code ?? "no code"}`);
+    else throw error;
+  }
+}
+
+// Start-up of the server and the worker: builds the mailer (the key's shape
+// is checked there) and, with the bumail transport, probes the key.
+export async function startMailer(): Promise<void> {
+  const mailer = serverMailer();
+  const transport = transportOf({
+    transport: env.MAIL_TRANSPORT,
+    smtpUrl: env.MAIL_URL,
+    production,
+  });
+  if (transport === "bumail" && env.BUMAIL_API_KEY_FILE)
+    await probeMailer(mailer);
 }

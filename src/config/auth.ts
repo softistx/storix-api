@@ -3,7 +3,7 @@ import { joinWorkspace } from "../core/invitations";
 import { membersMongo } from "../core/members";
 import { core } from "./db";
 import { env } from "./env";
-import { serverMailer } from "./mailer";
+import { lazyMailer } from "./mailer";
 import { members } from "./wiring";
 
 // The identity the server runs: janus over the core database, its mails
@@ -12,7 +12,7 @@ import { members } from "./wiring";
 // (`bun run deps:check`).
 export const identity = createJanusIdentity({
   db: core.db,
-  mailer: serverMailer(),
+  mailer: lazyMailer(),
   uiOrigin: env.UI_ORIGIN,
   mailFrom: env.MAIL_FROM,
   totpKeys: env.TOTP_KEYS,

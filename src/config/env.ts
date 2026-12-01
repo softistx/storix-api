@@ -1,7 +1,7 @@
 import { defineEnv } from "@softistx/alxia-env";
 import { z } from "zod";
 
-const production = Bun.env.NODE_ENV === "production";
+export const production = Bun.env.NODE_ENV === "production";
 
 // A comma separated list; an empty value is unset.
 const trustedProxies = z

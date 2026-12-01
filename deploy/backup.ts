@@ -62,6 +62,15 @@ export function backupProblems(values: Record<string, string>): string[] {
   const days = values["BACKUP_RETENTION_DAYS"];
   if (days !== undefined && days !== "" && !/^[1-9][0-9]*$/.test(days))
     problems.push("BACKUP_RETENTION_DAYS must be a positive number of days");
+  const alertTo = values["BACKUP_ALERT_TO"];
+  if (
+    alertTo !== undefined &&
+    alertTo !== "" &&
+    !/^smtps?:\/\/[^/]/.test(values["MAIL_URL"] ?? "")
+  )
+    problems.push(
+      "BACKUP_ALERT_TO mails over SMTP: set MAIL_URL (smtp:// or smtps://)",
+    );
   const prefix = values["BACKUP_S3_PREFIX"];
   if (prefix !== undefined && prefix !== "") {
     const problem = prefixProblem(prefix);

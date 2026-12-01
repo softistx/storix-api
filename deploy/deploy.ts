@@ -45,19 +45,18 @@ import {
   resolvePrefix,
   uiContext,
 } from "./lib";
+import { mailKeyPath, mailProblems } from "./mail";
 import {
   BACKUP_OFF_LINE,
   deploySteps,
   envProblems,
-  MAIL_KEY_FILE,
-  mailProblems,
   renderPlan,
   staleImages,
 } from "./plan";
 
 // The bumail service key file, found or not (its content is never read here).
-function mailKeyFile() {
-  const path = `${DEPLOY_DIR}/${MAIL_KEY_FILE}`;
+function mailKeyFile(values: Record<string, string>) {
+  const path = mailKeyPath(values, DEPLOY_DIR);
   return existsSync(path)
     ? { exists: true, mode: statSync(path).mode & 0o777 }
     : { exists: false, mode: 0 };
@@ -120,7 +119,7 @@ if (args.includes("--dry-run")) {
   const problems = existsSync(envFile)
     ? [
         ...envProblems(values, { backup: options.backup }),
-        ...mailProblems(values, mailKeyFile()),
+        ...mailProblems(values, mailKeyFile(values)),
       ]
     : [`${envFile} is missing: cp deploy/.env.example ${envFile}, fill it`];
   if (problems.length > 0) {
@@ -138,7 +137,7 @@ const stack = await loadStack(args);
 
 const problems = [
   ...envProblems(stack.values, { backup: options.backup }),
-  ...mailProblems(stack.values, mailKeyFile()),
+  ...mailProblems(stack.values, mailKeyFile(stack.values)),
 ];
 if (problems.length > 0)
   fail(`the settings in ${stack.envFile}:\n  ${problems.join("\n  ")}`);

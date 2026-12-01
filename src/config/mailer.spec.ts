@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { buildMailer, bumailKeyOf, type MailSettings } from "./mailer";
+import { type Mailer, MailFailure, MailRefused } from "@softistx/mail";
+import {
+  buildMailer,
+  bumailKeyOf,
+  lazyMailer,
+  type MailSettings,
+  probeMailer,
+} from "./mailer";
 
 const settings: MailSettings = {
   transport: "bumail",
@@ -56,5 +63,49 @@ describe("the server's mailer", () => {
     expect(typeof buildMailer({ ...dev, keyFile: undefined }).send).toBe(
       "function",
     );
+  });
+});
+
+const failing = (error: Error): Mailer => ({
+  send: () => Promise.reject(error),
+});
+
+describe("the boot probe", () => {
+  test("a refused key stops the boot", async () => {
+    const error = new MailRefused("refused", {
+      cause: { code: "UNAUTHENTICATED" },
+    });
+    await expect(probeMailer(failing(error), () => {})).rejects.toThrow(
+      "UNAUTHENTICATED",
+    );
+  });
+
+  test("a probe the service answers for any other reason passes", async () => {
+    const error = new MailRefused("refused", {
+      cause: { code: "SEND_DOMAIN_FORBIDDEN" },
+    });
+    await expect(
+      probeMailer(failing(error), () => {}),
+    ).resolves.toBeUndefined();
+    await expect(
+      probeMailer({ send: async () => ({}) as never }),
+    ).resolves.toBeUndefined();
+  });
+
+  test("an outage only warns, anything else is rethrown", async () => {
+    const warnings: string[] = [];
+    await probeMailer(failing(new MailFailure("down")), (m) =>
+      warnings.push(m),
+    );
+    expect(warnings).toHaveLength(1);
+    await expect(
+      probeMailer(failing(new TypeError("bug")), () => {}),
+    ).rejects.toThrow("bug");
+  });
+});
+
+describe("the lazy mailer", () => {
+  test("builds nothing until it sends", () => {
+    expect(typeof lazyMailer().send).toBe("function");
   });
 });

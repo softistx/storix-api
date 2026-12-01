@@ -70,8 +70,10 @@ describe("docker-compose.yaml", () => {
     );
     expect(apiEnv["BUMAIL_API_KEY_FILE"]).toBe("/run/secrets/mail_api_key");
     expect(composeText).not.toMatch(/bumail_[A-Za-z0-9]/);
-    for (const name of ["api", "worker", "jobs", "migrate"])
+    for (const name of ["api", "worker"])
       expect(compose.services[name]?.secrets, name).toEqual(["mail_api_key"]);
+    for (const name of ["jobs", "migrate"])
+      expect(compose.services[name]?.secrets, name).toBeUndefined();
     // MAIL_URL only serves the smtp fallback (and the backup alert): never required.
     expect(composeText).not.toContain(v("MAIL_URL:?"));
   });

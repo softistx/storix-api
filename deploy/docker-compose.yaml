@@ -92,10 +92,10 @@ secrets:
     environment: NPM_SOFTISTX_READ_TOKEN
   # The app's bumail service key (`bumail_...`), one line, mode 600, owned by
   # uid 1000 (the image's `bun` user): docs/deployment.md, "Mail". Mounted
-  # read only at /run/secrets/mail_api_key in the services that load the
-  # server's config; never in the environment or on a command line.
+  # read only at /run/secrets/mail_api_key in the api and the worker (the
+  # services that send mail); never in the environment or on a command line.
   mail_api_key:
-    file: ./secrets/mail_api_key
+    file: ${MAIL_API_KEY_FILE:-./secrets/mail_api_key}
 
 x-common: &common
   restart: unless-stopped
@@ -547,7 +547,6 @@ services:
   # per stack; the sweep also holds its own per-workspace lock. The healthcheck is the loop's heartbeat.
   jobs:
     <<: *common
-    secrets: [mail_api_key]
     deploy:
       resources:
         limits:
@@ -595,7 +594,6 @@ services:
   # migration refuses to start (MigrationsOutOfSyncError).
   migrate:
     <<: *oneshot
-    secrets: [mail_api_key]
     deploy:
       resources:
         limits:
