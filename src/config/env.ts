@@ -49,7 +49,10 @@ const smtpUrl = z
   .string()
   .regex(/^smtps?:\/\/[^/]/, "not an smtp:// or smtps:// URL");
 
-const mailTransport = z.enum(["bumail", "smtp"]);
+// `bumail` is the deprecated alias of `api` (the first spelling of the setting).
+const mailTransport = z
+  .enum(["api", "bumail", "smtp"])
+  .transform((value) => (value === "bumail" ? "api" : value));
 
 const flag = z.preprocess(
   (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
@@ -149,11 +152,13 @@ export const env = defineEnv({
   ),
   // MAIL_FROM: the address every mail is sent from.
   MAIL_FROM: inProduction(z.email(), "noreply@storix.test"),
-  // MAIL_TRANSPORT: how mail leaves, `bumail` (the Mail API, the default in
-  // production) or `smtp` (the fallback kept one release for a rollback).
-  // Unset outside production: SMTP when MAIL_URL is set, else the console.
+  // MAIL_TRANSPORT: how mail leaves, `api` (bumail's Mail API) or `smtp`
+  // (bumail's SMTP submission, through MAIL_URL); `bumail` is a deprecated
+  // alias of `api`. Unset in production: `smtp`, so a deploy does not change
+  // until the key exists. Unset elsewhere: SMTP when MAIL_URL is set, else
+  // the console.
   MAIL_TRANSPORT: production
-    ? mailTransport.default("bumail")
+    ? mailTransport.default("smtp")
     : z
         .string()
         .transform((value) => value || undefined)
@@ -174,7 +179,7 @@ export const env = defineEnv({
     .pipe(z.url({ protocol: /^https?$/ }))
     .default("http://bumail-app:8090/graphql"),
   // BUMAIL_API_KEY_FILE: the file holding the app's `bumail_...` service key
-  // (a mounted secret, mode 0600). Required with the `bumail` transport in
+  // (a mounted secret, mode 0600). Required with the `api` transport in
   // production; the key itself is never an environment variable.
   BUMAIL_API_KEY_FILE: unsetIfEmpty,
   // TOTP_KEYS: the sealing keys of the accounts' TOTP secrets. Required in

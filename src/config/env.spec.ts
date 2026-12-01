@@ -16,7 +16,10 @@ const base = {
   TOTP_KEYS: "k1:c3RvcmF4LXNwZWMtdG90cC1rZXktMzItYnl0ZXMhISE",
 };
 
-async function load(overrides: Record<string, string | undefined>) {
+async function load(
+  overrides: Record<string, string | undefined>,
+  print = "",
+) {
   const env: Record<string, string> = {
     PATH: process.env["PATH"] ?? "",
     HOME: process.env["HOME"] ?? "",
@@ -25,14 +28,20 @@ async function load(overrides: Record<string, string | undefined>) {
     if (value !== undefined) env[key] = value;
   }
   const proc = Bun.spawn(
-    ["bun", "--no-env-file", "-e", 'await import("./src/config/env")'],
+    [
+      "bun",
+      "--no-env-file",
+      "-e",
+      `const { env } = await import("./src/config/env"); ${print}`,
+    ],
     { cwd: `${import.meta.dir}/../..`, env, stdout: "pipe", stderr: "pipe" },
   );
-  const [stderr, code] = await Promise.all([
+  const [stderr, stdout, code] = await Promise.all([
     new Response(proc.stderr).text(),
+    new Response(proc.stdout).text(),
     proc.exited,
   ]);
-  return { code, stderr };
+  return { code, stderr, stdout: stdout.trim() };
 }
 
 describe("env in production", () => {
@@ -55,9 +64,14 @@ describe("env in production", () => {
     });
   }
 
-  test("MAIL_TRANSPORT is bumail or smtp, bumail by default", async () => {
+  test("MAIL_TRANSPORT is api or smtp, smtp by default, bumail an alias of api", async () => {
+    const show = "console.log(env.MAIL_TRANSPORT)";
     expect((await load({ MAIL_TRANSPORT: "carrier-pigeon" })).code).not.toBe(0);
-    expect((await load({ MAIL_TRANSPORT: undefined })).code).toBe(0);
+    expect((await load({ MAIL_TRANSPORT: undefined }, show)).stdout).toBe(
+      "smtp",
+    );
+    expect((await load({ MAIL_TRANSPORT: "api" }, show)).stdout).toBe("api");
+    expect((await load({ MAIL_TRANSPORT: "bumail" }, show)).stdout).toBe("api");
     expect((await load({ MAIL_URL: "http://x" })).code).not.toBe(0);
   });
 

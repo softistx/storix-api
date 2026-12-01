@@ -1,37 +1,45 @@
 import { describe, expect, test } from "bun:test";
-import { mailKeyPath, mailProblems } from "./mail";
+import { mailKeyPath, mailProblems, mailTransportOf } from "./mail";
+
+const ok = { exists: true, mode: 0o600 };
+const none = { exists: false, mode: 0 };
+const api = { MAIL_TRANSPORT: "api", MAIL_API_KEY_FILE: "./secrets/key" };
+
+describe("mailTransportOf", () => {
+  test("smtp unless api, bumail being the deprecated alias of api", () => {
+    expect(mailTransportOf({})).toBe("smtp");
+    expect(mailTransportOf({ MAIL_TRANSPORT: "smtp" })).toBe("smtp");
+    expect(mailTransportOf({ MAIL_TRANSPORT: "api" })).toBe("api");
+    expect(mailTransportOf({ MAIL_TRANSPORT: "bumail" })).toBe("api");
+  });
+});
 
 describe("mailProblems", () => {
-  const ok = { exists: true, mode: 0o600 };
-
-  test("bumail (the default) needs its key file with mode 600 or 400", () => {
-    expect(mailProblems({}, ok)).toEqual([]);
-    expect(mailProblems({}, { exists: true, mode: 0o400 })).toEqual([]);
-    expect(mailProblems({}, { exists: false, mode: 0 })[0]).toContain(
-      "secrets/mail_api_key is missing",
+  test("smtp (the default) needs MAIL_URL and never looks at the key file", () => {
+    expect(mailProblems({}, none)[0]).toContain("MAIL_URL is required");
+    expect(mailProblems({ MAIL_URL: "CHANGE_ME" }, none)).toHaveLength(1);
+    expect(mailProblems({ MAIL_URL: "smtp://u:p@bumail:587" }, none)).toEqual(
+      [],
     );
-    expect(mailProblems({}, { exists: true, mode: 0o644 })[0]).toContain(
+  });
+
+  test("api needs its key file named, present, with mode 600 or 400", () => {
+    expect(mailProblems(api, ok)).toEqual([]);
+    expect(mailProblems(api, { exists: true, mode: 0o400 })).toEqual([]);
+    expect(mailProblems(api, none)[0]).toContain("./secrets/key is missing");
+    expect(mailProblems(api, { exists: true, mode: 0o644 })[0]).toContain(
       "mode 644",
     );
-  });
-
-  test("smtp needs MAIL_URL, not the key file", () => {
-    const smtp = { MAIL_TRANSPORT: "smtp" };
-    const none = { exists: false, mode: 0 };
-    expect(mailProblems(smtp, none)).toEqual([
-      "MAIL_URL is required with MAIL_TRANSPORT=smtp",
-    ]);
-    expect(
-      mailProblems({ ...smtp, MAIL_URL: "smtp://u:p@bumail:587" }, none),
-    ).toEqual([]);
-  });
-
-  test("the key file's name comes from MAIL_API_KEY_FILE", () => {
-    const missing = { exists: false, mode: 0 };
-    expect(mailProblems({ MAIL_API_KEY_FILE: "/k/key" }, missing)[0]).toContain(
-      "/k/key is missing",
+    expect(mailProblems({ MAIL_TRANSPORT: "api" }, ok)[0]).toContain(
+      "MAIL_API_KEY_FILE is required",
     );
-    expect(mailKeyPath({}, "/d")).toBe("/d/secrets/mail_api_key");
+    expect(mailProblems({ ...api, MAIL_TRANSPORT: "bumail" }, none)[0]).toContain(
+      "is missing",
+    );
+  });
+
+  test("the key file is resolved from deploy/", () => {
+    expect(mailKeyPath({}, "/d")).toBeUndefined();
     expect(mailKeyPath({ MAIL_API_KEY_FILE: "k/key" }, "/d")).toBe("/d/k/key");
     expect(mailKeyPath({ MAIL_API_KEY_FILE: "/abs/key" }, "/d")).toBe(
       "/abs/key",

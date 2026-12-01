@@ -45,7 +45,7 @@ import {
   resolvePrefix,
   uiContext,
 } from "./lib";
-import { mailKeyPath, mailProblems } from "./mail";
+import { mailKeyPath, mailProblems, mailTransportOf } from "./mail";
 import {
   BACKUP_OFF_LINE,
   deploySteps,
@@ -56,8 +56,12 @@ import {
 
 // The bumail service key file, found or not (its content is never read here).
 function mailKeyFile(values: Record<string, string>) {
-  const path = mailKeyPath(values, DEPLOY_DIR);
-  return existsSync(path)
+  // Only the api transport has a key file: with smtp it is not looked at.
+  const path =
+    mailTransportOf(values) === "api"
+      ? mailKeyPath(values, DEPLOY_DIR)
+      : undefined;
+  return path !== undefined && existsSync(path)
     ? { exists: true, mode: statSync(path).mode & 0o777 }
     : { exists: false, mode: 0 };
 }

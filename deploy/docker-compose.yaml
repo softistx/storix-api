@@ -95,7 +95,7 @@ secrets:
   # read only at /run/secrets/mail_api_key in the api and the worker (the
   # services that send mail); never in the environment or on a command line.
   mail_api_key:
-    file: ${MAIL_API_KEY_FILE:-./secrets/mail_api_key}
+    file: ${MAIL_API_KEY_FILE:-/dev/null}
 
 x-common: &common
   restart: unless-stopped
@@ -117,7 +117,7 @@ x-api-env: &api-env
   NODE_ENV: production
   UI_ORIGIN: ${PUBLIC_SCHEME:-https}://${UI_HOSTNAME:?}
   MAIL_FROM: ${MAIL_FROM:?}
-  MAIL_TRANSPORT: ${MAIL_TRANSPORT:-bumail}
+  MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
   MAIL_URL: ${MAIL_URL:-}
   BUMAIL_URL: ${BUMAIL_URL:-http://bumail-app:8090/graphql}
   BUMAIL_API_KEY_FILE: /run/secrets/mail_api_key

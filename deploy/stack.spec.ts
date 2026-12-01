@@ -63,8 +63,8 @@ describe("docker-compose.yaml", () => {
     }
   });
 
-  test("mail goes through bumail by default, its key a read-only secret file, never an environment value", () => {
-    expect(apiEnv["MAIL_TRANSPORT"]).toBe(v("MAIL_TRANSPORT:-bumail"));
+  test("mail leaves over smtp by default, the api key a read-only secret file, never an environment value", () => {
+    expect(apiEnv["MAIL_TRANSPORT"]).toBe(v("MAIL_TRANSPORT:-smtp"));
     expect(apiEnv["BUMAIL_URL"]).toBe(
       v("BUMAIL_URL:-http://bumail-app:8090/graphql"),
     );

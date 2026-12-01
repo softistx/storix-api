@@ -11,7 +11,7 @@ import nodemailer from "nodemailer";
 import { env, production } from "./env";
 
 export type MailSettings = {
-  transport: "bumail" | "smtp" | undefined;
+  transport: "api" | "smtp" | undefined;
   smtpUrl: string | undefined;
   bumailUrl: string;
   keyFile: string | undefined;
@@ -51,11 +51,11 @@ export function buildMailer(
       transporter: nodemailer.createTransport(settings.smtpUrl),
     });
   }
-  if (transport === "bumail") {
+  if (transport === "api") {
     if (!settings.keyFile) {
       if (settings.production)
         throw new Error(
-          "BUMAIL_API_KEY_FILE is required with MAIL_TRANSPORT=bumail",
+          "BUMAIL_API_KEY_FILE is required with MAIL_TRANSPORT=api",
         );
       return createConsoleMailer();
     }
@@ -92,10 +92,12 @@ export function lazyMailer(): Mailer {
 // The transport the settings select, as buildMailer reads them.
 export function transportOf(
   settings: Pick<MailSettings, "transport" | "smtpUrl" | "production">,
-): "bumail" | "smtp" | undefined {
+): "api" | "smtp" | undefined {
+  // Unset: smtp in production (a deploy changes nothing until the key exists)
+  // and wherever MAIL_URL is set, else the console.
   return (
     settings.transport ??
-    (settings.production ? "bumail" : settings.smtpUrl ? "smtp" : undefined)
+    (settings.production || settings.smtpUrl ? "smtp" : undefined)
   );
 }
 
@@ -110,10 +112,11 @@ export async function probeMailer(
 ): Promise<void> {
   try {
     await mailer.send({
-      from: { address: "probe@invalid.example" },
+      from: { name: "probe", address: "probe@invalid.example" },
       to: "probe@invalid.example",
       subject: "probe",
       text: "probe",
+      html: "<p>probe</p>",
     });
   } catch (error) {
     const code = (error as { cause?: { code?: string | null } }).cause?.code;
@@ -128,7 +131,7 @@ export async function probeMailer(
 }
 
 // Start-up of the server and the worker: builds the mailer (the key's shape
-// is checked there) and, with the bumail transport, probes the key.
+// is checked there) and, with the api transport, probes the key.
 export async function startMailer(): Promise<void> {
   const mailer = serverMailer();
   const transport = transportOf({
@@ -136,6 +139,6 @@ export async function startMailer(): Promise<void> {
     smtpUrl: env.MAIL_URL,
     production,
   });
-  if (transport === "bumail" && env.BUMAIL_API_KEY_FILE)
+  if (transport === "api" && env.BUMAIL_API_KEY_FILE)
     await probeMailer(mailer);
 }

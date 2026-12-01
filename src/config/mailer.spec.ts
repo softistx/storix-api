@@ -6,10 +6,11 @@ import {
   lazyMailer,
   type MailSettings,
   probeMailer,
+  transportOf,
 } from "./mailer";
 
 const settings: MailSettings = {
-  transport: "bumail",
+  transport: "api",
   smtpUrl: undefined,
   bumailUrl: "http://bumail-app:8090/graphql",
   keyFile: "/run/secrets/mail_api_key",
@@ -19,11 +20,11 @@ const settings: MailSettings = {
 const key = () => "bumail_test\n";
 
 describe("the server's mailer", () => {
-  test("bumail reads its key from the file and builds a mailer", () => {
+  test("api reads its key from the file and builds a mailer", () => {
     expect(typeof buildMailer(settings, key).send).toBe("function");
   });
 
-  test("production refuses bumail without a key file", () => {
+  test("production refuses api without a key file", () => {
     expect(() => buildMailer({ ...settings, keyFile: undefined }, key)).toThrow(
       "BUMAIL_API_KEY_FILE is required",
     );
@@ -55,10 +56,10 @@ describe("the server's mailer", () => {
     ).toBe("function");
   });
 
-  test("production defaults to bumail; elsewhere an unset transport falls back to the console", () => {
-    expect(() =>
-      buildMailer({ ...settings, transport: undefined, keyFile: undefined }),
-    ).toThrow("BUMAIL_API_KEY_FILE");
+  test("production defaults to smtp; elsewhere an unset transport falls back to the console", () => {
+    const unset = { ...settings, transport: undefined, keyFile: undefined };
+    expect(transportOf(unset)).toBe("smtp");
+    expect(() => buildMailer(unset)).toThrow("MAIL_URL is required");
     const dev = { ...settings, transport: undefined, production: false };
     expect(typeof buildMailer({ ...dev, keyFile: undefined }).send).toBe(
       "function",

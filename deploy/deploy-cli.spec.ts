@@ -41,12 +41,15 @@ async function run(args: string[], env: Record<string, string> = {}) {
 const example = readFileSync(join(import.meta.dir, ".env.example"), "utf8");
 const filledFile = join(root, "filled.env");
 const filled = example.replace(/=CHANGE_ME/g, "=a1b2c3");
-// The smtp transport, so the dry run needs no bumail key file (deploy/secrets).
+// The smtp transport (the default), so the dry run needs no bumail key file.
 const base = `${filled}\nMAIL_TRANSPORT=smtp\nMAIL_URL=smtp://u:p@bumail:587\n`;
 writeFileSync(filledFile, base);
-// The default (bumail) transport: the key file is missing in a checkout.
-const bumailFile = join(root, "bumail.env");
-writeFileSync(bumailFile, filled);
+// The api transport: its key file is missing in a checkout.
+const apiFile = join(root, "api.env");
+writeFileSync(
+  apiFile,
+  `${filled}\nMAIL_TRANSPORT=api\nMAIL_API_KEY_FILE=./secrets/mail_api_key\n`,
+);
 // The same file with the opt-in backup settings.
 const backupFile = join(root, "backup.env");
 writeFileSync(
@@ -76,8 +79,8 @@ describe("deploy.ts --dry-run", () => {
     expect(existsSync(calls)).toBe(false);
   });
 
-  test("the default bumail transport needs the key file, which a dry run reports missing", async () => {
-    const { code, out } = await run(["--dry-run", "--env", bumailFile]);
+  test("the api transport needs the key file, which a dry run reports missing", async () => {
+    const { code, out } = await run(["--dry-run", "--env", apiFile]);
     expect(code).toBe(1);
     expect(out).toContain("mail_api_key");
   });
