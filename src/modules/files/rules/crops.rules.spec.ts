@@ -42,7 +42,7 @@ describe("crop geometry", () => {
     expect(small.width / small.height).toBeCloseTo(9 / 16, 1);
   });
 
-  test("the presets are publix's", () => {
+  test("the presets are the four social media sizes", () => {
     expect(CROP_SIZES).toEqual(["square", "portrait", "story", "landscape"]);
     expect(CROP_SPECS.portrait).toMatchObject({ width: 1080, height: 1350 });
     expect(CROP_SPECS.landscape).toMatchObject({ width: 1920, height: 1080 });

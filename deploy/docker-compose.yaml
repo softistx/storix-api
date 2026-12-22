@@ -145,7 +145,7 @@ services:
         limits:
           cpus: "1.0"
           memory: 1G
-    image: mongo:8.3@sha256:747773029b84309981a3624a1af64ffc8c4d792283cc0834f26fe01fc6d28b34
+    image: mongo:8.3@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-mongo
     # mongod runs as PID 1 and never reaped the healthcheck's mongosh processes
     # (the check is a bash TCP probe now): tini (init) still reaps stray children.
@@ -203,7 +203,7 @@ services:
         limits:
           cpus: "0.25"
           memory: 256M
-    image: mongo:8.3@sha256:747773029b84309981a3624a1af64ffc8c4d792283cc0834f26fe01fc6d28b34
+    image: mongo:8.3@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-mongo-init
     depends_on:
       mongo:
@@ -266,7 +266,7 @@ services:
         limits:
           cpus: "0.25"
           memory: 256M
-    image: redis:8.12@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    image: redis:8.12@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-redis
     # The password goes into a config file written at each start, so it is in
     # no argument list (docker inspect, ps). The entrypoint is the image's, which
@@ -307,7 +307,7 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-seaweedfs
     entrypoint:
       - sh

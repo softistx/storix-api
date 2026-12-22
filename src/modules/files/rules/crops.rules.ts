@@ -1,6 +1,6 @@
 // The geometry of the four crops, pure: which part of a picture a preset keeps
-// and how big it is written. Ported from publix's media.crops.ts (same presets,
-// same sizes, by design). The pixels are `renderImage`'s (@softistx/image).
+// and how big it is written. The presets and
+// sizes match the first consumer's media library, by design. The pixels are `renderImage`'s (@softistx/image).
 
 export interface Size {
   width: number;
