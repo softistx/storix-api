@@ -8,7 +8,7 @@ Global rules: `~/.claude/CLAUDE.md`. The product's: `~/workspace/dev/storix/AGEN
 - The local green bar (`bun run verify`, `verify:pr` for a PR's affected specs) is the proof while the organisation's workflows are disabled; `.github/workflows/ci.yml` is the same bar in one job.
 - `src/core/` is the kernel and depends on no business module; `src/modules/registry.ts` is the ONE list of modules. `bun run verify` checks the boundaries (`test/boundaries.spec.ts`).
 - Type checking is `bun check`; Biome's scripts are `lint` and `fix`.
-- The identity seam: only `src/core/identity/**` and `src/config/auth.ts` import `@softistx/janus*` (`bun run deps:check`, part of `verify`). Every other module keeps `accountId` as an opaque string.
+- The identity seam: only `src/core/identity/**` and `src/config/auth.ts` import `@softistx/janus*` (`bun run deps:check`, part of `verify`). The identity provider authenticates requests; janus is only the directory of accounts and the store of invitations. Every other module keeps `accountId` as an opaque string.
 - `@softistx/*` comes from npmjs like every other package (no token needed), as do `@nxgt/*`. Install with `bun install`.
 - Dev services use ports 27019, 6381, 1027/8027 and 8333 so they run beside the other products' stacks.
 - A gap in an in-house package is filed on that package, never worked around. No third-party client where a `@softistx/*` or `@nxgt/*` package covers the need.

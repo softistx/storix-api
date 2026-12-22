@@ -21,16 +21,15 @@ import type { Identity } from "../identity.port";
 import { invitationAccept } from "./invitations/invitations.accept";
 import { pendingAddresses } from "./invitations/invitations.pending";
 import { createInvitationResolvers } from "./invitations/invitations.resolvers";
-import { accountSecurityFlows } from "./janus/janus.account-security";
-import { type Accepted, createAccounts } from "./janus/janus.accounts";
-
+import {
+  type Accepted,
+  type Accounts,
+  createAccounts,
+} from "./janus/janus.accounts";
 import { authCall } from "./janus/janus.errors";
 import { createMail, securityNotices } from "./janus/janus.mail";
-import { secondFactorFlows } from "./janus/janus.second-factor";
-import { accountOf, principalOf } from "./janus/janus.shared";
-import { signInFlows } from "./janus/janus.sign-in";
-import { signUpFlows } from "./janus/janus.sign-up";
-import { stepUpFlows } from "./janus/janus.step-up";
+import { accountOf } from "./janus/janus.shared";
+import { assertFresh } from "./janus/janus.step-up";
 
 export interface IdentityOptions {
   // The database janus keeps its users, sessions, tokens and keys in.
@@ -43,12 +42,11 @@ export interface IdentityOptions {
   clock?: Clock;
   // scrypt at OWASP's cost by default; a spec passes a cheap one.
   hasher?: PasswordHasher;
-  // The keys that seal the TOTP secrets (env.TOTP_KEYS): the first seals,
-  // every one opens.
-  totpKeys: readonly [
-    { id: string; key: string },
-    ...{ id: string; key: string }[],
-  ];
+  // The keys that seal the TOTP secrets janus still holds (env.TOTP_KEYS):
+  // the first seals, every one opens.
+  totpKeys?:
+    | readonly [{ id: string; key: string }, ...{ id: string; key: string }[]]
+    | undefined;
   // janus's mail throttle; a spec that is not about it passes
   // `{ throttle: false }`.
   mail?: MailConfig;
@@ -61,9 +59,6 @@ export interface IdentityOptions {
   provisionInvitee?: (email: string) => Promise<void>;
 }
 
-// The identity port over janus: the one place that imports it (with
-// `src/config/auth.ts`, which builds it). `deps:check` refuses a janus import
-// anywhere else.
 // The janus parts one identity is made of, wired once from its options.
 function assemble(options: IdentityOptions) {
   const clock = options.clock ?? systemClock;
@@ -94,26 +89,17 @@ function assemble(options: IdentityOptions) {
   return { accounts, mail, runner, hasher, clock, invitationStore };
 }
 
-export function createJanusIdentity(options: IdentityOptions): Identity {
+// What janus still answers of the identity port: the account directory, the
+// invitations and the hasher, not who a request is from. With
+// `src/config/auth.ts`, the only place that imports it (`deps:check`).
+export function createJanusDirectory(options: IdentityOptions): {
+  accounts: Accounts;
+  identity: Omit<Identity, "authenticate">;
+} {
   const { accounts, mail, runner, hasher, clock, invitationStore } =
     assemble(options);
-  const deps = { accounts, mail, background: runner, clock };
 
-  return {
-    // `apiKey: true` makes a key-shaped bearer authenticate as its owner (janus
-    // reads keys from `Authorization: Bearer` only).
-    async authenticate(request, { apiKey = false } = {}) {
-      const current = await authCall(() =>
-        apiKey
-          ? accounts.authenticate(request, { apiKey: true })
-          : accounts.authenticate(request),
-      );
-      if (!current) return null;
-      return current.via === "apiKey"
-        ? principalOf(current.user, undefined, current.apiKey.id)
-        : principalOf(current.user, current.session);
-    },
-
+  const identity: Omit<Identity, "authenticate"> = {
     accounts: {
       byIds: (ids) =>
         authCall(async () =>
@@ -126,16 +112,13 @@ export function createJanusIdentity(options: IdentityOptions): Identity {
         }),
     },
 
+    assertFresh: (principal, maxAgeMs) =>
+      assertFresh({ clock }, principal, maxAgeMs),
+
     hasher: {
       hash: (plain) => hasher.hash(plain),
       verify: (plain, hash) => hasher.verify(plain, hash),
     },
-
-    ...signUpFlows(deps),
-    ...signInFlows(deps),
-    ...stepUpFlows(deps),
-    ...accountSecurityFlows(deps),
-    ...secondFactorFlows(deps),
 
     invitations: {
       resolvers: (hooks) =>
@@ -159,5 +142,6 @@ export function createJanusIdentity(options: IdentityOptions): Identity {
     ],
 
     settled: () => runner.settled(),
-  } satisfies Identity;
+  };
+  return { accounts, identity };
 }

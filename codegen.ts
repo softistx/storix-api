@@ -1,5 +1,6 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
 import { codegenScalars } from "@softistx/graphql-scalars";
+import { invitationFieldTypeDefs } from "./src/core/identity/services/invitations/invitations.typedefs";
 
 // `bun run generate` writes, from every src/**/*.graphqls and the SDL of
 // @softistx/graphql-scalars and @constraint (generated/graphql/):
@@ -12,9 +13,10 @@ const schema = [
   "src/**/*.graphqls",
   "generated/graphql/**/*.graphqls",
   // The invitation fields and the directives they declare, as janus-graphql
-  // ships them (src/core/invitations serves them).
+  // ships them, without its password sign-in (src/core/invitations serves
+  // them).
   `${janusSdl}/janus.graphqls`,
-  `${janusSdl}/janus-invitations.graphqls`,
+  invitationFieldTypeDefs,
 ];
 
 const config: CodegenConfig = {

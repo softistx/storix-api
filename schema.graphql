@@ -152,25 +152,6 @@ type AcceptedInvitation {
   scope: ID!
 }
 
-"""
-One standing session of the caller's account. The token is never shown.
-"""
-type AccountSession {
-  createdAt: DateTime!
-  """Whether this is the session the request came in with."""
-  current: Boolean!
-  """
-  What the client said it was (its User-Agent): show it, never trust it. Null when none was recorded.
-  """
-  device: String
-  expiresAt: DateTime!
-  id: ID!
-  """
-  When the session was last opened or renewed (at most once a day); null before it was recorded.
-  """
-  lastUsedAt: DateTime
-}
-
 input AddFileInput {
   """
   The key `PUT /media/files` answered: the object must be in this workspace, of the `files` kind, and not recorded yet.
@@ -555,63 +536,6 @@ scalar IPv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
 """An ISBN-10 or ISBN-13, digits only, with its check digit verified."""
 scalar ISBN @specifiedBy(url: "https://www.isbn-international.org/content/isbn-users-manual/29")
 
-union InvitationAcceptResult = InvitationSecondFactor | InvitationSignIn | InvitationSignedIn
-
-"""
-The invitation was accepted and a second factor is still to prove: confirm
-it with the challenge. No session is open yet. The challenge is a secret:
-never in a URL or a log.
-"""
-type InvitationSecondFactor {
-  challenge: String!
-  """When the challenge lapses, as an ISO-8601 string."""
-  expiresAt: String!
-  invitationId: ID!
-  """
-  What can answer the challenge: `totp` always, and `passkey` when the
-  user holds one.
-  """
-  methods: [String!]!
-  """
-  The JSON text for `navigator.credentials.get({ publicKey })`, present
-  exactly when `methods` holds `passkey`.
-  """
-  passkeyOptions: String
-  scope: String!
-}
-
-"""
-The address belongs to a proved user who already has a password (the password
-given is ignored), or who has none and gave none. They are NOT signed in: an
-invitation proves the inbox, not who holds the account. Send them to the
-sign-in page.
-"""
-type InvitationSignIn {
-  email: String!
-  invitationId: ID!
-  scope: String!
-}
-
-"""
-The invitation was accepted and a session was opened: a new invitee, an
-account whose e-mail was never proved, or a proved account with no password
-yet, given one.
-"""
-type InvitationSignedIn {
-  """When the session ends, as an ISO-8601 string."""
-  expiresAt: String!
-  invitationId: ID!
-  newDevice: Boolean!
-  role: WorkspaceRole!
-  scope: String!
-  """
-  The session token, only with `answerToken`; otherwise the session
-  cookie is set and this is null.
-  """
-  token: String
-  userId: ID!
-}
-
 """Any JSON value."""
 scalar JSON @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc8259")
 
@@ -811,25 +735,7 @@ type MemberPage {
 }
 
 type Mutation {
-  """
-  Accepts the invitation `code` names: the code proves the invitee's inbox.
-  A new invitee, an account whose e-mail was never proved, or a proved account
-  with no password yet (given one) is signed in (the session cookie, or `token`
-  with `answerToken`); a proved user who already has a password (the password
-  given is ignored), or who has none and gave none, is answered
-  `InvitationSignIn` and is not. INVITATION_INVALID (400, `extensions.reason`: unknown, expired, accepted or revoked) for a code that names no pending
-  invitation, PASSWORD_REQUIRED (400) when a password is needed and absent.
-  INVITATION_REFUSED (403) when the application's `beforeAccept` refused, with
-  nothing written. A `code` over 43 characters or a `password` over 1024 is
-  BAD_USER_INPUT (400, `field`), the code unspent.
-  Open to anybody and not throttled here.
-  """
-  acceptInvitation(code: String!, password: String): InvitationAcceptResult!
-  acceptInvitationAsViewer(code: String!): AcceptedInvitation!
-  """
-  The first code of the app: the factor is active, its ten recovery codes are answered once, the account's other sessions end. Needs a fresh session.
-  """
-  activateSecondFactor(code: String! @constraint(maxLength: 40)): RecoveryCodes!
+  acceptInvitation(code: String!): AcceptedInvitation!
   """
   Records an uploaded object as a file. Its type and size are the storage's,
   never the input's; the answer is the new file (its `name` may differ from
@@ -869,31 +775,6 @@ type Mutation {
   no owner.
   """
   changeMemberRole(memberId: ID!, role: WorkspaceRole!): Member!
-  """
-  Changes the password: the current one and the new one (at most 1024
-  characters). Needs a fresh session (403 `auth.errors.step-up-required`; see
-  requestStepUp). 400 `identity.errors.current-password-wrong` and nothing
-  changes; 400 `validation.errors.invalid-input` (`too-short` on `next`); 429
-  `auth.errors.rate-limited` past the password-guessing limit. Ends the
-  account's other sessions; the current one stays.
-  """
-  changePassword(current: String! @constraint(maxLength: 1024), next: String! @constraint(maxLength: 1024)): Boolean!
-  """
-  Ends a sign-up: the token of the verification mail and the password the
-  visitor chose, posted together. Proves the address, sets the password and
-  signs in. 400 `identity.errors.token-invalid`; 400
-  `validation.errors.invalid-input` (`too-short` on `password`) with the link
-  NOT spent.
-  """
-  completeSignUp(password: String! @constraint(maxLength: 1024), token: String! @constraint(maxLength: 200)): SignInPayload!
-  """
-  The code of the authenticator app, for the challenge signIn answered. 400 `identity.errors.second-factor-invalid` (with `attemptsLeft`); 400 `identity.errors.token-invalid`.
-  """
-  confirmSecondFactor(challenge: String! @constraint(maxLength: 200), code: String! @constraint(maxLength: 40)): SignInPayload!
-  """
-  Confirms a step-up and answers until when the session is fresh. 400 `identity.errors.second-factor-invalid`.
-  """
-  confirmStepUp(challenge: String! @constraint(maxLength: 200), code: String! @constraint(maxLength: 40)): DateTime!
   """
   Copies nodes under a folder, all or nothing, at most 100 at a time; answers
   the copies. A copy of a file shares its blob: the bucket gets no new object.
@@ -938,18 +819,10 @@ type Mutation {
   """Deletes a team. Needs `teams:manage`. 404 `teams.errors.not-found`."""
   deleteTeam(id: ID!): Boolean!
   """
-  Turns the factor off on a current code of the app, or on a recovery code when the phone is lost. Needs a fresh session.
-  """
-  disableSecondFactor(code: String! @constraint(maxLength: 40)): Boolean!
-  """
   Purges everything the caller has in the trash. Answers the nodes removed.
   Needs `nodes:manage`.
   """
   emptyTrash: Int!
-  """
-  Starts a second factor. Needs a verified address (403 `identity.errors.email-unverified`) and a fresh session (403 `auth.errors.step-up-required`).
-  """
-  enrolSecondFactor: SecondFactorEnrolment!
   """
   Invites `email` into `scope` with `role`; the inviter is the signed-in
   user. Issuing again for an address that has a pending invitation revokes
@@ -1003,14 +876,6 @@ type Mutation {
   """
   purgeNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): Int!
   """
-  A recovery code instead of the app's; each works once. Refused as confirmSecondFactor.
-  """
-  recoverSecondFactor(challenge: String! @constraint(maxLength: 200), recoveryCode: String! @constraint(maxLength: 40)): SignInPayload!
-  """
-  Ten new recovery codes on a current code of the app; the old ones end. Needs a fresh session.
-  """
-  regenerateRecoveryCodes(code: String! @constraint(maxLength: 40)): RecoveryCodes!
-  """
   Removes a member from the workspace. Needs `members:manage` AND a fresh
   session (403 `auth.errors.step-up-required`: `requestStepUp` then
   `confirmStepUp`); removing an owner needs `owners:manage` (OWNER). To leave
@@ -1048,23 +913,11 @@ type Mutation {
   """
   renameWorkspace(name: String! @constraint(minLength: 1, maxLength: 100)): Workspace!
   """
-  Sends a password-reset link. True once accepted, whether or not the e-mail holds an account; 429 `auth.errors.rate-limited` past five per ten minutes for an address.
-  """
-  requestPasswordReset(email: String! @constraint(maxLength: 320)): Boolean!
-  """
-  Starts a step-up of the session: a code of the app, else a code mailed to the account. 401 `auth.errors.unauthenticated`.
-  """
-  requestStepUp: StepUpChallenge!
-  """
   A new code and lifetime for a pending invitation, lapsed or not; the old
   code stops working. NOT_FOUND for an id of another scope,
   INVITATION_NOT_PENDING (409) when it is accepted or revoked.
   """
   resendInvitation(id: ID!, scope: String!): JanusIssuedInvitation! @authenticated
-  """
-  Sets a new password with the token of the reset mail and signs the account out everywhere. 400 `identity.errors.token-invalid`; 400 `validation.errors.invalid-input`.
-  """
-  resetPassword(password: String! @constraint(maxLength: 1024), token: String! @constraint(maxLength: 200)): Boolean!
   """
   Makes a new current version that holds the object of an older one: no object
   is stored and the quota does not move; the older version stays in the list.
@@ -1089,14 +942,6 @@ type Mutation {
   INVITATION_NOT_PENDING (409) when it is accepted or already revoked.
   """
   revokeInvitation(id: ID!, scope: String!): JanusInvitation! @authenticated
-  """
-  Ends every session of the account but the current one and answers how many ended. Needs a fresh session.
-  """
-  revokeOtherSessions: Int!
-  """
-  Ends one session of the account by its id (the current one signs the caller out). Needs a fresh session. 404 `identity.errors.session-not-found` for another account's session, an unknown id and an ended one alike.
-  """
-  revokeSession(id: ID!): Boolean!
   """
   Moves the focal point of a JPEG, PNG or WebP picture (`null` puts it back at
   the centre) and has the worker redo its four crops from the stored original:
@@ -1138,21 +983,6 @@ type Mutation {
   `principal`) when the principal already has a grant on this node.
   """
   shareNode(id: ID!, principal: GrantPrincipalInput!, role: GrantRole!): Grant!
-  """
-  Signs in with a password. 401 `identity.errors.invalid-credentials` for a
-  wrong password, an unknown address and a deactivated account alike; 429
-  `auth.errors.rate-limited`.
-  """
-  signIn(input: SignInInput!): SignInPayload!
-  """Ends the request's session. True also when there was none."""
-  signOut: Boolean!
-  """
-  Opens an account with NO password, unverified, and mails the verification
-  link. Opens no session: answers VERIFICATION_SENT. An address that already
-  holds an account answers the very same payload and creates nothing (its owner
-  is mailed a notice), so the answer never tells whether an address is taken.
-  """
-  signUp(input: SignUpInput!): SignInPayload!
   """
   Moves nodes to the trash, folders with everything under them (a node under
   another selected node goes with it and is not listed). A trashed node is a
@@ -1492,14 +1322,6 @@ type Query {
   """
   roots: [Node!]!
   """
-  Whether the caller's second factor is on and how many recovery codes are left. 401 `auth.errors.unauthenticated`.
-  """
-  secondFactorStatus: SecondFactorStatus!
-  """
-  The caller's standing sessions, newest first, the current one marked. 401 `auth.errors.unauthenticated`; 401 `auth.errors.api-key-not-accepted`.
-  """
-  sessions: [AccountSession!]!
-  """
   What the caller shares: the live nodes that carry a grant the caller made
   (to a member or a team), one page, folders first then by name. Only the
   topmost node is listed, not one under a node that is listed too. A node an
@@ -1584,13 +1406,6 @@ type RecentPage {
   pageInfo: PageInfo!
 }
 
-"""
-The recovery codes of a second factor: ten single-use codes, shown once.
-"""
-type RecoveryCodes {
-  recoveryCodes: [String!]!
-}
-
 """A size of a file that is stored and served."""
 type Rendition {
   mimeType: String!
@@ -1640,72 +1455,8 @@ scalar SHA512 @specifiedBy(url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/fina
 """An integer from -9007199254740991 to 9007199254740991."""
 scalar SafeInt
 
-"""The authenticator-app secret of a second factor being enrolled."""
-type SecondFactorEnrolment {
-  """Base32, for a user who types it in."""
-  secret: String!
-  """otpauth://, to show as a QR code."""
-  uri: String!
-}
-
-type SecondFactorStatus {
-  enabled: Boolean!
-  """Null when the factor is off."""
-  recoveryCodesLeft: Int
-}
-
 """A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
 scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")
-
-"""The credentials of a password sign-in."""
-input SignInInput {
-  """The account's address, at most 320 characters."""
-  email: String! @constraint(maxLength: 320)
-  """The password, at most 1024 characters."""
-  password: String! @constraint(maxLength: 1024)
-}
-
-type SignInPayload {
-  """SECOND_FACTOR: keep it for the next call only."""
-  challenge: String
-  """
-  SIGNED_IN: when the session ends. SECOND_FACTOR: when the challenge does.
-  """
-  expiresAt: DateTime
-  status: SignInStatus!
-  """The session token, set only with SIGNED_IN."""
-  token: String
-  """The signed-in account, set only with SIGNED_IN."""
-  viewer: Viewer
-}
-
-"""What a sign-in or sign-up step answered and what the client does next."""
-enum SignInStatus {
-  """
-  The password was right and the account has a second factor: send a code with `challenge` to confirmSecondFactor (or a recovery code to recoverSecondFactor) before `expiresAt`.
-  """
-  SECOND_FACTOR
-  """
-  Signed in: `token` is the session's, to send as `Authorization: Bearer`.
-  """
-  SIGNED_IN
-  """
-  A sign-up was accepted: the verification link is mailed and no session was opened, whether or not the address already held an account.
-  """
-  VERIFICATION_SENT
-}
-
-"""
-What opening an account needs. No password: the visitor chooses it from the verification link.
-"""
-input SignUpInput {
-  """The address to verify and sign in with."""
-  email: EmailAddress!
-  """The language of the mails to this account."""
-  locale: Language!
-  """Display name, 1 to 200 characters."""
-  name: String! @constraint(minLength: 1, maxLength: 200)
-}
 
 """
 The direction of a list's `orderBy`. Every sorted list also orders by `id` after
@@ -1714,27 +1465,6 @@ its `orderBy`, so a cursor page across a sort neither skips nor repeats a row.
 enum SortDirection {
   ASC
   DESC
-}
-
-"""
-A step-up under way: keep `challenge` (never in a URL) and post it to confirmStepUp with the code.
-"""
-type StepUpChallenge {
-  """Opaque, single-use value to post to `confirmStepUp` with the code."""
-  challenge: String!
-  """When the challenge and its code stop working."""
-  expiresAt: DateTime!
-  method: StepUpMethod!
-}
-
-"""How a step-up is confirmed."""
-enum StepUpMethod {
-  """
-  A code of the authenticator app: the account has an active second factor. Nothing is mailed.
-  """
-  AUTHENTICATOR
-  """A six-digit code mailed to the account's current address."""
-  EMAIL
 }
 
 """
@@ -1837,17 +1567,15 @@ input UpdateTeamInput {
 scalar UtcOffset
 
 """
-Who is calling. `viewer` is null for an anonymous request. A session and a
-personal API key both answer here; a key has no session (`apiKeyId` is set and
-the session fields are null).
+Who is calling, signed in at the identity provider. `viewer` is null for a
+request with no credential; a credential that is refused answers 401
+`auth.errors.unauthenticated`.
 """
 type Viewer {
-  """The id of the API key the call came in with; null for a session."""
-  apiKeyId: ID
   email: EmailAddress!
-  """Whether the address was proved (the verification link)."""
+  """Whether the address was proved."""
   emailVerified: Boolean!
-  """Whether an authenticator app protects the account."""
+  """Whether the sign-in used a second factor."""
   hasSecondFactor: Boolean!
   """The account's opaque id."""
   id: ID!
@@ -1855,11 +1583,9 @@ type Viewer {
   locale: Language!
   name: String!
   """
-  Until when the session counts as fresh for sensitive operations (sign-in or last step-up, plus 10 minutes); null for an API key, which is never fresh.
+  Until when the sign-in counts as fresh for sensitive operations (10 minutes after it); null when the provider did not say when it was.
   """
   sessionConfirmedUntil: DateTime
-  """When the session ends; null for an API key."""
-  sessionExpiresAt: DateTime
 }
 
 """No value: always null."""

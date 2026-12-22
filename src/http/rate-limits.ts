@@ -13,9 +13,6 @@ export interface Window {
 }
 
 export interface LimitsConfig {
-  signUp: Window;
-  signIn: Window;
-  passwordReset: Window;
   workspaceCreate: Window;
   invitationSend: Window;
   invitationCode: Window;
@@ -25,9 +22,6 @@ export interface LimitsConfig {
 // client address (`ctx.ip`) and refuses 429 `auth.errors.rate-limited` past its
 // window, with the seconds to wait in `extensions.retryAfter`.
 export interface Limits {
-  signUp(ip: string | undefined): Promise<void>;
-  signIn(ip: string | undefined): Promise<void>;
-  passwordReset(ip: string | undefined): Promise<void>;
   workspaceCreate(ip: string | undefined): Promise<void>;
   // Per inviter (an account id): the invitations a person sends, each a mail.
   invitationSend(inviter: string | undefined): Promise<void>;
@@ -37,9 +31,6 @@ export interface Limits {
 }
 
 const unlimited: Limits = {
-  signUp: async () => undefined,
-  signIn: async () => undefined,
-  passwordReset: async () => undefined,
   workspaceCreate: async () => undefined,
   invitationSend: async () => undefined,
   invitationCode: async () => undefined,
@@ -47,9 +38,9 @@ const unlimited: Limits = {
 
 // The limits over Redis (`@softistx/redis`, one bucket per address and
 // operation). Without a client (REDIS_URL unset, development) nothing is
-// limited. A Redis that cannot answer lets the request through, logged: a
-// sign-in must not stop because the counter is down, and janus's per-account
-// throttles still hold. A Redis that answers slowly is cut at
+// limited. A Redis that cannot answer lets the request through, logged: the
+// product must not stop because the counter is down. A Redis that answers
+// slowly is cut at
 // `CHECK_TIMEOUT_MS`; a request with no address is not limited (logged once).
 export function createLimits(
   client: RedisClient | undefined,
@@ -101,9 +92,6 @@ export function createLimits(
     };
   };
   return {
-    signUp: guard("sign-up", config.signUp),
-    signIn: guard("sign-in", config.signIn),
-    passwordReset: guard("password-reset", config.passwordReset),
     workspaceCreate: guard("workspace-create", config.workspaceCreate),
     invitationSend: guard("invitation-send", config.invitationSend),
     invitationCode: guard("invitation-code", config.invitationCode),

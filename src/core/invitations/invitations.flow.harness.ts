@@ -1,6 +1,9 @@
 import { expect } from "bun:test";
 import { world } from "../../../test/workspaces.harness";
 
+type World = Awaited<ReturnType<typeof world>>;
+export type Person = Awaited<ReturnType<World["h"]["account"]>>;
+
 export const DAY = 24 * 60 * 60 * 1000;
 
 export const ISSUE = `mutation($scope: String!, $email: String!, $role: WorkspaceRole!) {
@@ -8,12 +11,8 @@ export const ISSUE = `mutation($scope: String!, $email: String!, $role: Workspac
     invitation { id email role status } code
   }
 }`;
-export const ACCEPT = `mutation($code: String!, $password: String) {
-  acceptInvitation(code: $code, password: $password) {
-    __typename
-    ... on InvitationSignedIn { token userId scope role }
-    ... on InvitationSignIn { email scope }
-  }
+export const ACCEPT = `mutation($code: String!) {
+  acceptInvitation(code: $code) { scope role }
 }`;
 export const PREVIEW = `query($code: String!) {
   invitationPreview(code: $code) { organization role email needsPassword }
@@ -35,8 +34,9 @@ export async function setup(options: Parameters<typeof world>[0] = {}) {
       issued,
     };
   };
-  const accept = (code: string, password?: string) =>
-    w.send(null, ACCEPT, { variables: { code, password: password ?? null } });
+  // A guest without a person.
+  const accept = (code: string, person: Person | null) =>
+    w.send(person, ACCEPT, { variables: { code } });
   const members = async () => {
     const page = await w.send(
       workspace.owner,

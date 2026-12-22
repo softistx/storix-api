@@ -10,17 +10,15 @@ import {
   redisWebhookDedupeStore,
 } from "@softistx/alxia-redis";
 import type { RedisClient } from "bun";
-import { isKeyBound } from "@/core/identity/services/clavix/clavix.principal";
 import {
   memoryProfileStore,
   redisProfileStore,
 } from "@/core/identity/services/clavix/clavix.profiles";
 import type { ClavixSettings } from "./clavix.settings";
 import { clavix } from "./env";
-import { redis } from "./redis";
 
 // The API as a resource server of the identity provider: it verifies access
-// tokens bound to the caller's key (DPoP). Nothing serves it yet.
+// tokens bound to the caller's key (DPoP), and refuses an unbound one.
 
 // Where the accepted proofs are remembered, so none is used twice: Redis,
 // shared by every instance; in this process only without it (development).
@@ -65,10 +63,8 @@ export function createClavixResource<Viewer>({
     // Every scope the API accepts; a token needs one of them.
     scope: [settings.scope],
     replay,
-    // Temporary, until alxia#1151: the guard has no option to refuse an
-    // unbound (Bearer) token.
-    viewerOf: (principal) =>
-      isKeyBound(principal) ? viewerOf(principal) : null,
+    requireDpop: true,
+    viewerOf,
     onError,
   });
 }
@@ -81,15 +77,4 @@ export const environmentClavixMachine = () =>
     issuer: clavix.issuer,
     clientId: clavix.machineClientId,
     clientSecretFile: clavix.machineSecretFile,
-  });
-
-// The resource of this environment; undefined while the settings are absent.
-export const environmentClavixResource = <Viewer>(
-  viewerOf: ResourceOptions<Viewer>["viewerOf"],
-) =>
-  clavix &&
-  createClavixResource({
-    settings: clavix,
-    replay: clavixReplayStore(redis),
-    viewerOf,
   });

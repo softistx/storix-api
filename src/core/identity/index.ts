@@ -1,8 +1,10 @@
 // The identity surface: the port, its types and the module. Everything else in
 // this folder is private; janus is imported only here and in src/config/auth.ts.
-// The provider adapter (createClavixIdentity) is chosen by specs only so far.
+// Requests are authenticated by the provider adapter (createClavixIdentity);
+// janus keeps the directory of accounts and the invitations.
 
 export {
+  CLAVIX_WEBHOOK_PATH,
   type ClavixWebhooks,
   clavixWebhookRoute,
 } from "@softistx/alxia-clavix/webhooks";
@@ -14,9 +16,6 @@ export type {
   InvitationResolverMap,
   Locale,
   Principal,
-  SecondFactorStatus,
-  SignInResult,
-  StepUpChallenge,
 } from "./identity.port";
 export { identityModule } from "./module";
 export {
@@ -44,12 +43,12 @@ export {
   type ClavixIdentityOptions,
   createClavixIdentity,
   type ProviderIdentity,
+  unconfiguredAuthenticate,
 } from "./services/identity.clavix";
 export {
-  createJanusIdentity,
+  createJanusDirectory,
   type IdentityOptions,
 } from "./services/identity.janus";
 export { invitationTypeDefs } from "./services/invitations/invitations.typedefs";
 export type { Accepted, Accounts } from "./services/janus/janus.accounts";
-export { API_KEY_PREFIX } from "./services/janus/janus.accounts";
 export { requireSession, requireViewer } from "./utils";

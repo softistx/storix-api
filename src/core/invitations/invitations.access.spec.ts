@@ -80,16 +80,10 @@ describe("who may invite", () => {
     expect(JSON.stringify(refused.errors)).toContain("WorkspaceRole");
   });
 
-  test("an anonymous caller is 401, a key is refused, no header is 400", async () => {
+  test("an anonymous caller is 401, no header is 400", async () => {
     const { w, workspace, issue } = await setup();
     const anonymous = await issue(null, "MEMBER");
     expect(w.codeOf(anonymous)).toBe("auth.errors.unauthenticated");
-    const token = await w.h.apiKey(workspace.owner);
-    const key = await issue(
-      { headers: { authorization: `Bearer ${token}` } } as never,
-      "MEMBER",
-    );
-    expect(w.codeOf(key)).toBe("auth.errors.api-key-not-accepted");
     const bare = await w.send(workspace.owner, ISSUE, {
       variables: {
         scope: workspace.id,
@@ -153,9 +147,6 @@ describe("a fresh session", () => {
 
 describe("throttling", () => {
   const unlimited = (over: Partial<Limits>): Limits => ({
-    signUp: async () => undefined,
-    signIn: async () => undefined,
-    passwordReset: async () => undefined,
     workspaceCreate: async () => undefined,
     invitationSend: async () => undefined,
     invitationCode: async () => undefined,
@@ -213,7 +204,7 @@ describe("throttling", () => {
     expect(w.codeOf(first)).toBe("invitations.errors.invalid");
     const second = await w.send(
       null,
-      `mutation($c: String!) { acceptInvitation(code: $c, password: "x") { __typename } }`,
+      `mutation($c: String!) { acceptInvitation(code: $c) { role } }`,
       { variables: { c: guess } },
     );
     expect(w.codeOf(second)).toBe("auth.errors.rate-limited");

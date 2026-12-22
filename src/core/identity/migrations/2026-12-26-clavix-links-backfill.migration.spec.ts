@@ -3,7 +3,7 @@ import { defineMongo, openMongo } from "@softistx/mongo";
 import { migrate } from "@softistx/mongo/migrations";
 import { connection } from "../../../config/db";
 import { clavixLinks } from "../clavix-links.model";
-import { clavixLinksBackfill } from "./2026-12-23-clavix-links-backfill.migration";
+import { clavixLinksBackfill } from "./2026-12-26-clavix-links-backfill.migration";
 
 const issuer = "https://tenant.example.test";
 const before = {

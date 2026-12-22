@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { PASSWORD } from "@/core/identity/identity.harness";
 import { world } from "../../../test/workspaces.harness";
 import { actionsOf, storedEvents } from "./audit.harness";
 
@@ -14,11 +13,8 @@ const RESEND = `mutation($scope: String!, $id: ID!) {
 const REVOKE = `mutation($scope: String!, $id: ID!) {
   revokeInvitation(scope: $scope, id: $id) { id }
 }`;
-const ACCEPT = `mutation($code: String!, $password: String) {
-  acceptInvitation(code: $code, password: $password) {
-    __typename
-    ... on InvitationSignedIn { token userId }
-  }
+const ACCEPT = `mutation($code: String!) {
+  acceptInvitation(code: $code) { scope }
 }`;
 
 type World = Awaited<ReturnType<typeof world>>;
@@ -145,12 +141,10 @@ async function invitationWrites(run: Run) {
   await w.h.identity.settled();
   const code = w.h.invitationCodeFor(joiner);
   secrets.push(code);
-  const accepted = await w.send(null, ACCEPT, {
-    variables: { code, password: PASSWORD },
-  });
+  const person = await w.h.account(joiner);
+  const accepted = await w.send(person, ACCEPT, { variables: { code } });
   expect(accepted.errors).toBeUndefined();
-  const result = accepted.data?.["acceptInvitation"];
-  secrets.push(result.token);
+  secrets.push(person.token);
 
   const events = await eventsOf(run);
   expect(actionsOf(events).slice(8)).toEqual([
@@ -166,12 +160,12 @@ async function invitationWrites(run: Run) {
     meta: { role: "MEMBER" },
   });
   expect(events[12]).toMatchObject({
-    actor: { type: "MEMBER", id: result.userId },
+    actor: { type: "MEMBER", id: person.principal.accountId },
     target: { type: "INVITATION", name: joiner },
   });
 }
 
-// No event holds a password, a session token or an invitation code, and an
+// No event holds a token or an invitation code, and an
 // event lists the facts it names and nothing else.
 async function holdsNoSecret(run: Run) {
   const events = await eventsOf(run);
@@ -200,7 +194,6 @@ describe("the audit log of the E1 writes", () => {
       workspace,
       at: { workspace: workspace.id },
       secrets: [
-        PASSWORD,
         workspace.owner.token,
         ...Object.values(workspace.owner.headers),
       ],
