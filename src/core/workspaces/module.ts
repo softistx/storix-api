@@ -11,7 +11,7 @@ import { workspacesResolvers } from "./workspaces.resolver";
 // database, reached through the request's scope (src/config/tenancy.ts).
 export const workspacesModule = defineModule({
   name: "workspaces",
-  dependsOn: ["members", "audit"],
+  dependsOn: ["identity", "members", "audit"],
   coreCollections: { workspaces },
   coreMigrations: [workspacesQuota, workspacesSettings],
   codes,

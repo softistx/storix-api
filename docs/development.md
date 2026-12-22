@@ -49,6 +49,7 @@ replica set.
   `@softistx/janus*` package (the identity seam, plan §3.11), and none outside `src/core/identity/**` and
   `src/config/clavix*.ts` imports `@softistx/alxia-clavix`.
 - `workspace:quota <slug> <bytes|20GiB|default>` sets a quota; `quota:reconcile` recounts every workspace's usage and fixes any drift; `retention` purges old trash and drops old file versions; `storage:sweep` removes unreferenced storage (see the orphan sweep below).
+- `clavix-links:import --file mapping.jsonl [--dry-run]` links users imported into Clavix to their accounts, from the import's mapping, where the subject is not the account id. It only inserts, and exits 1 when a row is left unlinked: unknown account, a subject linked to another account, or an existing Clavix user with an unverified address. The `clavix-links-backfill` migration links every account to the subject of the same id under `CLAVIX_ISSUER`; in production it fails without that variable.
 - `verify:pr` selects the specs that are, or import, a changed file (`src/scripts/affected-tests.ts`);
   a change to shared infrastructure runs them all.
 
