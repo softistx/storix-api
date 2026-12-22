@@ -46,7 +46,8 @@ tests, the build. `bun test` needs no Docker: `test/setup.ts` starts an in-memor
 replica set.
 - `context:check`: every error code declared with `defineCodes` has a row in `CONTEXT.md`.
 - `deps:check`: no file outside `src/core/identity/**` and `src/config/auth.ts` imports a
-  `@softistx/janus*` package (the identity seam, plan §3.11).
+  `@softistx/janus*` package (the identity seam, plan §3.11), and none outside `src/core/identity/**` and
+  `src/config/clavix*.ts` imports `@softistx/alxia-clavix`.
 - `workspace:quota <slug> <bytes|20GiB|default>` sets a quota; `quota:reconcile` recounts every workspace's usage and fixes any drift; `retention` purges old trash and drops old file versions; `storage:sweep` removes unreferenced storage (see the orphan sweep below).
 - `verify:pr` selects the specs that are, or import, a changed file (`src/scripts/affected-tests.ts`);
   a change to shared infrastructure runs them all.

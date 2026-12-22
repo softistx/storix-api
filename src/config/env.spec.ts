@@ -85,6 +85,14 @@ describe("env in production", () => {
     expect((await load({ API_PROXY_SECRET: "s".repeat(32) })).code).toBe(0);
   });
 
+  test("a partial set of CLAVIX_* stops the boot, naming what is missing", async () => {
+    const { code, stderr } = await load({
+      CLAVIX_ISSUER: "https://issuer.storix.test",
+    });
+    expect(code).not.toBe(0);
+    expect(stderr).toContain("CLAVIX_AUDIENCE");
+  });
+
   test("UI_ORIGIN must be https", async () => {
     const { code } = await load({ UI_ORIGIN: "http://storix.test" });
     expect(code).not.toBe(0);

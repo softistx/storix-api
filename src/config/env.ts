@@ -1,5 +1,6 @@
 import { defineEnv } from "@softistx/alxia-env";
 import { z } from "zod";
+import { readClavixSettings } from "./clavix.settings";
 import { mailEnv } from "./mail-env";
 
 export const production = Bun.env.NODE_ENV === "production";
@@ -213,3 +214,7 @@ export const env = defineEnv({
     z.coerce.number().int().min(1).max(65_535).default(3000),
   ),
 });
+
+// The identity provider's CLAVIX_* settings: all set or all absent. Absent,
+// nothing verifies its tokens.
+export const clavix = readClavixSettings(Bun.env, production);
