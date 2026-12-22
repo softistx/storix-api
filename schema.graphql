@@ -1250,7 +1250,11 @@ interface Node {
 input NodeFilter {
   """Files of any of these families. Leaves the folders out."""
   families: [FileFamily!] @constraint(maxItems: 20)
-  """Nodes whose name contains this text, case ignored."""
+  """
+  Nodes whose name holds every typed word, in any order, anywhere inside it,
+  case and accents ignored. The first 4 words count; punctuation only separates
+  words.
+  """
   name: String @constraint(maxLength: 255)
   """Files that carry all of these tags. Leaves the folders out."""
   tags: [String!] @constraint(maxItems: 20)

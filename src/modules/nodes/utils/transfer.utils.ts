@@ -5,6 +5,7 @@ const MAX_LABEL = 200;
 // dropped, and a missing one is "a former member".
 export function transferLabel(name: string | null): string {
   const clean = (name ?? "")
+    .normalize("NFC")
     // biome-ignore lint/suspicious/noControlCharactersInRegex: that is the rule (checkName)
     .replace(/[/\\\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
