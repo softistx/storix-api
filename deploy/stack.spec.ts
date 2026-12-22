@@ -72,11 +72,69 @@ describe("docker-compose.yaml", () => {
     expect(apiEnv["BUMAIL_API_KEY_FILE"]).toBe("/run/secrets/mail_api_key");
     expect(composeText).not.toMatch(/bumail_[A-Za-z0-9]/);
     for (const name of ["api", "worker"])
-      expect(compose.services[name]?.secrets, name).toEqual(["mail_api_key"]);
-    for (const name of ["jobs", "migrate"])
-      expect(compose.services[name]?.secrets, name).toBeUndefined();
+      expect(compose.services[name]?.secrets, name).toContain("mail_api_key");
+    for (const name of ["jobs", "migrate", "ui"])
+      expect(compose.services[name]?.secrets, name).not.toContain(
+        "mail_api_key",
+      );
     // MAIL_URL only serves the smtp fallback (and the backup alert): never required.
     expect(composeText).not.toContain(v("MAIL_URL:?"));
+  });
+
+  test("each service mounts its own identity secrets only, and reads them by file", () => {
+    const api = ["clavix_machine_secret", "clavix_webhook_secret"];
+    const own: Record<string, string[]> = {
+      api,
+      worker: api,
+      jobs: api,
+      migrate: api,
+      ui: ["clavix_client_secret", "clavix_session_secret"],
+    };
+    for (const [name, service] of Object.entries(compose.services)) {
+      const mounted = (service.secrets ?? []).filter((s) =>
+        s.startsWith("clavix_"),
+      );
+      expect(mounted.sort(), name).toEqual(own[name] ?? []);
+      for (const [key, value] of Object.entries(service.environment ?? {}))
+        if (key.startsWith("CLAVIX_") && key.includes("SECRET")) {
+          expect(key.endsWith("_FILE"), `${name} ${key}`).toBe(true);
+          const named = /\/run\/secrets\/(\w+)\}$/.exec(value)?.[1];
+          expect(mounted).toContain(named ?? value);
+        }
+    }
+  });
+
+  // Without it `bun build` roots the output higher as soon as a native asset is
+  // copied, and dist/server.js and dist/scripts/* are not where they are run.
+  test("the bundle is rooted at src, where the image and migrate look for it", () => {
+    const pkg = readFileSync(join(dir, "..", "package.json"), "utf8");
+    expect(pkg).toContain("--root src --target=bun --outdir=dist");
+  });
+
+  test("the UI reaches the API inside and names it outside", () => {
+    const env = compose.services["ui"]?.environment ?? {};
+    expect(env["API_URL"]).toBe(
+      `http://${v(`STACK_PREFIX:+${v("STACK_PREFIX")}-`)}storix-api:3000`,
+    );
+    expect(env["API_PUBLIC_URL"]).toBe(env["APP_ORIGIN"]);
+    expect(apiEnv["CLAVIX_API_ORIGIN"]).toBe(
+      v(`CLAVIX_ISSUER:+${env["APP_ORIGIN"]}`),
+    );
+  });
+
+  test("without CLAVIX_ISSUER every identity value is empty and no secret file is needed", () => {
+    for (const [name, service] of Object.entries(compose.services))
+      for (const [key, value] of Object.entries(service.environment ?? {}))
+        if (key.startsWith("CLAVIX_"))
+          expect(value, `${name} ${key}`).toMatch(
+            /^\$\{(CLAVIX_[A-Z_]+:-\}|CLAVIX_ISSUER:\+.*\})$/,
+          );
+    const files = [...composeText.matchAll(/file: (.*storix-.*)/g)].map(
+      (match) => match[1],
+    );
+    expect(files).toHaveLength(4);
+    for (const file of files)
+      expect(file).toStartWith(v("CLAVIX_SECRETS_DIR:-/dev/null"));
   });
 
   test("the stack is mongo, redis, seaweedfs, their init one-shots, api, worker, jobs, migrate and the opt-in backup and ui", () => {

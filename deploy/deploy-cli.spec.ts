@@ -10,6 +10,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  CLAVIX_SECRET_FILES,
+  CLAVIX_SECRET_UID,
+  CLAVIX_SETTINGS,
+} from "./clavix";
 
 const script = join(import.meta.dir, "deploy.ts");
 const root = mkdtempSync(join(tmpdir(), "deploy-cli-"));
@@ -38,9 +43,32 @@ async function run(args: string[], env: Record<string, string> = {}) {
   return { code: await proc.exited, out, err };
 }
 
+// Stand-ins for the identity secret files. Their owner is whoever runs the
+// spec: on a machine whose uid is not 1000 the dry run reports that, and
+// nothing else about them.
+const secrets = join(root, "clavix");
+mkdirSync(secrets);
+for (const name of Object.keys(CLAVIX_SECRET_FILES))
+  writeFileSync(join(secrets, name), "s".repeat(48), { mode: 0o400 });
+const owned = process.getuid?.() === CLAVIX_SECRET_UID;
+const stops = (out: string) =>
+  (out.split("the real run would stop on:")[1] ?? "")
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !line.includes("is owned by uid"));
+
 const example = readFileSync(join(import.meta.dir, ".env.example"), "utf8");
 const filledFile = join(root, "filled.env");
-const filled = example.replace(/=CHANGE_ME/g, "=a1b2c3");
+// The example as it ships: the identity settings commented out.
+const plain = example.replace(/=CHANGE_ME/g, "=a1b2c3");
+const identity = [
+  "CLAVIX_ISSUER=https://id.test",
+  "CLAVIX_AUDIENCE=https://app.test/",
+  "CLAVIX_SCOPE=app:api",
+  "CLAVIX_CLIENT_ID=app",
+  "CLAVIX_MACHINE_CLIENT_ID=app-machine",
+  `CLAVIX_SECRETS_DIR=${secrets}`,
+].join("\n");
+const filled = `${plain}\n${identity}\n`;
 // The smtp transport (the default), so the dry run needs no bumail key file.
 const base = `${filled}\nMAIL_TRANSPORT=smtp\nMAIL_URL=smtp://u:p@bumail:587\n`;
 writeFileSync(filledFile, base);
@@ -63,14 +91,15 @@ chmodSync(filledFile, 0o644);
 describe("deploy.ts --dry-run", () => {
   test("prints the plan of a complete env file, exits 0, touches no tool", async () => {
     const { code, out } = await run(["--dry-run", "--env", filledFile]);
-    expect(code).toBe(0);
+    expect(stops(out)).toEqual([]);
+    expect(code).toBe(owned ? 0 : 1);
     expect(out).toContain("dry run: nothing is pulled, built, started");
     expect(out).toContain("docker network inspect proxy");
     expect(out).toContain("git -C ");
     expect(out).toContain("build");
     expect(out).toContain("--wait --wait-timeout 300");
     expect(out).toContain("--profile ops run --rm migrate");
-    expect(out).toContain("the real run would go ahead");
+    if (owned) expect(out).toContain("the real run would go ahead");
     expect(out).toContain("backup off");
     expect(out).not.toContain("--profile backup");
     expect(out).toContain("docker image prune -f");
@@ -85,9 +114,41 @@ describe("deploy.ts --dry-run", () => {
     expect(out).toContain("mail_api_key");
   });
 
+  test("without any identity setting no secret file is needed", async () => {
+    const env = join(root, "no-identity.env");
+    writeFileSync(
+      env,
+      `${plain}\nMAIL_TRANSPORT=smtp\nMAIL_URL=smtp://u:p@bumail:587\n`,
+    );
+    const { code, out } = await run(["--dry-run", "--env", env]);
+    expect(code).toBe(0);
+    expect(out).toContain("the real run would go ahead");
+  });
+
+  test("a partial identity set is refused with the missing names", async () => {
+    const env = join(root, "partial.env");
+    writeFileSync(env, `${plain}\nCLAVIX_ISSUER=https://id.test\n`);
+    const { code, out } = await run(["--dry-run", "--env", env]);
+    expect(code).toBe(1);
+    for (const name of CLAVIX_SETTINGS.slice(1))
+      expect(out).toContain(`${name} is required`);
+    expect(existsSync(calls)).toBe(false);
+  });
+
+  test("a missing identity secret file is reported by name", async () => {
+    const env = join(root, "no-secrets.env");
+    writeFileSync(env, `${base}\nCLAVIX_SECRETS_DIR=${join(root, "none")}\n`);
+    const { code, out } = await run(["--dry-run", "--env", env]);
+    expect(code).toBe(1);
+    for (const name of Object.keys(CLAVIX_SECRET_FILES))
+      expect(out).toContain(`${join(root, "none", name)} is missing`);
+    expect(existsSync(calls)).toBe(false);
+  });
+
   test("--backup plans the backup profile and needs the offsite settings", async () => {
     const ok = await run(["--dry-run", "--backup", "--env", backupFile]);
-    expect(ok.code).toBe(0);
+    expect(stops(ok.out)).toEqual([]);
+    expect(ok.code).toBe(owned ? 0 : 1);
     expect(ok.out).toContain("--profile backup");
     expect(ok.out).not.toContain("backup off");
     const missing = await run(["--dry-run", "--backup", "--env", filledFile]);
