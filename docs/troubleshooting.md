@@ -25,11 +25,11 @@ A warning on the console. The server does start.
 
 **Why:** the server must come up in both cases, so it only warns. The newer texts stay in the database, and this build serves the codes it knows.
 
-**Fix:** none for a rollout in progress. After a code rollback, undo the newer migrations once the old build runs, or deploy the newer build again.
+**Fix:** none for a rollout in progress. After a code rollback, undo the newer migrations with the **newer** build, or deploy it again: the old build's `db:migrate` refuses a migration it does not list. See [Rollback](deployment.md#rollback).
 
 ```sh
 bun run db:migrate --status
-bun run db:migrate --rollback-to <last id this build lists>
+bun run db:migrate --rollback-to <last id the old build lists>   # from the newer build
 ```
 
 ## `--rollback-to needs an id`

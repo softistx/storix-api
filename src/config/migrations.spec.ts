@@ -51,6 +51,12 @@ describe("the core migrations", () => {
     "2026-11-24-shares-errors",
     "2026-11-25-notifications-errors",
     "2026-11-25-notifications-mail",
+    "2026-12-24-invitations-wrong-address-errors",
+  ];
+  // Added by the sign-in switch, not shipped yet.
+  const NEW_CORE = [
+    "2026-12-25-clavix-sign-in-errors",
+    "2026-12-26-clavix-links-backfill",
   ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",
@@ -59,6 +65,9 @@ describe("the core migrations", () => {
     "2026-11-24-nodes-listing-desc-indexes",
     "2026-11-26-nodes-largest-index",
     "2026-11-27-nodes-crops-index",
+    "2026-11-28-blobs-crops-index",
+    "2026-11-28-nodes-crops-redo",
+    "2026-12-22-nodes-names-nfc",
   ];
 
   test("the core ids a database already ran are a frozen prefix of the list", () => {
@@ -71,6 +80,11 @@ describe("the core migrations", () => {
     expect(ids.slice(0, SHIPPED_WORKSPACE.length)).toEqual(SHIPPED_WORKSPACE);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual([...ids].sort());
+  });
+
+  test("the new core ids follow the shipped ones, in this order", () => {
+    const ids = migrations.map((m) => m.id);
+    expect(ids.slice(SHIPPED_CORE.length)).toEqual(NEW_CORE);
   });
 
   test("every migration not yet shipped sorts after the last shipped id", () => {

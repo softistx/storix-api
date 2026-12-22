@@ -113,7 +113,7 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 
 ### 3.3 Data model
 
-Tenancy as in pulsarix: a **core database** and **one database per workspace**
+Tenancy: a **core database** and **one database per workspace**
 (`@softistx/alxia-tenancy`). Every model is a `defineCollection` with `timestamps` and `actors`; ids are
 ObjectIds; account ids are opaque strings from the identity port.
 
