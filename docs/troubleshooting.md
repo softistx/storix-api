@@ -77,7 +77,7 @@ bun run db:migrate
 
 The server stops at startup while it reads the environment.
 
-**When:** `TOTP_KEYS` is missing in production, an entry has no `id:` (`id:key`), two entries share an id, a key is not 32 random bytes in base64, or the development key is used in production.
+**When:** `TOTP_KEYS` is set (it is optional) and an entry has no `id:` (`id:key`), two entries share an id, a key is not 32 random bytes in base64, or the development key is used in production.
 
 **Fix:** generate a key and list it as `id:key`; the first entry seals, every entry opens.
 
@@ -93,9 +93,29 @@ The server stops at startup while it reads the environment.
 
 **Fix:** correct the variable. With no `MAIL_TRANSPORT` and `MAIL_URL` unset outside production, the mails are printed to the console instead (tokens print as `<hidden>` outside `NODE_ENV=development`).
 
-## Sign-up or sign-in fails with a missing index or validator
+## `Invalid CLAVIX_* environment:`
 
-Identity operations fail on first use, or two accounts share an address.
+The server stops at startup with `ClavixEnvError`, naming each refused variable.
+
+**When:** in production one of the seven `CLAVIX_*` variables is missing; elsewhere only some are set; a URL is not `https` in production; a `*_FILE` path is missing or unreadable. An empty webhook secret file counts as unset.
+
+**Fix:** set all seven (`.env.example`), or, outside production, none.
+
+## Every signed request is 503 `identity.errors.unavailable`
+
+**When:** the `CLAVIX_*` settings are absent, or the provider, its key set or the Redis that remembers DPoP proofs does not answer.
+
+**Fix:** set the settings; check the provider and `REDIS_URL`. The cause is logged as `identity provider unavailable`.
+
+## `auth.errors.unauthenticated` (401) with a token
+
+**When:** the token is expired, not bound with DPoP, for another audience or scope, or a machine token; the proof is missing, reused or made for another method or URL; the user is disabled at the provider; or the account cannot be matched (an unverified address) or is inactive.
+
+**Why:** a credential that is refused is never treated as a guest.
+
+**Fix:** sign in again, send a new proof with each request, and check that `CLAVIX_API_ORIGIN` is the public origin clients call.
+
+## Identity operations fail with a missing index or validator
 
 **When:** the identity collections (users, sessions, tokens, relations, API keys) were never synced. Outside production the server syncs them at boot; in production only with `MONGO_AUTO_SYNC`.
 
@@ -105,17 +125,17 @@ Identity operations fail on first use, or two accounts share an address.
 bun run db:sync
 ```
 
-## Second factors no longer open (a lost `TOTP_KEYS` key)
+## Second factors no longer open after a rollback (a lost `TOTP_KEYS` key)
 
-A user who enrolled an authenticator cannot confirm a code, or the server cannot read the secret.
+After a rollback to the embedded sign-in, a user who enrolled an authenticator cannot confirm a code.
 
-**Why:** the secrets are sealed with a key of `TOTP_KEYS`; every key that ever sealed one must stay listed to open it. A key removed from the list makes its secrets unreadable.
+**Why:** the secrets are sealed with a key of `TOTP_KEYS`; every key that ever sealed one must stay listed to open it.
 
 **Fix:** restore the key. When it is truly lost, the affected accounts must have their second factor reset by an operator (clear it in the `users` collection) and enrol again.
 
-## `auth.errors.rate-limited` (429) on sign-up, sign-in, reset, workspace creation or invitations
+## `auth.errors.rate-limited` (429) on workspace creation or invitations
 
-**When:** a client address went past `RATE_LIMIT_SIGN_UP`, `RATE_LIMIT_SIGN_IN` or `RATE_LIMIT_PASSWORD_RESET`, `RATE_LIMIT_WORKSPACE_CREATE`, `RATE_LIMIT_INVITATION_CODE` (a code previewed or accepted) or, per inviter, `RATE_LIMIT_INVITATION_SEND` (`<attempts>/<seconds>`), or janus's per-account throttle (five mails per address and ten minutes, the tries of a challenge) tripped. `extensions.retryAfter` says how long to wait.
+**When:** a client address went past `RATE_LIMIT_WORKSPACE_CREATE` or `RATE_LIMIT_INVITATION_CODE` (a code previewed or accepted), or an inviter past `RATE_LIMIT_INVITATION_SEND` (`<attempts>/<seconds>`). `extensions.retryAfter` says how long to wait.
 
 **Why:** behind a proxy every visitor looks like one address unless the forwarded address is honoured (`API_PROXY_SECRET`, `src/http/client-ip.ts`).
 
@@ -127,13 +147,19 @@ A user who enrolled an authenticator cannot confirm a code, or the server cannot
 
 **Why:** `expired`: the 7 days passed. `already-accepted`: the code was used. `revoked`: an admin withdrew the invitation. `invalid`: the code names no invitation at all (a typo, a truncated link, or a code replaced by `resendInvitation`, whose new code retired the old one) or its workspace is not open.
 
-**Fix:** an admin sends the invitation again (`resendInvitation`: a new code, the old one dies) or issues a new one; for `already-accepted` the invitee signs in. A mail scanner that follows links does not spend a code: the link opens a page that posts it from a button.
+**Fix:** an admin sends the invitation again (`resendInvitation`: a new code, the old one dies) or issues a new one; for `already-accepted` the person is already a member. A mail scanner that follows links does not spend a code: the link opens a page that posts it from a button.
 
-## `invitations.errors.not-pending`, `limit`, `already-member` (409) and `password-required` (400)
+## `invitations.errors.not-pending`, `limit`, `already-member` (409)
 
-**When:** `revokeInvitation` or `resendInvitation` on an invitation that is no longer pending (`not-pending`); `issueInvitation` with 200 pending invitations in the workspace (`limit`) or to an address that is already a member (`already-member`, field `email`); `acceptInvitation` for a new account without a `password` (`password-required`).
+**When:** `revokeInvitation` or `resendInvitation` on an invitation that is no longer pending (`not-pending`); `issueInvitation` with 200 pending invitations in the workspace (`limit`) or to an address that is already a member (`already-member`, field `email`).
 
-**Fix:** `not-pending`: list the invitations and act on a pending one, or issue a new one. `limit`: revoke stale invitations. `already-member`: change the member's role instead. `password-required`: `invitationPreview` says `needsPassword`; send the password with the code.
+**Fix:** `not-pending`: list the invitations and act on a pending one, or issue a new one. `limit`: revoke stale invitations. `already-member`: change the member's role instead.
+
+## `invitations.errors.wrong-address`, `identity.errors.email-unverified` (403) on `acceptInvitation`
+
+**When:** the signed-in person's address is not the invited one, or is not verified at the provider.
+
+**Fix:** sign in with the invited address, after verifying it at the provider.
 
 ## `invitations.errors.not-found` (404)
 
@@ -186,42 +212,15 @@ curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-
 
 **Fix:** promote another member to OWNER first, then demote, remove or leave.
 
-## `identity.errors.current-password-wrong` (400) on `changePassword`
+## `auth.errors.step-up-required` (403) on a role change, a member removal or an invitation
 
-**When:** `current` is not the account's password.
+`changeMemberRole`, `removeMember`, `issueInvitation` and `revokeInvitation` answer 403 with this code.
 
-**Why:** the caller is signed in, so it is a 400, not the 401 of a sign-in; nothing changed. Wrong guesses count in janus's password-guessing budget, shared with `signIn`: past ten in 15 minutes the answer is 429 `auth.errors.rate-limited` (`extensions.retryAfter`), the right password included.
+**When:** the sign-in at the provider (the token's `auth_time`) is older than 10 minutes, or the token has no `auth_time`. `leaveWorkspace` never asks for it.
 
-**Fix:** ask for the current password again; on 429 wait `retryAfter` seconds.
+**Why:** these operations are sensitive, so they need a recent proof, after the permission check (a caller who may not manage members gets `auth.errors.forbidden` instead).
 
-## `identity.errors.session-not-found` (404) on `revokeSession`
-
-**When:** the id is not a standing session of the caller's account: another account's, unknown, malformed, or already ended.
-
-**Why:** the four are never told apart, so an id cannot be used to probe other accounts. Nothing is revoked.
-
-**Fix:** list again with `sessions` and revoke an id it returns.
-
-## `auth.errors.step-up-required` (403) on `changePassword`, `revokeSession` or `revokeOtherSessions`
-
-**When:** the session proved who it is more than 10 minutes ago, or the call came with a key.
-
-**Fix:** step up (`requestStepUp`, then `confirmStepUp`), then retry the same mutation; a key cannot, use the session.
-
-## `auth.errors.step-up-required` (403) on a role change or a member removal
-
-`changeMemberRole` and `removeMember` answer 403 with this code.
-
-**When:** the acting account's session is older than 10 minutes. `leaveWorkspace` never asks for it.
-
-**Why:** both mutations are sensitive, so they need a recent password or second-factor check, after the permission check (a caller who may not manage members gets `auth.errors.forbidden` instead).
-
-**Fix:** step up, then retry the same mutation.
-
-```graphql
-mutation { requestStepUp { method challenge } }
-mutation { confirmStepUp(challenge: "...", code: "123456") }
-```
+**Fix:** send the person to sign in again at the provider (`prompt=login` or `max_age`), then retry with the new token.
 
 ## `auth.errors.forbidden` (403)
 
@@ -261,7 +260,7 @@ Any operation can answer 403 with this code.
 - `unprocessable` (422): an avatar could not be decoded or is smaller than 64 px on its short side; nothing stays stored. Send a valid JPEG, PNG or WebP.
 - `stalled` (408): the client sent nothing for 60 seconds during the upload; send it again and keep the connection moving.
 - `range-not-satisfiable` (416): the `Range` starts past the end; `Content-Range: bytes */<size>` carries the size.
-- A request with no session is 401 `auth.errors.unauthenticated`, with no workspace header 400 `workspaces.errors.workspace-required`, and a personal API key 401 `auth.errors.api-key-not-accepted` (keys are bound to workspaces in a later slice).
+- A guest or a refused token is 401 `auth.errors.unauthenticated`, and a request with no workspace header 400 `workspaces.errors.workspace-required`.
 
 ## `AUDIT_IP_KEY` must be at least 32 characters (boot error in production)
 

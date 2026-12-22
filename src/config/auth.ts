@@ -1,21 +1,23 @@
 import { clavixInvitees } from "../core/identity/services/clavix/clavix.invitees";
-import { createJanusIdentity } from "../core/identity/services/identity.janus";
+import { createJanusDirectory } from "../core/identity/services/identity.janus";
 import { joinWorkspace } from "../core/invitations";
 import { membersMongo } from "../core/members";
 import { environmentClavixMachine } from "./clavix";
+import { environmentClavixProvider } from "./clavix.provider";
 import { core } from "./db";
 import { env } from "./env";
 import { lazyMailer } from "./mailer";
 import { members } from "./wiring";
 
-// The identity the server runs: janus over the core database, its mails through
-// the mail transport, an invitee made at the identity provider when one is
-// configured, and an accepted invitation adding its account to the workspace.
-// With `src/core/identity`, the only place that imports janus
-// (`bun run deps:check`).
+// The identity the server runs: requests are authenticated by the identity
+// provider; janus over the core database stays the directory of accounts and
+// the store of invitations, their mails through the mail transport, an invitee
+// made at the provider when one is configured, and an accepted invitation adding
+// its account to the workspace. With `src/core/identity`, the only place that
+// imports janus (`bun run deps:check`).
 const machine = environmentClavixMachine();
 
-export const identity = createJanusIdentity({
+const directory = createJanusDirectory({
   db: core.db,
   mailer: lazyMailer(),
   uiOrigin: env.UI_ORIGIN,
@@ -25,3 +27,12 @@ export const identity = createJanusIdentity({
     joinWorkspace(membersMongo(core), accepted, members),
   ...(machine && { provisionInvitee: clavixInvitees(machine) }),
 });
+
+const provider = environmentClavixProvider(directory.accounts, machine);
+
+export const identity = {
+  ...directory.identity,
+  authenticate: provider.authenticate,
+};
+
+export const webhooks = provider.webhooks;

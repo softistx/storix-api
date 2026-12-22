@@ -1,7 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { clavixVariables } from "./clavix.settings.harness";
 
 // env.ts reads Bun.env once, at import: each case is a fresh process.
 const SECRET = "s".repeat(32);
+const { variables: clavix, remove } = clavixVariables();
+afterAll(remove);
 const base = {
   NODE_ENV: "production",
   MONGO_URI: "mongodb://localhost:27017",
@@ -13,7 +16,7 @@ const base = {
   TRUSTED_PROXIES: "10.0.0.0/8",
   API_PROXY_SECRET: SECRET,
   AUDIT_IP_KEY: SECRET,
-  TOTP_KEYS: "k1:c3RvcmF4LXNwZWMtdG90cC1rZXktMzItYnl0ZXMhISE",
+  ...clavix,
 };
 
 async function load(overrides: Record<string, string | undefined>, print = "") {
@@ -53,6 +56,13 @@ describe("env in production", () => {
     "TRUSTED_PROXIES",
     "API_PROXY_SECRET",
     "AUDIT_IP_KEY",
+    "CLAVIX_ISSUER",
+    "CLAVIX_AUDIENCE",
+    "CLAVIX_API_ORIGIN",
+    "CLAVIX_SCOPE",
+    "CLAVIX_WEBHOOK_SECRET_FILE",
+    "CLAVIX_MACHINE_CLIENT_ID",
+    "CLAVIX_MACHINE_SECRET_FILE",
   ]) {
     test(`${name} is required`, async () => {
       const { code, stderr } = await load({ [name]: undefined });
@@ -85,12 +95,17 @@ describe("env in production", () => {
     expect((await load({ API_PROXY_SECRET: "s".repeat(32) })).code).toBe(0);
   });
 
-  test("a partial set of CLAVIX_* stops the boot, naming what is missing", async () => {
-    const { code, stderr } = await load({
-      CLAVIX_ISSUER: "https://issuer.storix.test",
-    });
+  test("no CLAVIX_* at all stops the boot", async () => {
+    const none = Object.fromEntries(
+      Object.keys(clavix).map((name) => [name, undefined]),
+    );
+    const { code, stderr } = await load(none);
     expect(code).not.toBe(0);
-    expect(stderr).toContain("CLAVIX_AUDIENCE");
+    expect(stderr).toContain("CLAVIX_ISSUER");
+  });
+
+  test("TOTP_KEYS is optional, kept for a rollback", async () => {
+    expect((await load({ TOTP_KEYS: undefined })).code).toBe(0);
   });
 
   test("UI_ORIGIN must be https", async () => {
@@ -143,6 +158,9 @@ describe("env outside production", () => {
       REDIS_URL: undefined,
       TRUSTED_PROXIES: undefined,
       API_PROXY_SECRET: undefined,
+      ...Object.fromEntries(
+        Object.keys(clavix).map((name) => [name, undefined]),
+      ),
     });
     expect(code).toBe(0);
   });

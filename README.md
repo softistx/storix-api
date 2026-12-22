@@ -60,72 +60,46 @@ Some runtime dependencies are declared ahead of the slices that import them; `mo
 
 ## Accounts
 
-Every operation below is a field of `POST /graphql`. Every request carries an `x-storix-client` header (any non-empty value, the client's name); without it the refusal is 403 `auth.errors.client-header-required`. A session token goes in `Authorization: Bearer <token>`; every
-operation except `viewer`, and `/media`, refuse a personal API key (`stx_...`) with 401 `auth.errors.api-key-not-accepted`. The
-sign-up, sign-in and password-reset operations are also limited per client address (see [Rate limits](#rate-limits)).
+People sign in at the shared identity provider (Clavix), never at this API: sign-up, passwords, second factors and
+sessions are the provider's pages. The API is a resource server. A request sends an access token bound to the client's
+key (DPoP, RFC 9449), `Authorization: DPoP <token>` plus a `DPoP` proof header made for that method and URL; a proof
+serves once. Every request to `POST /graphql` also carries an `x-storix-client` header (any non-empty value, the
+client's name); without it the refusal is 403 `auth.errors.client-header-required`.
 
-```sh
-curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-client: my-app' \
-  -d '{"query":"mutation { signUp(input: { email: \"ada@example.com\", name: \"Ada\", locale: EN }) { status } }"}'
-```
-
-```graphql
-# 1. Sign up: passwordless. Answers VERIFICATION_SENT whether or not the address is taken.
-mutation { signUp(input: { email: "ada@example.com", name: "Ada", locale: EN }) { status } }
-
-# 2. verifyEmail: the link of the mail carries ?token=; the visitor chooses a password. Proves the address and signs in.
-mutation { completeSignUp(token: "<token>", password: "a long passphrase") { status token expiresAt viewer { id email } } }
-```
-
-There is no separate resend operation: signing up again with the same address mails a fresh link while the address is
-unverified, and a notice to the owner once it is verified.
+- A request with no `Authorization` header is a guest.
+- A credential that is presented and refused (bad, expired or unbound token, missing or reused proof, missing scope, an
+  account that is disabled or cannot be matched) is 401 `auth.errors.unauthenticated`, never a guest.
+- The provider, its key set or the replay store being down is 503 `identity.errors.unavailable`.
 
 ```graphql
-# 3. Sign in: SIGNED_IN, or SECOND_FACTOR with a challenge to answer
-mutation { signIn(input: { email: "ada@example.com", password: "a long passphrase" }) { status token challenge expiresAt } }
-mutation { confirmSecondFactor(challenge: "<challenge>", code: "123456") { status token } }
-mutation { recoverSecondFactor(challenge: "<challenge>", recoveryCode: "<code>") { status token } }
-
-# 4. Sign out, forgotten password
-mutation { signOut }
-mutation { requestPasswordReset(email: "ada@example.com") }
-mutation { resetPassword(token: "<token>", password: "a new passphrase") }
-
-# 5. Step-up: sensitive operations need a session confirmed in the last 10 minutes (403 auth.errors.step-up-required)
-mutation { requestStepUp { method challenge expiresAt } }
-mutation { confirmStepUp(challenge: "<challenge>", code: "123456") }
-
-# 6. Second factor (each needs a fresh session)
-mutation { enrolSecondFactor { secret uri } }
-mutation { activateSecondFactor(code: "123456") { recoveryCodes } }
-mutation { regenerateRecoveryCodes(code: "123456") { recoveryCodes } }
-mutation { disableSecondFactor(code: "123456") }   # or a recovery code, when the phone is lost
-query { secondFactorStatus { enabled recoveryCodesLeft } }
-
-# 7. Who is calling: the only operation a personal API key may use
-query { viewer { id email emailVerified hasSecondFactor sessionConfirmedUntil apiKeyId } }
+# Who is calling; null for a guest
+query { viewer { id email name locale emailVerified hasSecondFactor sessionConfirmedUntil } }
 ```
 
-`viewer` is null when anonymous; for an API key `apiKeyId` is set and the session fields are null. After the second
-factor is lost, sign in with a recovery code, `disableSecondFactor` with another recovery code, then enrol again.
+A sensitive operation (a role change, a member removal, issuing or revoking an invitation) needs a sign-in less than
+10 minutes old at the provider (the token's `auth_time`); otherwise it is 403 `auth.errors.step-up-required`, and the
+client sends the person to sign in again. `sessionConfirmedUntil` says until when the current sign-in counts.
+
+The provider's deliveries arrive at `POST /webhooks/clavix`, and only drop the cached profile. The settings are the
+seven `CLAVIX_*` variables of `.env.example`, required in production; see
+[docs/development.md](docs/development.md#accounts).
 
 ### Rate limits
 
-`signUp`, `signIn` (with `confirmSecondFactor` and `recoverSecondFactor`), `requestPasswordReset`, `createWorkspace` (`RATE_LIMIT_WORKSPACE_CREATE`, each one provisions a database) and the open invitation operations `invitationPreview` and `acceptInvitation` (`RATE_LIMIT_INVITATION_CODE`) are limited per
-client address; `issueInvitation` and `resendInvitation` (`RATE_LIMIT_INVITATION_SEND`, each one sends a mail) are limited per inviter with `@softistx/redis`; past the limit the refusal is 429 `auth.errors.rate-limited` and `extensions.retryAfter`
-says when to retry. The limits are `<attempts>/<seconds>` in the environment:
+`createWorkspace` (`RATE_LIMIT_WORKSPACE_CREATE`, each one provisions a database) and the invitation code operations
+`invitationPreview` and `acceptInvitation` (`RATE_LIMIT_INVITATION_CODE`) are limited per client address;
+`issueInvitation` and `resendInvitation` (`RATE_LIMIT_INVITATION_SEND`, each one sends a mail) are limited per inviter
+with `@softistx/redis`. Past the limit the refusal is 429 `auth.errors.rate-limited` and `extensions.retryAfter` says
+when to retry. The limits are `<attempts>/<seconds>` in the environment:
 
-| Variable                    | Default   |
-| --------------------------- | --------- |
-| `RATE_LIMIT_SIGN_UP`        | `10/3600` |
-| `RATE_LIMIT_SIGN_IN`        | `30/900`  |
-| `RATE_LIMIT_PASSWORD_RESET` | `10/3600` |
+| Variable                      | Default   |
+| ----------------------------- | --------- |
 | `RATE_LIMIT_WORKSPACE_CREATE` | `10/3600` |
-| `RATE_LIMIT_INVITATION_SEND` | `50/3600` |
-| `RATE_LIMIT_INVITATION_CODE` | `30/900`  |
+| `RATE_LIMIT_INVITATION_SEND`  | `50/3600` |
+| `RATE_LIMIT_INVITATION_CODE`  | `30/900`  |
 
 They need `REDIS_URL` (required in production); without it nothing is limited. A Redis that does not answer lets the
-request through (logged), janus's own per-account throttles still hold. The `/media` upload limit ([Files](#files)) is the exception: it fails closed.
+request through (logged). The `/media` upload limit ([Files](#files)) is the exception: it fails closed.
 
 ## Workspaces
 
@@ -136,19 +110,21 @@ workspace call: `x-storix-client` (403 `auth.errors.client-header-required` with
 exist and one not yet open are all 404 `workspaces.errors.not-found`.
 
 ```sh
-TOKEN=<session token>
+TOKEN=<access token>
+# Each call also needs its own DPoP proof, made by the client's OAuth library
+PROOF=<DPoP proof for this request>
 # Create a workspace (no workspace header yet): you become its OWNER
 curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-client: my-app' \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: DPoP $TOKEN" -H "DPoP: $PROOF" \
   -d '{"query":"mutation { createWorkspace(input: { name: \"Acme\", slug: \"acme\" }) { id slug myRole } }"}'
 
 # A workspace-scoped call: the members of "acme"
 curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-client: my-app' \
-  -H "Authorization: Bearer $TOKEN" -H 'x-storix-workspace: acme' \
+  -H "Authorization: DPoP $TOKEN" -H "DPoP: $PROOF" -H 'x-storix-workspace: acme' \
   -d '{"query":"{ members { totalCount nodes { id email role } } }"}'
 ```
 
-A personal API key is refused on workspace operations and on `/media` (401 `auth.errors.api-key-not-accepted`). The detail is in
+The detail is in
 [docs/development.md](docs/development.md):
 
 - members, roles and permissions: [Workspaces, members and roles](docs/development.md#workspaces-members-and-roles)
@@ -159,26 +135,27 @@ A personal API key is refused on workspace operations and on `/media` (401 `auth
 
 Settings that belong here: `MONGO_WORKSPACE_PREFIX` (default `storix_ws_`) prefixes each workspace's database;
 `AUDIT_IP_KEY` (32 characters or more, required in production) keys the hash of client addresses in the audit log;
-`TOTP_KEYS` (`id:key`, 32 random bytes in base64) seals the accounts' second-factor secrets, and the server refuses to start in
-production when it is unset (a development key stands in elsewhere). See `.env.example`.
+`TOTP_KEYS` is optional: it only opens the second-factor secrets the database still holds, for a rollback to the
+embedded sign-in. See `.env.example`.
 
 ## Files
 
-Files go through `/media`, plain HTTP beside `/graphql`, over one private S3 bucket. Send a session token and
+Files go through `/media`, plain HTTP beside `/graphql`, over one private S3 bucket. Send the access token, its DPoP proof and
 `x-storix-workspace` (`/media` does not ask for `x-storix-client`). `PUT /media/<kind>` stores the raw body (send
 `Content-Length`; `curl --data-binary` does) and answers its `key`; `GET /media/<kind>/<key>` streams it back.
 
 ```sh
-TOKEN=<session token>
+TOKEN=<access token>
+PROOF=<DPoP proof for this request>
 # Upload: the key is yours to keep
 curl -s -X PUT localhost:3000/media/files \
-  -H "Authorization: Bearer $TOKEN" -H 'x-storix-workspace: acme' \
+  -H "Authorization: DPoP $TOKEN" -H "DPoP: $PROOF" -H 'x-storix-workspace: acme' \
   -H 'Content-Type: text/plain' --data-binary @notes.txt
 # {"key":"<key>","contentType":"text/plain","size":20}
 
 # Download it (Range, ETag and If-None-Match are honoured: 206, 304, 416)
 curl -s localhost:3000/media/files/<key> \
-  -H "Authorization: Bearer $TOKEN" -H 'x-storix-workspace: acme'
+  -H "Authorization: DPoP $TOKEN" -H "DPoP: $PROOF" -H 'x-storix-workspace: acme'
 ```
 
 | Kind      | Accepts                  | Limit   | Stored as                                  |
@@ -193,7 +170,7 @@ curl -s localhost:3000/media/files/<key> \
   `storage.errors.rate-limited` with a `Retry-After` header. It fails closed: when Redis does not answer, uploads are
   refused too, with the same 429 (retry after 5 seconds). Without `REDIS_URL` nothing is limited.
 - **Keys**: an object belongs to the workspace named by `x-storix-workspace`; a key of another workspace is 404
-  `storage.errors.not-found`. A personal API key is refused with 401 `auth.errors.api-key-not-accepted`.
+  `storage.errors.not-found`.
 
 ### Record an upload and list a folder
 

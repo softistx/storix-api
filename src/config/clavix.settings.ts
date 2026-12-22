@@ -21,7 +21,8 @@ const variables: Record<keyof ClavixSettings, string> = {
   machineSecretFile: "CLAVIX_MACHINE_SECRET_FILE",
 };
 
-// Undefined when none is set. A wrong value or a partial set throws one
+// Undefined when none is set, outside production (which requires them all). A
+// wrong value or a partial set throws one
 // `ClavixEnvError` naming the variables, never a value. An empty variable, and
 // an empty webhook secret file, count as unset.
 export function readClavixSettings(
@@ -59,7 +60,7 @@ export function readClavixSettings(
   }
   const names = Object.entries(variables);
   const missing = names.filter(([key]) => !Reflect.get(read, key));
-  if (missing.length === names.length) return undefined;
+  if (missing.length === names.length && !production) return undefined;
   throw new ClavixEnvError(
     missing.map(([, name]) => ({
       name,

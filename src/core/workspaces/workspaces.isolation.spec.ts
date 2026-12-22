@@ -141,17 +141,4 @@ describe("workspace isolation", () => {
     expect(w.codeOf(none)).toBe("workspaces.errors.workspace-required");
     expect(none.response.status).toBe(400);
   });
-
-  test("a personal API key is refused on a workspace, even its owner's", async () => {
-    const w = await world();
-    const a = await w.workspaceOf();
-    const key = await w.h.apiKey(a.owner);
-    const result = await w.h.client.query(MEMBERS, {
-      headers: { authorization: `Bearer ${key}`, "x-storix-workspace": a.id },
-    });
-    expect(result.errors?.[0]?.extensions?.code).toBe(
-      "auth.errors.api-key-not-accepted",
-    );
-    expect(result.response.status).toBe(401);
-  });
 });

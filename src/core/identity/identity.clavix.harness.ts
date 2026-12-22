@@ -22,15 +22,23 @@ const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
 
 // A fake provider: the local issuer for the tokens, the users of its machine
 // API, and signed webhook deliveries.
-export async function fakeClavix() {
+export async function fakeClavix(
+  // Where the accepted proofs are remembered.
+  replay: Parameters<
+    typeof createClavixResource
+  >[0]["replay"] = memoryDpopReplayStore(),
+) {
   const issuer = await localIssuer();
   const store = await clavixAccountsHarness();
   const clock = fixedClock(new Date());
   const secret = mintWebhookSecret();
   const asked: string[] = [];
+  // The provider's users API, down on demand.
+  const usersApi = { down: false };
   const profiles = clavixProfiles({
     machine: {
       user: async (by) => {
+        if (usersApi.down) throw new Error("the users API is down");
         if (!("id" in by)) return null;
         asked.push(by.id);
         return store.users.get(by.id) ?? null;
@@ -42,7 +50,7 @@ export async function fakeClavix() {
     resource: (viewerOf) =>
       createClavixResource({
         settings: settingsFor(issuer.issuer),
-        replay: memoryDpopReplayStore(),
+        replay,
         viewerOf,
         onError: () => undefined,
       }),
@@ -78,8 +86,8 @@ export async function fakeClavix() {
       headers: await signedIn(`${API}/graphql`, "POST", claims),
     });
 
-  // The app serving the provider's identity: the rest of the port stays the
-  // session adapter's, which these requests never reach.
+  // The app serving the provider's identity: the rest of the port is the
+  // directory's.
   async function app() {
     const base = await harness();
     const served = createApp({
@@ -135,6 +143,7 @@ export async function fakeClavix() {
     profiles,
     webhooks,
     asked,
+    usersApi,
     logs,
     signedIn,
     request,

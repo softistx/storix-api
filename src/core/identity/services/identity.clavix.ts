@@ -1,14 +1,15 @@
 import { alxia } from "@softistx/alxia";
 import type { ClavixPrincipal, ClavixResource } from "@softistx/alxia-clavix";
 import type { Clock } from "@softistx/janus";
+import { unauthenticated } from "@/i18n/fail";
 import type { Identity, Principal } from "../identity.port";
 import { clavixViewer, type ViewerPorts } from "./clavix/clavix.viewer";
 import { authCall, unavailable } from "./janus/janus.errors";
 import { accountOf } from "./janus/janus.shared";
 import { assertFresh } from "./janus/janus.step-up";
 
-// The part of the port a provider of identity answers. Sign-in, sign-up,
-// passwords, sessions and second factors are the provider's own pages.
+// The part of the port the provider of identity answers. Sign-in, sign-up,
+// passwords, sessions and second factors are its own pages.
 export type ProviderIdentity = Pick<
   Identity,
   "authenticate" | "accounts" | "assertFresh" | "settled"
@@ -42,12 +43,14 @@ export function createClavixIdentity(
   async function read(request: Request) {
     const { status } = await guard.fetch(request);
     if (status >= 500) throw unavailable();
+    // A credential the guard refused is never a guest.
+    if (status >= 400) throw unauthenticated();
     return found.get(request) ?? null;
   }
 
   return {
     // A proof is used once, so a request is read once. API keys do not exist
-    // here: `apiKey` changes nothing.
+    // here.
     authenticate(request) {
       const answer = asked.get(request) ?? read(request);
       asked.set(request, answer);
@@ -72,3 +75,13 @@ export function createClavixIdentity(
     settled: async () => undefined,
   };
 }
+
+// Without the CLAVIX_* settings (development, specs; production refuses to
+// start) nobody can be verified: a guest stays a guest, and a request that
+// presents a credential is 503.
+export const unconfiguredAuthenticate: Identity["authenticate"] = async (
+  request,
+) => {
+  if (request.headers.has("authorization")) throw unavailable();
+  return null;
+};

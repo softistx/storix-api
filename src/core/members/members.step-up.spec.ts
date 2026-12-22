@@ -44,26 +44,10 @@ describe("a role change needs a fresh session", () => {
     expect(nodes.find((n) => n.id === member.memberId)?.role).toBe("MEMBER");
   });
 
-  test("after requestStepUp and confirmStepUp the same change goes through", async () => {
+  test("after a new sign-in the same change goes through", async () => {
     const { w, workspace, member } = await setup();
     w.h.clock.advance(FRESH + 1000);
-    const asked = await w.send(
-      workspace.owner,
-      "mutation { requestStepUp { method challenge } }",
-    );
-    expect(asked.errors).toBeUndefined();
-    await w.h.identity.settled();
-    const confirmed = await w.send(
-      workspace.owner,
-      `mutation($c: String!, $code: String!) { confirmStepUp(challenge: $c, code: $code) }`,
-      {
-        variables: {
-          c: asked.data?.["requestStepUp"].challenge,
-          code: w.h.codeFor(workspace.owner.email),
-        },
-      },
-    );
-    expect(confirmed.errors).toBeUndefined();
+    w.h.confirm(workspace.owner);
     const result = await w.send(workspace.owner, PROMOTE(member.memberId), {
       workspace: workspace.id,
     });
@@ -79,20 +63,6 @@ describe("a role change needs a fresh session", () => {
       workspace: workspace.id,
     });
     expect(w.codeOf(result)).toBe("auth.errors.forbidden");
-  });
-
-  test("a personal API key never changes a role", async () => {
-    const { w, workspace, member } = await setup();
-    const key = await w.h.apiKey(workspace.owner);
-    const result = await w.h.client.query(PROMOTE(member.memberId), {
-      headers: {
-        authorization: `Bearer ${key}`,
-        "x-storix-workspace": workspace.id,
-      },
-    });
-    expect(result.errors?.[0]?.extensions?.code).toBe(
-      "auth.errors.api-key-not-accepted",
-    );
   });
 
   test("removing a member with a stale session is told to step up, and nothing changes", async () => {
@@ -122,24 +92,10 @@ describe("a role change needs a fresh session", () => {
     expect(removed.errors).toBeUndefined();
   });
 
-  test("removing a member goes through after requestStepUp and confirmStepUp", async () => {
+  test("removing a member goes through after a new sign-in", async () => {
     const { w, workspace, member } = await setup();
     w.h.clock.advance(FRESH + 1000);
-    const asked = await w.send(
-      workspace.owner,
-      "mutation { requestStepUp { method challenge } }",
-    );
-    await w.h.identity.settled();
-    await w.send(
-      workspace.owner,
-      `mutation($c: String!, $code: String!) { confirmStepUp(challenge: $c, code: $code) }`,
-      {
-        variables: {
-          c: asked.data?.["requestStepUp"].challenge,
-          code: w.h.codeFor(workspace.owner.email),
-        },
-      },
-    );
+    w.h.confirm(workspace.owner);
     const removed = await w.send(
       workspace.owner,
       `mutation { removeMember(memberId: "${member.memberId}") }`,

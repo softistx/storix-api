@@ -15,11 +15,10 @@ import type { Mail } from "../janus/janus.mail";
 // The janus-graphql resolvers of the invitation fields over this identity.
 // `auth` is the janus instance; `hooks` is what the application decides (who
 // may invite where, what a scope is called). The resolvers run on the
-// request's own context, to which `janus` is added: the signed-in account, or
-// 401 `auth.errors.api-key-not-accepted` for a personal API key (a key is
-// never a member). The code is answered to nobody but the invitee's inbox
-// (`sendInvitation`), and a new invitee's session as `token` (`answerToken`),
-// as the sign-in operations do: the UI's server sets the cookie.
+// request's own context, to which `janus` is added: the signed-in account. The
+// code is answered to nobody but the invitee's inbox (`sendInvitation`).
+// janus-graphql's password `acceptInvitation` is not served: an invitation is
+// accepted by the signed-in person (`accept` of the port).
 export function createInvitationResolvers<C extends InvitationCtx>(
   auth: Accounts,
   mail: Mail,
@@ -28,7 +27,6 @@ export function createInvitationResolvers<C extends InvitationCtx>(
 ): InvitationResolverMap {
   const resolvers = invitationResolvers({
     auth,
-    answerToken: true,
     authorize: (action, subject, ctx) =>
       hooks.authorize(
         action,
@@ -72,13 +70,10 @@ export function createInvitationResolvers<C extends InvitationCtx>(
   });
 
   const map = resolvers as unknown as Record<string, Record<string, unknown>>;
+  const { acceptInvitation: _signsIn, ...mutations } = map["Mutation"] ?? {};
   return {
     Query: eachField<C>(map["Query"] ?? {}),
-    Mutation: eachField<C>(map["Mutation"] ?? {}),
+    Mutation: eachField<C>(mutations),
     JanusInvitationPage: eachField<C>(map["JanusInvitationPage"] ?? {}),
-    InvitationAcceptResult: map["InvitationAcceptResult"] as Record<
-      string,
-      (...args: unknown[]) => unknown
-    >,
   };
 }

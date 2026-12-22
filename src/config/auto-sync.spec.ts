@@ -1,5 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { autoSyncOf } from "./auto-sync";
+import { clavixVariables } from "./clavix.settings.harness";
+
+const { variables: clavix, remove } = clavixVariables();
+afterAll(remove);
 
 describe("autoSyncOf", () => {
   test("is always on outside production", () => {
@@ -27,7 +31,7 @@ const run = async (nodeEnv: string, flag?: string) => {
         MAIL_FROM: "noreply@storix.test",
         MAIL_TRANSPORT: "smtp",
         MAIL_URL: "smtp://localhost:1025",
-        TOTP_KEYS: "k:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        ...clavix,
         REDIS_URL: "redis://localhost:6379",
         API_PROXY_SECRET: "s".repeat(32),
         AUDIT_IP_KEY: "a".repeat(32),

@@ -2,7 +2,10 @@ import { alxia, health } from "@softistx/alxia";
 import { graphql, type ServerContext } from "@softistx/alxia-graphql";
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { Mailer } from "@softistx/mail";
-import { identity as serverIdentity } from "./config/auth";
+import {
+  identity as serverIdentity,
+  webhooks as serverWebhooks,
+} from "./config/auth";
 import { closeDatabases, mongoAnswers } from "./config/db";
 import { notifierOf } from "./config/notifier";
 import { appRedis, closeQueues, limits as serverLimits } from "./config/redis";
@@ -32,7 +35,6 @@ import type { Translations } from "./core/translations/translations.load";
 import { type Base, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
 import { graphqlPlugins } from "./http/graphql-plugins";
-import { keyPathsOnly } from "./http/key-paths";
 import type { Limits } from "./http/rate-limits";
 import { schema } from "./http/schema";
 import { fileReader, type RenditionsQueue } from "./modules/files/public";
@@ -78,8 +80,8 @@ export function createApp(
     // may replace.
     mailer?: Mailer;
     notify?: Notify;
-    // The identity provider's webhooks (POST /webhooks/clavix). Only specs
-    // pass them so far: without them there is no route.
+    // The identity provider's webhooks (POST /webhooks/clavix; default: the
+    // server's). Without the provider's settings there is no route.
     webhooks?: ClavixWebhooks;
   } = {},
 ) {
@@ -90,12 +92,11 @@ export function createApp(
   const notify = options.notify ?? notifierOf(identity, options);
   return (
     createBase(identity, options.limits ?? serverLimits)
-      .use(keyPathsOnly)
       .plugin(probes(options.mongo ?? mongoAnswers))
       // A body past 100 KiB is refused (413) before it is read: a query is a few
       // kilobytes (alxia's production guide, "Cap the body").
       .bodyLimit(BODY_LIMIT)
-      .plugin(providerWebhooks(options.webhooks))
+      .plugin(providerWebhooks(options.webhooks ?? serverWebhooks))
       .plugin((app) =>
         graphql(app, {
           schema: options.schema ?? schema,

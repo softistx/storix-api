@@ -12,8 +12,8 @@ product (French is offered). Terms join this table slice by slice; the full mode
 | `Registry`  | The ONE list of modules (`src/modules/registry.ts`). Adding a module is one line there.                                                                              |
 | `Kernel`    | `src/core/`: what every module may use. It depends on no business module. Business modules live in `src/modules/`.                                                   |
 | `Workspace` | The tenant (`src/core/workspaces`). Registered in the core database, with its own database `storix_ws_<id>` (`MONGO_WORKSPACE_PREFIX`), named by the `x-storix-workspace` header (id or slug). Created `provisioning` with its first OWNER, then opened (`active`). |
-| `Invitation` | An offer to join a workspace with a role, sent by e-mail (`src/core/invitations`, janus's invitation store in the core database). The code in the link is 43 characters of which only the sha256 is kept; it lives 7 days, and a workspace has one pending invitation per address. Its `role` is the `WorkspaceRole` enum. A refused code says why (`expired`, `already-accepted`, `revoked`) when it names a real invitation. Accepting it makes the account if the address has none, and adds a `Member`. |
-| `Member` | An account's place in a workspace (`src/core/members`, core database): a role, and `removedAt` once it left. Never a personal API key: keys are refused on workspace operations until they are bound to a workspace. |
+| `Invitation` | An offer to join a workspace with a role, sent by e-mail (`src/core/invitations`, janus's invitation store in the core database). The code in the link is 43 characters of which only the sha256 is kept; it lives 7 days, and a workspace has one pending invitation per address. Its `role` is the `WorkspaceRole` enum. A refused code says why (`expired`, `already-accepted`, `revoked`) when it names a real invitation. The signed-in person whose verified address is the invited one accepts it, and becomes a `Member`. |
+| `Member` | An account's place in a workspace (`src/core/members`, core database): a role, and `removedAt` once it left. Only a person is a member. |
 | `Role` | `OWNER`, `ADMIN` or `MEMBER`. Permissions come from the modules' `defaultGrants`; OWNER holds all. Only an OWNER makes, demotes or removes an owner (`owners:manage`), and a workspace always keeps one. |
 | `Team` | A named group of a workspace's members (`src/modules/teams`, the workspace's own database): `name`, unique in the workspace ignoring case, and `memberIds`, the ids of `Member` rows. Anyone reads teams (`teams:read`); OWNER and ADMIN change them (`teams:manage`). A member who leaves is taken out of every team. |
 | `Grant` | A share of a node (`src/modules/shares`, the workspace's own database, a `grants` collection): `nodeId`, `principal` (`MEMBER` or `TEAM`, with the id of a `Member` row or a `Team`), `role` (`VIEWER` or `EDITOR`), `grantedBy`. One per node and principal. It reaches the node and everything under it. `shareNode`, `changeGrant` and `unshareNode` write it; a purge drops the grants of the nodes it deletes, and removing a member drops the grants they hold and the ones they made (before the removal commits, so a failing clean-up keeps the member), a rejoin drops any that still name the row, and deleting a team drops the grants made to it. |
@@ -39,9 +39,9 @@ product (French is offered). Terms join this table slice by slice; the full mode
 | `Rename (workspace)` | `renameWorkspace(name)` changes the workspace's display name only (OWNER and ADMIN, audited as `workspace.rename`); the slug and the id never change. |
 | `AuditEvent` | One append-only record of a write in a workspace (`src/core/audit`, the workspace's own database): `at`, `actor`, `action` (`team.create`, `member.remove`, …), `target`, `ipHash` (a keyed HMAC of the client address, never the address) and `meta` (never a secret). Recorded through the `Auditor` port (`ctx.audit.record`) after the write committed; a failure to record is logged and never undoes the write. OWNER and ADMIN read it (`audit:read`). |
 | `Principal` | Who a request is from, as the `Identity` port (`src/core/identity`) gives it. The rest of the API stores an `accountId` as an opaque string and never imports janus. |
-| `Identity` | The port (`src/core/identity`) behind which accounts live: sign-up, sign-in, reset, the second factor, step-up. janus is its adapter and is imported nowhere else (`bun run deps:check`). |
-| `Viewer` | The `Principal` of the request as the GraphQL type `Viewer` (null when anonymous). A personal API key is a viewer with `apiKeyId` and no session; keys are accepted on `/graphql`, `/media`, `/health` and `/ready` only. |
-| `Step-up` | A fresh proof of identity (an authenticator code, else a code mailed to the account) that makes a session "fresh" for 10 minutes, for sensitive operations. An API key is never fresh. |
+| `Identity` | The port (`src/core/identity`) behind which accounts live. The identity provider authenticates; janus is the directory and the invitation store, and is imported nowhere else (`bun run deps:check`). |
+| `Viewer` | The `Principal` of the request as the GraphQL type `Viewer` (null for a guest, that is a request with no credential). |
+| `Step-up` | A fresh proof of identity for sensitive operations: a sign-in at the provider less than 10 minutes old (the token's `auth_time`). |
 
 ## Error codes
 
@@ -53,7 +53,7 @@ when a code lacks a message in English or French.
 
 | Code | Meaning |
 | ---- | ------- |
-| `auth.errors.unauthenticated` | No valid session or API key (401). |
+| `auth.errors.unauthenticated` | No credential where one is needed, or a credential that is refused (401). |
 | `auth.errors.forbidden` | Signed in, but not allowed to do this (403). |
 | `auth.errors.client-header-required` | A `/graphql` request lacks the `x-storix-client` header (403, cross-site request protection). |
 | `auth.errors.step-up-required` | The operation needs a recent re-authentication. |

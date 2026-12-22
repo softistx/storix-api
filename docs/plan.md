@@ -345,36 +345,29 @@ AI tag, content) with a snippet of at most 200 characters. The file-name substri
 folder listing stays a separate, cheap path (collation index). Search documents follow rename,
 move, trash and purge in the same transaction as the node.
 
-### 3.11 Identity seam (janus now, clavix later)
+### 3.11 Identity seam (the shared identity provider)
 
-- `src/core/identity/identity.port.ts` is the only thing the rest of the API knows:
-  `authenticate(request) → Principal | null` (`{ accountId, email, name, authenticatedAt,
-  secondFactor }`), `accounts.byIds(ids)` (a DataLoader source), `accounts.byEmail`,
-  `assertFresh(principal, maxAge)`, `hasher` (`hash`, `verify`), and the invitation token
-  mechanics. `services/identity.janus.ts` implements it with `@softistx/janus*`; `config/auth.ts` wires it.
+- `src/core/identity/identity.port.ts` is the only thing the rest of the API knows. The identity
+  provider (Clavix) authenticates each request from a DPoP-bound access token
+  (`services/identity.clavix.ts`); janus is the directory of accounts, the store of invitations
+  and the hasher (`services/identity.janus.ts`); `config/auth.ts` wires them.
 - Every other module stores `accountId` as an opaque string and never imports a janus package
   (a dependency check in `verify`: only `src/core/identity/**` and `src/config/auth.ts` may).
-- The account operations of the schema (`signIn`, `signOut`, reset, verification, TOTP,
-  step-up) live in `identity.graphqls`; nothing else in the schema names janus types.
-- In storix-ui, `app/core/session/` is the same seam: its sign-in pages and cookie are the
-  only identity code; pages and features read `requireViewer()`.
-- **The switch to clavix** then touches: `identity.clavix.ts` (validate clavix-issued tokens,
-  read accounts from its userinfo), the removal of `identity.graphqls`' password operations,
-  `app/core/session/` (an OIDC redirect instead of the sign-in forms), and a one-off
-  account-id mapping migration. Workspaces, members, roles, grants, key bindings, scoped tokens
-  and share links are storix's own and do not move. The key secrets are janus's: the port
-  exposes `apiKeys` (create, revoke, list, authenticate), and the switch re-issues keys behind
-  the same bindings, a cost told to consumers in advance (a slice of that effort).
+- Sign-up, sign-in, reset, the second factor and sessions are the provider's: the schema has
+  only `viewer`. A sensitive operation reads the token's `auth_time`.
+- In storix-ui, `app/core/session/` is the same seam: pages and features read `requireViewer()`.
+- A token that is presented and refused is a 401, never a guest; a provider that is down is a 503.
+- The janus users, sessions, tokens, keys and second-factor secrets stay in the database, for a
+  rollback. Workspaces, members, roles, grants and share links are storix's own.
 
 ### 3.12 GraphQL surface (outline)
 
 One `/graphql` entry point, the committed `schema.graphql`, cursor connections, `@constraint`
-on inputs, keys never URLs. Session or API-key principal unless said.
+on inputs, keys never URLs. A signed-in person unless said (machine clients come with E7).
 
 ```graphql
 # identity (session only)
-viewer: Viewer            signIn / signOut / requestPasswordReset / resetPassword
-verifyEmail / enrolSecondFactor / confirmSecondFactor / stepUp
+viewer: Viewer            # sign-in, reset and the second factor are the identity provider's
 # workspaces, members, invitations, teams
 workspace: Workspace!     createWorkspace / updateWorkspace / updateWorkspaceSettings
 members(first, after): MemberPage!     changeMemberRole / removeMember(transferTo)

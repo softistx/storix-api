@@ -62,10 +62,9 @@ export function createAccounts(options: {
   apiKeys: ReturnType<typeof createMongoApiKeys>;
   clock: Clock;
   hasher: PasswordHasher | undefined;
-  totpKeys: readonly [
-    { id: string; key: string },
-    ...{ id: string; key: string }[],
-  ];
+  totpKeys:
+    | readonly [{ id: string; key: string }, ...{ id: string; key: string }[]]
+    | undefined;
   events: (event: UserEvent) => Promise<void>;
   mail?: MailConfig;
   invitations: {
@@ -85,7 +84,9 @@ export function createAccounts(options: {
     relations: options.store.relations,
     hasher: options.hasher ?? scryptHasher(),
     clock: options.clock,
-    secondFactor: { issuer: "storix", keys: options.totpKeys },
+    ...(options.totpKeys && {
+      secondFactor: { issuer: "storix", keys: options.totpKeys },
+    }),
     events: options.events,
     apiKeys: {
       store: options.apiKeys,

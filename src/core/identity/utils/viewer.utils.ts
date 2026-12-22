@@ -7,10 +7,8 @@ export const viewerOf = (principal: Principal) => ({
   emailVerified: principal.emailVerified,
   locale: principal.locale === "fr" ? ("FR" as const) : ("EN" as const),
   hasSecondFactor: principal.secondFactor,
-  sessionExpiresAt: principal.sessionExpiresAt,
   sessionConfirmedUntil:
     principal.authenticatedAt === null
       ? null
       : new Date(principal.authenticatedAt.getTime() + FRESH_FOR_MS),
-  apiKeyId: principal.apiKeyId,
 });

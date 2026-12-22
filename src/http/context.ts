@@ -37,8 +37,7 @@ export function createBase(identity: Identity, limits: Limits) {
   // TRUSTED_PROXIES, the one they appended to X-Forwarded-For. When
   // API_PROXY_SECRET is set, only a request that carries it (the UI's server)
   // gets the forwarded address honoured (`clientIp`). `requireProxySecret` is
-  // not wired: /graphql and /media are also reached by API keys, so no path is
-  // BFF-only (docs/development.md, "The proxy secret").
+  // not wired: no path is BFF-only (docs/development.md, "The proxy secret").
   const base = env.TRUSTED_PROXIES
     ? alxia({
         ip: clientIp({
@@ -47,22 +46,20 @@ export function createBase(identity: Identity, limits: Limits) {
         }),
       })
     : alxia();
-  // The viewer: who the request is from, or null. `apiKey: true` lets a
-  // key-shaped bearer authenticate as its owner; src/http/key-paths.ts refuses
-  // one off the paths that accept keys. A store that cannot answer is 503
-  // (`identity.errors.unavailable`), never an anonymous request.
+  // The viewer: who the request is from, or null for one with no credential. A
+  // refused credential is 401 and a provider or store that cannot answer is 503
+  // (`identity.errors.unavailable`): neither is ever an anonymous request.
   const viewerOf = defineMiddleware(async ({ request }, next) => {
     let viewer: Principal | null;
     try {
-      viewer = await identity.authenticate(request, { apiKey: true });
+      viewer = await identity.authenticate(request);
     } catch (error) {
       if (error instanceof GraphQLError) throw refusalError(error);
       throw error;
     }
     return next({ viewer });
   });
-  // The guards' input (src/core/access): the viewer as `{ id }` (a personal
-  // API key is none: it is never a member), the catalogue and the request's
+  // The guards' input (src/core/access): the viewer as `{ id }`, the catalogue and the request's
   // workspace scope, resolved on first use and kept for the request.
   return base
     .decorate({ env, identity, limits, tenancy, access })
