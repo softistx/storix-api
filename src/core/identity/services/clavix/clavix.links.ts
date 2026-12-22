@@ -10,9 +10,16 @@ export type ClavixLinkKey = { issuer: string; subject: string };
 export interface ClavixLinks {
   // The linked account id, or null.
   find(key: ClavixLinkKey): Promise<string | null>;
+  // The subjects of the issuer linked to the account.
+  subjectsOf(issuer: string, accountId: string): Promise<string[]>;
   // Links the person to the account unless they are linked already. Answers
-  // the account id the link holds: a link is never re-pointed.
-  add(key: ClavixLinkKey, accountId: string): Promise<string>;
+  // the account id the link holds: a link is never re-pointed. Null when the
+  // link is by address and another person took the account that way first.
+  add(
+    key: ClavixLinkKey,
+    accountId: string,
+    via?: "address",
+  ): Promise<string | null>;
 }
 
 // `core` is the core database (a plain record to the compiler).
@@ -23,14 +30,23 @@ export function clavixLinksMongo(core: unknown): ClavixLinks {
 
   return {
     find,
-    async add({ issuer, subject }, accountId) {
+    subjectsOf: async (issuer, accountId) =>
+      (await links.findMany({ filter: { issuer, accountId } })).map(
+        (link) => link.subject,
+      ),
+    async add({ issuer, subject }, accountId, via) {
       try {
-        await links.create({ issuer, subject, accountId });
+        await links.create({
+          issuer,
+          subject,
+          accountId,
+          ...(via ? { via } : {}),
+        });
         return accountId;
       } catch (error) {
         if (!(error instanceof ConflictError)) throw error;
         const winner = await find({ issuer, subject });
-        if (winner === null) throw error;
+        if (winner === null && !via) throw error;
         return winner;
       }
     },

@@ -1,9 +1,14 @@
 import { alxia } from "@softistx/alxia";
 import type { ClavixPrincipal, ClavixResource } from "@softistx/alxia-clavix";
 import type { Clock } from "@softistx/janus";
-import { unauthenticated } from "@/i18n/fail";
+import { fail, unauthenticated } from "@/i18n/fail";
+import { challenged } from "../identity.errors";
 import type { Identity, Principal } from "../identity.port";
-import { clavixViewer, type ViewerPorts } from "./clavix/clavix.viewer";
+import {
+  clavixViewer,
+  type Refused,
+  type ViewerPorts,
+} from "./clavix/clavix.viewer";
 import { authCall, unavailable } from "./janus/janus.errors";
 import { accountOf } from "./janus/janus.shared";
 import { assertFresh } from "./janus/janus.step-up";
@@ -19,8 +24,8 @@ export type ClavixIdentityOptions = ViewerPorts & {
   // The API as a resource server (src/config/clavix.ts), which verifies the
   // token and its DPoP proof before `viewerOf` is asked.
   resource: (
-    viewerOf: (token: ClavixPrincipal) => Promise<Principal | null>,
-  ) => ClavixResource<Principal>;
+    viewerOf: (token: ClavixPrincipal) => Promise<Principal | Refused | null>,
+  ) => ClavixResource<Principal | Refused>;
   clock: Clock;
 };
 
@@ -29,7 +34,7 @@ export function createClavixIdentity(
 ): ProviderIdentity {
   const { accounts, clock } = options;
   const resource = options.resource(clavixViewer(options));
-  const found = new WeakMap<Request, Principal>();
+  const found = new WeakMap<Request, Principal | Refused>();
   const asked = new WeakMap<Request, Promise<Principal | null>>();
   // The guard is a middleware and a DPoP proof is verified only there, so the
   // request is run through it. The body is never read.
@@ -41,11 +46,20 @@ export function createClavixIdentity(
     });
 
   async function read(request: Request) {
-    const { status } = await guard.fetch(request);
+    const { status, headers } = await guard.fetch(request);
     if (status >= 500) throw unavailable();
-    // A credential the guard refused is never a guest.
-    if (status >= 400) throw unauthenticated();
-    return found.get(request) ?? null;
+    // A credential the guard refused is never a guest. A missing scope is its
+    // own answer: signing in again would not help.
+    if (status === 403) {
+      const missing = fail("identity.errors.scope-missing", { status });
+      throw challenged(missing, headers);
+    }
+    if (status >= 400) throw challenged(unauthenticated(), headers);
+    const answer = found.get(request) ?? null;
+    if (answer && "refused" in answer) {
+      throw fail("identity.errors.account-conflict", { status: 403 });
+    }
+    return answer;
   }
 
   return {

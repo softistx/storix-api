@@ -11,7 +11,7 @@ const BATCH = 500;
 // Without CLAVIX_ISSUER it throws in production (it must not count as applied
 // before the provider is set up) and writes nothing elsewhere.
 export const clavixLinksBackfill = defineMigration({
-  id: "2026-12-23-clavix-links-backfill",
+  id: "2026-12-26-clavix-links-backfill",
   // Idempotent, and too large for one transaction.
   transaction: false,
   async up({ db }) {

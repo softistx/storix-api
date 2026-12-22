@@ -7,7 +7,11 @@ import { access } from "../config/access";
 import { env } from "../config/env";
 import { tenancy } from "../config/tenancy";
 import type { Auditor } from "../core/audit";
-import type { Identity, Principal } from "../core/identity";
+import {
+  CLAVIX_WEBHOOK_PATH,
+  type Identity,
+  type Principal,
+} from "../core/identity";
 import type { MemberWiring } from "../core/members";
 import type { Notify } from "../core/notify";
 import type { Translations } from "../core/translations/translations.load";
@@ -16,7 +20,12 @@ import type { RenditionsQueue } from "../modules/files/public";
 import type { TeamsWiring } from "../modules/teams/public";
 import { clientIp } from "./client-ip";
 import type { Limits } from "./rate-limits";
-import { refusalError } from "./refusal";
+import { refusalError, refusalHeaders } from "./refusal";
+
+// Paths that answer without knowing who asks: the probes, and the provider's
+// webhook, which checks its own signature. A credential sent to them is not
+// read, so the provider or a store being down does not fail them.
+const anonymousPaths = new Set(["/health", "/ready", CLAVIX_WEBHOOK_PATH]);
 
 // The base: what every resolver reads, decorated or derived here: `env` and
 // `requestId`, the request's language (`language`, `t`: src/i18n), the
@@ -49,13 +58,18 @@ export function createBase(identity: Identity, limits: Limits) {
   // The viewer: who the request is from, or null for one with no credential. A
   // refused credential is 401 and a provider or store that cannot answer is 503
   // (`identity.errors.unavailable`): neither is ever an anonymous request.
-  const viewerOf = defineMiddleware(async ({ request }, next) => {
-    let viewer: Principal | null;
+  const viewerOf = defineMiddleware(async ({ request, set }, next) => {
+    let viewer: Principal | null = null;
     try {
-      viewer = await identity.authenticate(request);
+      if (!anonymousPaths.has(new URL(request.url).pathname)) {
+        viewer = await identity.authenticate(request);
+      }
     } catch (error) {
-      if (error instanceof GraphQLError) throw refusalError(error);
-      throw error;
+      if (!(error instanceof GraphQLError)) throw error;
+      for (const [name, value] of refusalHeaders(error)) {
+        set.headers.set(name, value);
+      }
+      throw refusalError(error);
     }
     return next({ viewer });
   });

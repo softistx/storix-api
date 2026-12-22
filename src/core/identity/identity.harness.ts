@@ -73,7 +73,7 @@ function specProvider(accounts: Accounts, clock: Clock) {
 
   // A verified account, signed in now.
   async function account(address = email(), name = "Ada") {
-    const accountId = await directory({
+    const accountId = await directory.claim({
       email: address,
       name,
       locale: "en",

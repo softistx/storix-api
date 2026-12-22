@@ -4,6 +4,7 @@
 // janus keeps the directory of accounts and the invitations.
 
 export {
+  CLAVIX_WEBHOOK_PATH,
   type ClavixWebhooks,
   clavixWebhookRoute,
 } from "@softistx/alxia-clavix/webhooks";

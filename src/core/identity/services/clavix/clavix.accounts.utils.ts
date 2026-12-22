@@ -19,3 +19,7 @@ export function newAccountOf(user: ClavixTenantUser): NewAccount {
     locale: user.locale?.toLowerCase().startsWith("fr") ? "fr" : "en",
   };
 }
+
+// Whether two addresses are one, compared as janus stores them.
+export const sameAddress = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();

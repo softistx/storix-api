@@ -17,6 +17,7 @@ import { sharesErrors } from "./2026-11-24-shares-errors.migration";
 import { notificationsErrors } from "./2026-11-25-notifications-errors.migration";
 import { notificationsMail } from "./2026-11-25-notifications-mail.migration";
 import { invitationsWrongAddressErrors } from "./2026-12-24-invitations-wrong-address-errors.migration";
+import { clavixSignInErrors } from "./2026-12-25-clavix-sign-in-errors.migration";
 
 // The core database's migrations, in order. The list only grows at its end; an
 // id is permanent. `db:migrate` applies them (src/scripts/db-migrate.ts).
@@ -40,4 +41,5 @@ export const translationMigrations = [
   notificationsErrors,
   notificationsMail,
   invitationsWrongAddressErrors,
+  clavixSignInErrors,
 ];

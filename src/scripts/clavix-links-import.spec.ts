@@ -15,6 +15,8 @@ function memoryLinks(start: [string, string][] = []) {
   const held = new Map(start);
   const links: ClavixLinks = {
     find: async ({ subject }) => held.get(subject) ?? null,
+    subjectsOf: async (_, accountId) =>
+      [...held].flatMap(([subject, id]) => (id === accountId ? [subject] : [])),
     add: async ({ subject }, accountId) => {
       const winner = held.get(subject) ?? accountId;
       held.set(subject, winner);

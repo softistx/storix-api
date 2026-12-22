@@ -11,6 +11,8 @@ export const clavixLinks = defineCollection({
     issuer: z.string().min(1),
     subject: z.string().min(1),
     accountId: z.string().min(1),
+    // Set on a link made by matching a verified address at a sign-in.
+    via: z.literal("address").optional(),
   }),
   timestamps: true,
   indexes: [
@@ -18,6 +20,14 @@ export const clavixLinks = defineCollection({
       key: { issuer: 1, subject: 1 },
       unique: true,
       name: "clavixLinks_issuer_subject_unique",
+    },
+    // One address match per account and issuer, so two people who sign in at
+    // once never both take it. Operator and backfill links are not counted.
+    {
+      key: { issuer: 1, accountId: 1 },
+      unique: true,
+      partialFilterExpression: { via: "address" },
+      name: "clavixLinks_issuer_accountId_address_unique",
     },
   ],
 });

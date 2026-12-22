@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { seedsOf } from "@softistx/alxia-i18n";
 import { migrationsOf } from "@softistx/alxia-modules";
 import { defineMigration, migrate, rollback } from "@softistx/mongo/migrations";
+import { clavixLinksBackfill } from "../core/identity/migrations/2026-12-26-clavix-links-backfill.migration";
 import { authValidationErrors } from "../core/translations/migrations/2026-11-13-auth-validation-errors.migration";
 import { texts } from "../core/translations/migrations/2026-11-13-auth-validation-errors.texts";
 import { modules } from "../modules/registry";
@@ -87,6 +88,12 @@ describe("the core migrations", () => {
         SHIPPED_WORKSPACE,
       ),
     ).toBe(true);
+  });
+
+  // Unregistered for the release that still signs people in here; the switch
+  // needs it, or nobody keeps their account.
+  test("the links backfill is registered", () => {
+    expect(migrations.map((m) => m.id)).toContain(clavixLinksBackfill.id);
   });
 
   test("assertMigrated refuses a pending migration, then passes once applied", async () => {

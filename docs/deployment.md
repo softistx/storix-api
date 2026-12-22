@@ -93,6 +93,20 @@ Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in 
 
 A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final: the worker logs its code and drops the job, while a failure (`MailFailure`: outage, rate limit, quota) is retried by the queue. Every mail carries its notification id as `idempotencyKey`, so a retry never sends it twice.
 
+## Sign-in cut-over
+
+Before opening sign-in on the release that signs people in through Clavix:
+
+1. `CLAVIX_ISSUER` and the other `CLAVIX_*` settings are set before `migrate` runs: `clavix-links-backfill` links every account to the subject of the same id. Where an imported user's subject differs, run `clavix-links:import` ([development.md](development.md)).
+2. Check that every backfilled subject exists at the provider. Compare counts only: accounts of type `user`, links, and links whose subject the provider knows. Never write ids or addresses into a ticket or a log. A person whose link names a subject that does not exist is refused with `identity.errors.account-conflict`.
+3. Check that the URL a DPoP proof names (`htu`) is the public URL of the API behind the proxy: one signed request through the public host answers 200. A mismatch refuses every request with 401.
+
+### An account-conflict refusal
+
+`identity.errors.account-conflict` (403) means a user of the provider verified the address of an account that is linked to another subject, and nothing proves the address was given up: the linked user is unknown to the provider, deleted, or shows the same or no verified address. Nothing was linked or created. The API logs the account id.
+
+Removing that account's row in `clavixLinks` gives the account, with its files and memberships, to the new subject at their next sign-in. Do it only after confirming, outside this API, that both are the same person. When they are not, change the old account's address instead, so the newcomer gets an account of their own.
+
 ## Backups
 
 The offsite backup is **opt-in**: the `backup` service is in the compose profile `backup`, so a plain deploy neither builds nor starts it and `BACKUP_S3_*` and `MONGO_BACKUP_PASSWORD` are not required (the deploy prints "backup off"). `bun deploy/deploy.ts --backup` requires the four `BACKUP_S3_*` settings and `MONGO_BACKUP_PASSWORD` (checked before anything is built). Until it is on there is no offsite copy and `restore.ts` and `restore-drill.ts` (which run inside the `backup` container) are unavailable.
