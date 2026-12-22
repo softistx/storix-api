@@ -28,6 +28,8 @@ export const invitations = defineCodes("invitations", [
   // 400: the invitee has no account yet and gave no password (field
   // `password`).
   "password-required",
+  // 403: the invitation was sent to another address than the signed-in one.
+  "wrong-address",
 ]);
 
 // The module's refusals (the codes above).

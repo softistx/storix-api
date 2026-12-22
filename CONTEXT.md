@@ -82,6 +82,7 @@ when a code lacks a message in English or French.
 | `invitations.errors.limit` | The workspace already has 200 pending invitations (409). |
 | `invitations.errors.already-member` | The address already belongs to a member of the workspace (409, field `email`). |
 | `invitations.errors.password-required` | The invitee has no account yet and gave no password (400, field `password`). |
+| `invitations.errors.wrong-address` | The signed-in address is not the invited one (403). |
 | `teams.errors.not-found` | No team with this id in the request's workspace; a team of another workspace is the same answer (404). |
 | `teams.errors.name-taken` | Another team of the workspace has this name, in any case (409, field `name`). |
 | `teams.errors.member-unknown` | An id given to `setTeamMembers` is not a current member of the workspace: malformed, unknown, of another workspace or of a member who left (400, field `memberIds`). |

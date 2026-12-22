@@ -1,0 +1,11 @@
+# The workspace an invitation was accepted into, and the caller's role in it.
+type AcceptedInvitation {
+  scope: ID!
+  role: WorkspaceRole!
+}
+
+extend type Mutation {
+  # Accepts an invitation as the signed-in person: their verified address must
+  # be the invited one. A member already keeps their role.
+  acceptInvitationAsViewer(code: String!): AcceptedInvitation!
+}

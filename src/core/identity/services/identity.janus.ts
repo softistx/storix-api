@@ -18,6 +18,8 @@ import {
 import type { Mailer } from "@softistx/mail";
 import type { Db } from "mongodb";
 import type { Identity } from "../identity.port";
+import { invitationAccept } from "./invitations/invitations.accept";
+import { pendingAddresses } from "./invitations/invitations.pending";
 import { createInvitationResolvers } from "./invitations/invitations.resolvers";
 import { accountSecurityFlows } from "./janus/janus.account-security";
 import { type Accepted, createAccounts } from "./janus/janus.accounts";
@@ -54,6 +56,9 @@ export interface IdentityOptions {
   // Adds an account that accepted an invitation to its scope (a workspace).
   // Runs inside janus's accept, after the account exists: a throw refuses it.
   onAcceptedInvitation: (accepted: Accepted) => Promise<void>;
+  // Makes sure an invitee exists at the identity provider (src/config/auth.ts
+  // passes it while the CLAVIX_* settings are set).
+  provisionInvitee?: (email: string) => Promise<void>;
 }
 
 // The identity port over janus: the one place that imports it (with
@@ -86,11 +91,12 @@ function assemble(options: IdentityOptions) {
       onAccepted: options.onAcceptedInvitation,
     },
   });
-  return { accounts, mail, runner, hasher, clock };
+  return { accounts, mail, runner, hasher, clock, invitationStore };
 }
 
 export function createJanusIdentity(options: IdentityOptions): Identity {
-  const { accounts, mail, runner, hasher, clock } = assemble(options);
+  const { accounts, mail, runner, hasher, clock, invitationStore } =
+    assemble(options);
   const deps = { accounts, mail, background: runner, clock };
 
   return {
@@ -134,6 +140,14 @@ export function createJanusIdentity(options: IdentityOptions): Identity {
     invitations: {
       resolvers: (hooks) =>
         createInvitationResolvers(accounts, mail, options.uiOrigin, hooks),
+      accept: invitationAccept({
+        accounts,
+        store: invitationStore,
+        clock,
+        onAccepted: options.onAcceptedInvitation,
+      }),
+      provisionInvitee: async (email) => options.provisionInvitee?.(email),
+      pendingAddresses: pendingAddresses(invitationStore, clock),
     },
 
     // The keys and the invitations are opt-in ports: not part of
