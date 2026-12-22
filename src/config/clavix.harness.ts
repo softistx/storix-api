@@ -66,11 +66,15 @@ export async function localIssuer() {
       keys.privateKey,
     );
 
-  const proof = async (accessToken: string, url = `${API}/me`) =>
+  const proof = async (
+    accessToken: string,
+    url = `${API}/me`,
+    method = "GET",
+  ) =>
     jws(
       { alg: "ES256", typ: "dpop+jwt", jwk: { crv, kty, x, y } },
       {
-        htm: "GET",
+        htm: method,
         htu: url,
         iat: now(),
         jti: crypto.randomUUID(),
