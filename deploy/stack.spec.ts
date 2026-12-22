@@ -29,6 +29,7 @@ const compose = Bun.YAML.parse(composeText) as {
       secrets?: string[];
       deploy?: { resources?: { limits?: { cpus?: string; memory?: string } } };
       healthcheck?: {
+        start_period?: string;
         test?: string[];
         interval?: string;
         start_interval?: string;
@@ -318,6 +319,15 @@ describe("limits sized to real use", () => {
     expect(
       JSON.stringify(compose.services["api"]?.healthcheck?.test),
     ).toContain("/dev/tcp/127.0.0.1/3000");
+  });
+});
+
+describe("boots get room", () => {
+  test("the API and the UI have a 120 s start_period", () => {
+    for (const name of ["api", "ui"])
+      expect(compose.services[name]?.healthcheck?.start_period, name).toBe(
+        "120s",
+      );
   });
 });
 

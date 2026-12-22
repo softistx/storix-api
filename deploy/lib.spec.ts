@@ -4,6 +4,8 @@ import { join } from "node:path";
 import {
   composeEnv,
   DEPLOY_DIR,
+  DEPLOY_LOCK,
+  lockCommand,
   mongoRootUri,
   parseEnv,
   resolvePrefix,
@@ -126,5 +128,25 @@ describe("mongoRootUri", () => {
     expect(mongoRootUri("demo-", "pw")).toBe(
       "mongodb://root:pw@demo-storix-mongo:27017/?replicaSet=rs0&authSource=admin",
     );
+  });
+});
+
+describe("lockCommand", () => {
+  const argv = ["/bin/bun", "deploy/deploy.ts", "--ui"];
+
+  test("re-runs the script under the shared host lock, waiting 15 min", () => {
+    expect(
+      lockCommand({ locked: undefined, flock: "/usr/bin/flock", argv }),
+    ).toEqual(["/usr/bin/flock", "-w", "900", DEPLOY_LOCK, ...argv]);
+    expect(DEPLOY_LOCK).toBe("/var/lock/softistx-deploy.lock");
+  });
+
+  test("does nothing once under the lock, or without flock", () => {
+    expect(
+      lockCommand({ locked: "1", flock: "/usr/bin/flock", argv }),
+    ).toBeUndefined();
+    expect(
+      lockCommand({ locked: undefined, flock: null, argv }),
+    ).toBeUndefined();
   });
 });

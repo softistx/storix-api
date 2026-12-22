@@ -7,8 +7,8 @@
 # `ui` profile, started with `--ui` (its Dockerfile is in that repository). The
 # backup service is the `backup` profile; `migrate` is the one-shot of the `ops`
 # profile that deploy.ts runs before the API and the worker roll. Run it with
-# `flock /tmp/deploy.lock bun deploy/deploy.ts` (see docs/deployment.md); by
-# hand, from this folder:
+# `bun deploy/deploy.ts`, which takes the host's shared deploy lock itself (see
+# docs/deployment.md); by hand, from this folder:
 #
 #   cp .env.example .env     # fill every CHANGE_ME, chmod 600
 #   docker compose build && docker compose up -d
@@ -492,7 +492,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 120s
       start_interval: 2s
     labels:
       - traefik.enable=true
@@ -676,7 +676,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 120s
       start_interval: 2s
     labels:
       - traefik.enable=true
