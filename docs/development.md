@@ -71,10 +71,10 @@ bun run db:sync                      # indexes and validators (core + identity, 
 bun run db:migrate                   # pending migrations
 # ...roll out the new version
 
-# Rollback: code first, then data
-# ...roll back to the previous version (it boots: it only warns about the newer migrations)
+# Rollback: data first, from the NEWER build (the old one refuses ids it does not list), then code
 bun run db:migrate --status          # list the ids
 bun run db:migrate --rollback-to <id>  # undo everything after <id>
+# ...roll back to the previous version
 ```
 
 ## Accounts

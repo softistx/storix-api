@@ -145,4 +145,18 @@ The drill restores the latest dump into `drill_<timestamp>_*` databases, compare
 
 ## Rollback
 
-`git checkout <good commit>` in the API checkout, then `bun deploy/deploy.ts --no-pull`. A newer build's migrations stay applied: the old server only warns about them and starts; undo them with `bun run db:migrate --rollback-to <id>` when needed (see [development.md](development.md#boot-and-deploy)). A data rollback is a restore.
+Undo the newer migrations first, with the image that is running, then go back to the old code. The old server would start on the migrated database (it only warns), but the deploy always runs `db:migrate`, and `db:migrate` refuses a recorded migration its build does not list (`is recorded as applied and is no longer in the list`), so the deploy stops at `migrate`.
+
+1. Find the last id the good commit lists, once for the core database and once for the workspaces: compare `--status` with `src/**/migrations/` at that commit.
+2. With the newer image still in place, preview, then undo each (a core id leaves the workspaces alone, and the reverse). Skip the one with nothing newer.
+
+   ```sh
+   MIGRATE="docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ops run --rm migrate bun --no-install dist/scripts/db-migrate.js"
+   sh -c "$MIGRATE --status"
+   sh -c "$MIGRATE --rollback-to <id> --dry-run"
+   sh -c "$MIGRATE --rollback-to <id>"
+   ```
+
+3. `git checkout <good commit>` in the API checkout, then `bun deploy/deploy.ts --no-pull` (with the options of the last deploy, such as `--ui`).
+
+A migration whose `down` does nothing (a normalisation of stored names) leaves its data as it is. A data rollback is a restore.
