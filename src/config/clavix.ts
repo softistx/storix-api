@@ -3,6 +3,7 @@ import {
   clavixResource,
   memoryDpopReplayStore,
 } from "@softistx/alxia-clavix";
+import { clavixMachine } from "@softistx/alxia-clavix/machine";
 import { memoryDedupeStore } from "@softistx/alxia-clavix/webhooks";
 import {
   redisDpopReplayStore,
@@ -71,6 +72,16 @@ export function createClavixResource<Viewer>({
     onError,
   });
 }
+
+// The client of the provider's users API; undefined while the settings are
+// absent.
+export const environmentClavixMachine = () =>
+  clavix &&
+  clavixMachine({
+    issuer: clavix.issuer,
+    clientId: clavix.machineClientId,
+    clientSecretFile: clavix.machineSecretFile,
+  });
 
 // The resource of this environment; undefined while the settings are absent.
 export const environmentClavixResource = <Viewer>(

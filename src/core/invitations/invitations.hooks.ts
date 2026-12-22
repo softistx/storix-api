@@ -48,6 +48,11 @@ export const invitationHooks: InvitationHooks<Context> = {
     if (action === "issue" || action === "resend") {
       await ctx.limits.invitationSend(principal.accountId);
     }
+    // Last, so a refusal costs the provider nothing, and before janus writes:
+    // a provider that cannot answer stores and mails nothing.
+    if (action === "issue" && subject.input) {
+      await ctx.identity.invitations.provisionInvitee(subject.input.email);
+    }
     return true;
   },
 

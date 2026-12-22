@@ -1,6 +1,7 @@
 import { defineModule } from "@softistx/alxia-modules";
 import { invitationTypeDefs } from "../identity";
 import { invitations as codes } from "./invitations.errors";
+import typeDefs from "./invitations.graphqls" with { type: "text" };
 import { invitationsResolvers } from "./invitations.resolver";
 
 // Invitations to a workspace: an admin invites an address with a role, the
@@ -14,6 +15,6 @@ export const invitationsModule = defineModule({
   name: "invitations",
   dependsOn: ["identity", "members", "workspaces", "audit"],
   codes,
-  typeDefs: [invitationTypeDefs],
+  typeDefs: [invitationTypeDefs, typeDefs],
   resolvers: invitationsResolvers,
 });

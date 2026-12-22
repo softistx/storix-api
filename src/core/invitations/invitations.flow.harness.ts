@@ -19,8 +19,8 @@ export const PREVIEW = `query($code: String!) {
   invitationPreview(code: $code) { organization role email needsPassword }
 }`;
 
-export async function setup() {
-  const w = await world();
+export async function setup(options: Parameters<typeof world>[0] = {}) {
+  const w = await world(options);
   const workspace = await w.workspaceOf();
   const invite = async (email: string, role = "ADMIN") => {
     const issued = await w.send(workspace.owner, ISSUE, {

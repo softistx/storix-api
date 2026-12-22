@@ -32,6 +32,9 @@ type WorldOptions = {
   teams?: HarnessOptions["teams"];
   audit?: HarnessOptions["audit"];
   translations?: HarnessOptions["translations"];
+  // Specs of the invitations: the identity provider, and a join that fails.
+  provisionInvitee?: HarnessOptions["provisionInvitee"];
+  onAcceptedInvitation?: HarnessOptions["onAcceptedInvitation"];
 };
 
 type Harness = Awaited<ReturnType<typeof harness>>;
@@ -47,12 +50,17 @@ function identityHarness(options: WorldOptions) {
     ...(options.teams && { teams: options.teams }),
     ...(options.audit && { audit: options.audit }),
     ...(options.translations && { translations: options.translations }),
-    onAcceptedInvitation: (accepted) =>
-      joinWorkspace(
-        membersMongo(tenancy.core),
-        accepted,
-        options.members ?? members,
-      ),
+    ...(options.provisionInvitee && {
+      provisionInvitee: options.provisionInvitee,
+    }),
+    onAcceptedInvitation:
+      options.onAcceptedInvitation ??
+      ((accepted) =>
+        joinWorkspace(
+          membersMongo(tenancy.core),
+          accepted,
+          options.members ?? members,
+        )),
   });
 }
 
