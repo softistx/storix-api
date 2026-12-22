@@ -23,6 +23,37 @@ export function flagValue(args: string[], name: string): string | undefined {
   return value;
 }
 
+/** The lock every app's deploy takes on the shared host: one build at a time. */
+export const DEPLOY_LOCK = "/var/lock/softistx-deploy.lock";
+
+/**
+ * The command that re-runs this script under the host lock (waiting up to
+ * 15 min), or undefined: already under it, or no `flock` (a laptop).
+ */
+export function lockCommand(input: {
+  locked: string | undefined;
+  flock: string | null;
+  argv: string[];
+}): string[] | undefined {
+  if (input.locked === "1" || input.flock === null) return undefined;
+  return [input.flock, "-w", "900", DEPLOY_LOCK, ...input.argv];
+}
+
+/** Takes the host lock: re-runs the script under it and exits with its code. */
+export async function underHostLock(): Promise<void> {
+  const cmd = lockCommand({
+    locked: process.env["SOFTISTX_DEPLOY_LOCKED"],
+    flock: Bun.which("flock"),
+    argv: [process.execPath, ...Bun.argv.slice(1)],
+  });
+  if (!cmd) return;
+  const run = Bun.spawn(cmd, {
+    env: { ...process.env, SOFTISTX_DEPLOY_LOCKED: "1" },
+    stdio: ["inherit", "inherit", "inherit"],
+  });
+  process.exit(await run.exited);
+}
+
 export function fail(message: string): never {
   console.error(`error: ${message}`);
   process.exit(1);

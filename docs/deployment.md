@@ -61,10 +61,10 @@ The `ui` service loads `deploy/pulsarix.env` through `env_file` (`required: fals
 cp deploy/.env.example deploy/.env && chmod 600 deploy/.env   # fill every CHANGE_ME
 export NPM_SOFTISTX_READ_TOKEN=...                            # or the token file deploy.ts reads
 bun deploy/deploy.ts --dry-run          # the plan, and what the env file still lacks
-flock /tmp/deploy.lock bun deploy/deploy.ts
+bun deploy/deploy.ts
 ```
 
-One deploy at a time on the host: `flock /tmp/deploy.lock` makes a second one wait. `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing.
+One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing.
 
 The steps: check the env file (mode 600, complete) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
 

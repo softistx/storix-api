@@ -7,8 +7,8 @@
  * the health wait does work. The `migrate` one-shot (db:sync, then db:migrate
  * of the core and every workspace database) runs in the new image before the
  * API and the worker roll; a boot with a migration pending refuses to start.
- * One deploy at a time on the host: run it as
- * `flock /tmp/deploy.lock bun deploy/deploy.ts ...`.
+ * One deploy at a time on the host: a real run takes the lock every app shares
+ * (`flock -w 900 /var/lock/softistx-deploy.lock`) itself.
  *
  *   bun deploy/deploy.ts [--env deploy/.env] [--prefix staging]
  *                        [--no-pull] [--ui] [--backup]
@@ -44,6 +44,7 @@ import {
   parseEnv,
   resolvePrefix,
   uiContext,
+  underHostLock,
 } from "./lib";
 import { mailKeyPath, mailProblems, mailTransportOf } from "./mail";
 import {
@@ -135,6 +136,9 @@ if (args.includes("--dry-run")) {
   console.log("\nthe env file is complete; the real run would go ahead");
   process.exit(0);
 }
+
+// One deploy at a time on the host: a dry run (above) takes no lock.
+await underHostLock();
 
 // The images' `bun install` reads @softistx from npmjs with this token (a BuildKit
 // secret of the compose file): set before loadStack copies the environment.
