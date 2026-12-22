@@ -1,6 +1,5 @@
 import { StoreFailure } from "@softistx/janus";
 import { GraphQLError } from "graphql";
-import { apiKeyNotAccepted } from "@/i18n/fail";
 import type { Principal } from "../identity.port";
 import { invitationRefusal } from "../services/invitations/invitations.refusal";
 import { unavailable } from "../services/janus/janus.errors";
@@ -18,19 +17,12 @@ export const roleLabel = (role: string) =>
 export const invitationLink = (uiOrigin: string, code: string) =>
   `${uiOrigin}/invitations/accept#${code}`;
 
-// The request's own context with `janus` added: the signed-in account, or 401
-// `auth.errors.api-key-not-accepted` for a personal API key (a key is never a
-// member).
+// The request's own context with `janus` added: the signed-in account, or null.
 export const withJanus = <C extends InvitationCtx>(ctx: C) =>
   Object.assign(Object.create(ctx) as object, {
     janus: {
-      user: async () => {
-        if (!ctx.viewer) return null;
-        if (ctx.viewer.apiKeyId !== null) {
-          throw apiKeyNotAccepted();
-        }
-        return { type: "user", id: ctx.viewer.accountId };
-      },
+      user: async () =>
+        ctx.viewer ? { type: "user", id: ctx.viewer.accountId } : null,
     },
   });
 

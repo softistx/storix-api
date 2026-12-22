@@ -51,4 +51,4 @@ export {
 } from "./services/identity.janus";
 export { invitationTypeDefs } from "./services/invitations/invitations.typedefs";
 export type { Accepted, Accounts } from "./services/janus/janus.accounts";
-export { requireSession, requireViewer } from "./utils";
+export { requireSession } from "./utils";

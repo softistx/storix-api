@@ -28,9 +28,6 @@ describe("the principal of a request", () => {
       email: ada.email,
       name: "Ada",
       emailVerified: true,
-      sessionId: null,
-      sessionExpiresAt: null,
-      apiKeyId: null,
     });
     expect(await clavix.identity.accounts.byEmail(ada.email)).toMatchObject({
       accountId: principal?.accountId,

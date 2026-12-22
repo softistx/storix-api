@@ -24,8 +24,7 @@ extend type Query {
   """
   The request's workspace's teams, by name. Needs `teams:read`, which every
   role holds. 400 `workspaces.errors.workspace-required`; 404
-  `workspaces.errors.not-found`; 401 `auth.errors.api-key-not-accepted` for a
-  personal API key.
+  `workspaces.errors.not-found`.
   """
   teams: [Team!]!
   """

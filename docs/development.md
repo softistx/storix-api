@@ -58,7 +58,7 @@ replica set.
 ## Migrations and indexes
 
 - `bun run db:migrate` applies the pending core migrations (the `translations` rows for now) and the workspace migrations on every workspace database (a failing workspace is reported and exits 1, the others still run). Flags: `--dry-run` lists them, `--status` lists every id with its state (applied, pending, missing), `--rollback-to <id>` undoes everything after `<id>` (the migration `<id>` itself stays applied).
-- `bun run db:sync` creates the indexes and validators of the core collections and of the identity's own (janus's users, sessions, tokens, relations and API keys; `--dry-run` previews). Outside production the server syncs the identity's collections at boot, before the migrations; in production only with `MONGO_AUTO_SYNC`, otherwise `db:sync` is the deployment step.
+- `bun run db:sync` creates the indexes and validators of the core collections and of the identity's own (janus's users, sessions, tokens, relations and invitations; `--dry-run` previews). Outside production the server syncs the identity's collections at boot, before the migrations; in production only with `MONGO_AUTO_SYNC`, otherwise `db:sync` is the deployment step.
 - A new error code needs its `defineCodes` entry, a migration with both languages, and a CONTEXT.md row: `coverage.spec.ts` and `bun run context:check` fail otherwise.
 - A migration that creates codes undoes them with `removeTexts`; one that rewords codes an earlier migration created undoes the rewording with `restoreTexts(previous)` (`@softistx/alxia-i18n`, over `translations.store.ts`).
 
@@ -68,7 +68,7 @@ The boot rule, once: outside production the server applies the pending migration
 
 ```sh
 # Deploy: schema first, then data, then code
-bun run db:sync                      # indexes and validators (core + identity, API keys included)
+bun run db:sync                      # indexes and validators (core + identity)
 bun run db:migrate                   # pending migrations
 # ...roll out the new version
 

@@ -12,7 +12,7 @@ export type Locale = "en" | "fr";
 export const FRESH_FOR_MS = 10 * 60 * 1000;
 
 // Who a request is from. `accountId` is the opaque string every other module
-// stores. `sessionId`, `sessionExpiresAt` and `apiKeyId` are always null now.
+// stores.
 export interface Principal {
   accountId: string;
   email: string;
@@ -23,9 +23,6 @@ export interface Principal {
   secondFactor: boolean;
   // When the person last proved who they are.
   authenticatedAt: Date | null;
-  sessionId: string | null;
-  sessionExpiresAt: Date | null;
-  apiKeyId: string | null;
 }
 
 // An account as the rest of the API may read it.

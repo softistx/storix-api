@@ -11,6 +11,7 @@ import { modules } from "../modules/registry";
 import { missingCodes } from "../scripts/context-codes-check";
 import { type ErrorCode, errorCodes } from "./codes";
 import { LANGUAGES } from "./index";
+import { retiredCodes } from "./retired";
 
 // The inventory in code (`ErrorCode`) against the messages in the database
 // (the migrations): every code is translated in every shipped language, no
@@ -43,8 +44,13 @@ describe("the error codes and their translations", () => {
     }
   });
 
-  test("every text of a code namespace is a code of the inventory", () => {
+  test("a retired code is not in the inventory", () => {
     const known = new Set<string>(errorCodes);
+    expect(retiredCodes.filter((code) => known.has(code))).toEqual([]);
+  });
+
+  test("every text of a code namespace is a code of the inventory, or a retired one", () => {
+    const known = new Set<string>([...errorCodes, ...retiredCodes]);
     const strays = rows
       .filter((row) => /\.errors\./.test(row.code) && !known.has(row.code))
       .map((row) => row.code);
@@ -91,7 +97,12 @@ describe("the error codes and their translations", () => {
     for await (const path of new Glob("src/**/*.ts").scan(".")) {
       if (/\.spec\.ts$|^src\/generated\//.test(path)) continue;
       const text = await Bun.file(path).text();
-      for (const [, code] of text.matchAll(literal)) {
+      // The migrations that wrote a retired code, and the list itself, name it.
+      const namesRetired =
+        path === "src/i18n/retired.ts" ||
+        path.startsWith("src/core/translations/migrations/");
+      for (const [, code = ""] of text.matchAll(literal)) {
+        if (namesRetired && retiredCodes.includes(code)) continue;
         if (!known.has(code as ErrorCode)) strays.push(`${path}: ${code}`);
       }
     }

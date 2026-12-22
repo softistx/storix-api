@@ -64,7 +64,7 @@ extend type Query {
   The request's workspace's audit log, newest first, filtered and paged by
   cursor. Needs `audit:read` (OWNER, ADMIN). 400 `validation.errors.invalid-cursor`
   (field `after`) for a cursor of another filter; 403 `auth.errors.forbidden`
-  for a MEMBER; 401 `auth.errors.api-key-not-accepted` for a personal API key;
+  for a MEMBER;
   400 `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`.
   """
   auditEvents(

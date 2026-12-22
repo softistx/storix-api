@@ -53,9 +53,6 @@ function specProvider(accounts: Accounts, clock: Clock) {
       ...accountOf(user),
       secondFactor: false,
       authenticatedAt: at,
-      sessionId: null,
-      sessionExpiresAt: null,
-      apiKeyId: null,
     };
   }
 

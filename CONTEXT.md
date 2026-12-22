@@ -57,16 +57,8 @@ when a code lacks a message in English or French.
 | `auth.errors.forbidden` | Signed in, but not allowed to do this (403). |
 | `auth.errors.client-header-required` | A `/graphql` request lacks the `x-storix-client` header (403, cross-site request protection). |
 | `auth.errors.step-up-required` | The operation needs a recent re-authentication. |
-| `auth.errors.second-factor-required` | The sign-in needs the account's second factor. |
-| `auth.errors.rate-limited` | Too many attempts; `params.minutes` says when to retry (`extensions.retryAfter`, in seconds). It also answers a second-factor code past janus's per-account limit (`reason: throttled`), 429. |
-| `auth.errors.api-key-not-accepted` | An API key reached a path or an account operation it may not (401). |
-| `identity.errors.invalid-credentials` | A sign-in failed: a wrong password, an unknown address or a deactivated account, which are never told apart (401). |
+| `auth.errors.rate-limited` | Too many attempts; `params.minutes` says when to retry (`extensions.retryAfter`, in seconds). |
 | `identity.errors.email-unverified` | The operation needs a verified e-mail address (403). |
-| `identity.errors.token-invalid` | A link or challenge token is unknown, spent, expired or stale (400). |
-| `identity.errors.second-factor-invalid` | A second-factor or step-up code is wrong or already used; `extensions.attemptsLeft` says how many tries remain (400). |
-| `identity.errors.second-factor-state` | The second factor is not in the state the operation needs: not enrolled, or already active (409). |
-| `identity.errors.current-password-wrong` | The current password of `changePassword` is wrong; nothing changed (400). |
-| `identity.errors.session-not-found` | `revokeSession` named no standing session of the caller's account: another account's, unknown or ended, never told apart (404). |
 | `identity.errors.account-conflict` | The signed-in address belongs to an account linked to another user of the provider; an operator decides ([docs/deployment.md](docs/deployment.md)) (403). |
 | `identity.errors.scope-missing` | The access token lacks the API's scope (403). |
 | `identity.errors.unavailable` | The identity store cannot answer; try again (503). |
@@ -83,7 +75,6 @@ when a code lacks a message in English or French.
 | `invitations.errors.not-pending` | The invitation was accepted or revoked, so it cannot be sent again or revoked (409). |
 | `invitations.errors.limit` | The workspace already has 200 pending invitations (409). |
 | `invitations.errors.already-member` | The address already belongs to a member of the workspace (409, field `email`). |
-| `invitations.errors.password-required` | The invitee has no account yet and gave no password (400, field `password`). |
 | `invitations.errors.wrong-address` | The signed-in address is not the invited one (403). |
 | `teams.errors.not-found` | No team with this id in the request's workspace; a team of another workspace is the same answer (404). |
 | `teams.errors.name-taken` | Another team of the workspace has this name, in any case (409, field `name`). |

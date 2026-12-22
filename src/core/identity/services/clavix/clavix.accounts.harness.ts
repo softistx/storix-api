@@ -2,7 +2,6 @@ import type { ClavixTenantUser } from "@softistx/alxia-clavix/machine";
 import { scryptHasher, systemClock } from "@softistx/janus";
 import {
   createMongoAdapter,
-  createMongoApiKeys,
   createMongoInvitations,
   syncMongoAdapter,
 } from "@softistx/janus-mongo";
@@ -30,7 +29,6 @@ export async function clavixAccountsHarness() {
   await syncMongoAdapter(db);
   const accounts = createAccounts({
     store: createMongoAdapter(db),
-    apiKeys: createMongoApiKeys(db),
     clock: systemClock,
     hasher: scryptHasher({ cost: 10 }),
     totpKeys: [
