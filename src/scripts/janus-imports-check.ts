@@ -6,6 +6,9 @@ import { Glob } from "bun";
 // the files under src/ (specs included) that import `@softistx/janus*`
 // elsewhere and fails, naming each.
 //
+// The same fence holds the identity provider's package: only the adapter and
+// `src/config/clavix*.ts` may import `@softistx/alxia-clavix`.
+//
 //   bun run deps:check
 const root = new URL("../..", import.meta.url).pathname;
 
@@ -13,15 +16,31 @@ const allowed = [/^src\/core\/identity\//, /^src\/config\/auth\.ts$/];
 const janus =
   /(?:from|import)\s*\(?\s*["']@softistx\/janus(?:-[a-z]+)*(?:\/[^"']*)?["']/;
 
-export function janusImporters(files: Record<string, string>): string[] {
-  return Object.entries(files)
+const clavixAllowed = [
+  /^src\/core\/identity\//,
+  /^src\/config\/clavix(\.[a-z]+)*\.ts$/,
+];
+const clavix =
+  /(?:from|import)\s*\(?\s*["']@softistx\/alxia-clavix(?:\/[^"']*)?["']/;
+
+const importers = (
+  files: Record<string, string>,
+  pattern: RegExp,
+  seam: RegExp[],
+) =>
+  Object.entries(files)
     .filter(
       ([file, source]) =>
-        janus.test(source) && !allowed.some((pattern) => pattern.test(file)),
+        pattern.test(source) && !seam.some((inside) => inside.test(file)),
     )
     .map(([file]) => file)
     .sort();
-}
+
+export const janusImporters = (files: Record<string, string>) =>
+  importers(files, janus, allowed);
+
+export const clavixImporters = (files: Record<string, string>) =>
+  importers(files, clavix, clavixAllowed);
 
 if (import.meta.main) {
   const files: Record<string, string> = {};
@@ -30,12 +49,16 @@ if (import.meta.main) {
     if (file === "src/scripts/janus-imports-check.spec.ts") continue;
     files[file] = await Bun.file(`${root}${file}`).text();
   }
-  const offenders = janusImporters(files);
-  if (offenders.length > 0) {
+  const fences = [
+    [janusImporters(files), "a janus package", "src/config/auth.ts"],
+    [clavixImporters(files), "alxia-clavix", "src/config/clavix*.ts"],
+  ] as const;
+  for (const [offenders, name, seam] of fences) {
+    if (offenders.length === 0) continue;
     console.error(
-      `${offenders.length} file(s) import a janus package outside the identity seam (src/core/identity, src/config/auth.ts):\n${offenders.map((f) => `  ${f}`).join("\n")}`,
+      `${offenders.length} file(s) import ${name} outside the identity seam (src/core/identity, ${seam}):\n${offenders.map((f) => `  ${f}`).join("\n")}`,
     );
-    process.exit(1);
+    process.exitCode = 1;
   }
-  console.log("no janus import outside the identity seam");
+  if (!process.exitCode) console.log("no identity import outside the seam");
 }
