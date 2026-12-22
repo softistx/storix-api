@@ -4,15 +4,19 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Now
 
+- **Catch-up December 2026**: sign in through the shared identity provider, notifications with per-type preferences and Web Push, search that finds words anywhere in a name, and up-to-date dependencies. ([issue](https://github.com/softistx/storix-api/issues/235))
+
 ## Next
 
-- **E5 Share links**: a link with an expiry and a password, to download or to receive files. ([issue](https://github.com/softistx/storix-api/issues/17))
+- **The rest of v1**, in this order: sharing screens, versions and trash screens, then E6, E7, E5 and E8.
 - **E6 Search**: find a file by its name, its content, its tags, or what an AI reads in it (AI is opt-in per workspace). ([issue](https://github.com/softistx/storix-api/issues/18))
-- **E7 For integrators**: an API key per workspace (built on the identity provider's keys), short-lived scoped tokens for the widget, and where each file is used. ([issue](https://github.com/softistx/storix-api/issues/19))
+- **E7 For integrators**: machine clients of the identity provider bound to a workspace, short-lived scoped tokens for the widget, and where each file is used. ([issue](https://github.com/softistx/storix-api/issues/19))
+- **E5 Share links**: a link with an expiry and a password, to read or download, which can be revoked. ([issue](https://github.com/softistx/storix-api/issues/17))
 - **E8 Release**: a deploy stack, an end-to-end run on the real stack, and v1. ([issue](https://github.com/softistx/storix-api/issues/20))
 
 ## Later
 
+- Drop links: a link through which anyone can send files.
 - Files larger than one request (resumable upload).
 - Office documents previewed as PDF; video posters and thumbnails.
 - Animated images and audio waveforms as previews.
