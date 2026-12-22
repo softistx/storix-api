@@ -10,7 +10,8 @@ export const MAX_MOVE_NODES = 5_000;
 
 export const ROOT_NAME = "My files";
 
-// A name is trimmed. It may not be blank, hold a `/` or `\` (they would be
+// A name is trimmed and composed (NFC: some systems send accents as separate
+// marks, which the search would not match). It may not be blank, hold a `/` or `\` (they would be
 // read as a path), a control character, or be `.` or `..`. Answers the
 // trimmed name, or the reason it is refused.
 export function checkName(raw: string):
@@ -18,7 +19,7 @@ export function checkName(raw: string):
   | {
       issue: "validation.errors.too-short" | "validation.errors.invalid-format";
     } {
-  const name = raw.trim();
+  const name = raw.normalize("NFC").trim();
   if (name === "") return { issue: "validation.errors.too-short" };
   if (
     name === "." ||

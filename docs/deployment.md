@@ -31,7 +31,7 @@ One public hostname, `UI_HOSTNAME` (`storix.softistx.com`). Traffic comes visito
 
 ## The API image
 
-Bun 1.4.5 (the version CI uses), `oven/bun:1.4.5-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
+Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
 
 ## Migrations
 
@@ -66,9 +66,40 @@ bun deploy/deploy.ts
 
 One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing.
 
-The steps: check the env file (mode 600, complete) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
+The steps: check the env file (mode 600, complete), the identity provider's settings and secret files (below) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
 
 Check: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env ps` shows every service healthy; `GET /ready` answers 200 inside the API container. There is no bootstrap script: a person signs up, then creates a workspace (`createWorkspace`).
+
+## Identity provider
+
+The stack carries the settings of the identity provider (Clavix). They are all set or all absent. **Set none of them until the cut-over**: without them nothing of the provider is wired (empty values, `/dev/null` for the four secrets) and no secret file is needed. Today's sign-in stays the API's own; with the settings set, two things change:
+
+- an invitation first creates the invitee at the provider: if the provider or the machine client fails, the invitation is refused (`503`) and nothing is stored or mailed;
+- the UI serves `/auth/clavix`, its callback and `/webhooks/clavix` (no page links to them, and the API has no webhook route yet).
+
+**Secret files**, one line each, in a host folder named by `CLAVIX_SECRETS_DIR` (an absolute path), mode 400, owned by uid 1000 (both images run as `bun`):
+
+| File | Mounted in | Holds |
+|---|---|---|
+| `storix-client-secret` | `ui` | the web client's secret |
+| `storix-session-secret` | `ui` | the key sealing the UI's cookie, 32 characters or more (`openssl rand -hex 32`) |
+| `storix-webhook-secret` | `api`, `worker`, `jobs`, `migrate` | the webhook signing secret |
+| `storix-machine-client-secret` | `api`, `worker`, `jobs`, `migrate` | the machine client's secret |
+
+**Lines to add to `deploy/.env` at the cut-over** (with your folder):
+
+```sh
+CLAVIX_ISSUER=https://storix.clavixid.com
+CLAVIX_AUDIENCE=https://storix.softistx.com/
+CLAVIX_SCOPE=storix:api
+CLAVIX_CLIENT_ID=storix
+CLAVIX_MACHINE_CLIENT_ID=storix-machine
+CLAVIX_SECRETS_DIR=/home/<user>/.config/secrets/storix-clavix
+```
+
+The audience keeps its trailing slash. The compose file derives the rest from `UI_HOSTNAME` and `STACK_PREFIX`: `CLAVIX_API_ORIGIN`, `CLAVIX_REDIRECT_URI`, `API_PUBLIC_URL` and the internal `API_URL`.
+
+Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at all, refuses a partial set with the missing names, and refuses a secret file that is missing, empty, not owned by uid 1000 or readable by group or others (and a session secret under 32 bytes). It reads file metadata only. Once set, all four files are required, with or without `--ui`. The migration that links existing accounts to the provider (`clavix-links-backfill`) is not registered yet: it comes with the sign-in switch.
 
 ## Mail
 
@@ -114,4 +145,18 @@ The drill restores the latest dump into `drill_<timestamp>_*` databases, compare
 
 ## Rollback
 
-`git checkout <good commit>` in the API checkout, then `bun deploy/deploy.ts --no-pull`. A newer build's migrations stay applied: the old server only warns about them and starts; undo them with `bun run db:migrate --rollback-to <id>` when needed (see [development.md](development.md#boot-and-deploy)). A data rollback is a restore.
+Undo the newer migrations first, with the image that is running, then go back to the old code. The old server would start on the migrated database (it only warns), but the deploy always runs `db:migrate`, and `db:migrate` refuses a recorded migration its build does not list (`is recorded as applied and is no longer in the list`), so the deploy stops at `migrate`.
+
+1. Find the last id the good commit lists, once for the core database and once for the workspaces: compare `--status` with `src/**/migrations/` at that commit.
+2. With the newer image still in place, preview, then undo each (a core id leaves the workspaces alone, and the reverse). Skip the one with nothing newer.
+
+   ```sh
+   MIGRATE="docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ops run --rm migrate bun --no-install dist/scripts/db-migrate.js"
+   sh -c "$MIGRATE --status"
+   sh -c "$MIGRATE --rollback-to <id> --dry-run"
+   sh -c "$MIGRATE --rollback-to <id>"
+   ```
+
+3. `git checkout <good commit>` in the API checkout, then `bun deploy/deploy.ts --no-pull` (with the options of the last deploy, such as `--ui`).
+
+A migration whose `down` does nothing (a normalisation of stored names) leaves its data as it is. A data rollback is a restore.

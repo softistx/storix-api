@@ -2,12 +2,7 @@ import { CROP_SIZES } from "./crops.rules";
 import { type RenditionSize, sizesOf } from "./renditions.rules";
 
 type Preset =
-  | "THUMB"
-  | "PREVIEW"
-  | "SQUARE"
-  | "PORTRAIT"
-  | "STORY"
-  | "LANDSCAPE";
+  "THUMB" | "PREVIEW" | "SQUARE" | "PORTRAIT" | "STORY" | "LANDSCAPE";
 
 // A rendition as `File.renditions` lists it: the preset, the name the URL has
 // (`GET /media/files/<key>/<size>`), and the format it is stored in.

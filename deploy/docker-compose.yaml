@@ -96,6 +96,18 @@ secrets:
   # services that send mail); never in the environment or on a command line.
   mail_api_key:
     file: ${MAIL_API_KEY_FILE:-/dev/null}
+  # The identity provider's secrets, one line each, mode 400, owned by uid 1000,
+  # in the host folder CLAVIX_SECRETS_DIR (docs/deployment.md, "Identity
+  # provider"). Each service mounts only its own, read only. Without the
+  # folder every one is /dev/null, and no *_FILE names it.
+  clavix_webhook_secret:
+    file: ${CLAVIX_SECRETS_DIR:-/dev/null}${CLAVIX_SECRETS_DIR:+/storix-webhook-secret}
+  clavix_machine_secret:
+    file: ${CLAVIX_SECRETS_DIR:-/dev/null}${CLAVIX_SECRETS_DIR:+/storix-machine-client-secret}
+  clavix_client_secret:
+    file: ${CLAVIX_SECRETS_DIR:-/dev/null}${CLAVIX_SECRETS_DIR:+/storix-client-secret}
+  clavix_session_secret:
+    file: ${CLAVIX_SECRETS_DIR:-/dev/null}${CLAVIX_SECRETS_DIR:+/storix-session-secret}
 
 x-common: &common
   restart: unless-stopped
@@ -126,6 +138,15 @@ x-api-env: &api-env
   API_PROXY_SECRET: ${API_PROXY_SECRET:?}
   TOTP_KEYS: ${TOTP_KEYS:?}
   AUDIT_IP_KEY: ${AUDIT_IP_KEY:?}
+  # All set or none: a partial set stops the boot. None set (CLAVIX_ISSUER
+  # empty), every value here is empty, which the API reads as absent.
+  CLAVIX_ISSUER: ${CLAVIX_ISSUER:-}
+  CLAVIX_AUDIENCE: ${CLAVIX_AUDIENCE:-}
+  CLAVIX_API_ORIGIN: ${CLAVIX_ISSUER:+${PUBLIC_SCHEME:-https}://${UI_HOSTNAME:?}}
+  CLAVIX_SCOPE: ${CLAVIX_SCOPE:-}
+  CLAVIX_WEBHOOK_SECRET_FILE: ${CLAVIX_ISSUER:+/run/secrets/clavix_webhook_secret}
+  CLAVIX_MACHINE_CLIENT_ID: ${CLAVIX_MACHINE_CLIENT_ID:-}
+  CLAVIX_MACHINE_SECRET_FILE: ${CLAVIX_ISSUER:+/run/secrets/clavix_machine_secret}
   MONGO_AUTO_SYNC: "true"
   MONGO_URI: mongodb://${MONGO_APP_USER:-sx_app}:${MONGO_APP_PASSWORD:?}@${STACK_PREFIX:+${STACK_PREFIX}-}storix-mongo:27017/?replicaSet=rs0&authSource=admin
   MONGO_CORE_DATABASE: ${MONGO_CORE_DATABASE:-storix_core}
@@ -145,7 +166,7 @@ services:
         limits:
           cpus: "1.0"
           memory: 1G
-    image: mongo:8.3@sha256:747773029b84309981a3624a1af64ffc8c4d792283cc0834f26fe01fc6d28b34
+    image: mongo:8.3@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-mongo
     # mongod runs as PID 1 and never reaped the healthcheck's mongosh processes
     # (the check is a bash TCP probe now): tini (init) still reaps stray children.
@@ -203,7 +224,7 @@ services:
         limits:
           cpus: "0.25"
           memory: 256M
-    image: mongo:8.3@sha256:747773029b84309981a3624a1af64ffc8c4d792283cc0834f26fe01fc6d28b34
+    image: mongo:8.3@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-mongo-init
     depends_on:
       mongo:
@@ -266,7 +287,7 @@ services:
         limits:
           cpus: "0.25"
           memory: 256M
-    image: redis:8.12@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    image: redis:8.12@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-redis
     # The password goes into a config file written at each start, so it is in
     # no argument list (docker inspect, ps). The entrypoint is the image's, which
@@ -307,7 +328,7 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-seaweedfs
     entrypoint:
       - sh
@@ -457,7 +478,7 @@ services:
       - internal
       - proxy
       - bumail-internal
-    secrets: [mail_api_key]
+    secrets: [mail_api_key, clavix_webhook_secret, clavix_machine_secret]
     deploy:
       resources:
         limits:
@@ -514,7 +535,7 @@ services:
     networks:
       - internal
       - bumail-internal
-    secrets: [mail_api_key]
+    secrets: [mail_api_key, clavix_webhook_secret, clavix_machine_secret]
     deploy:
       resources:
         limits:
@@ -554,6 +575,7 @@ services:
           memory: 512M
     image: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-api:${TAG:-local}
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-jobs
+    secrets: [clavix_webhook_secret, clavix_machine_secret]
     init: true
     stop_grace_period: 60s
     entrypoint: ["bash", "/jobs/jobs-loop"]
@@ -602,6 +624,7 @@ services:
     profiles: [ops]
     image: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-api:${TAG:-local}
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-migrate
+    secrets: [clavix_webhook_secret, clavix_machine_secret]
     init: true
     command:
       - sh
@@ -634,6 +657,7 @@ services:
       dockerfile: Dockerfile
       secrets: [npm_read]
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-ui
+    secrets: [clavix_client_secret, clavix_session_secret]
     depends_on:
       api:
         condition: service_healthy
@@ -657,6 +681,18 @@ services:
       # The address the legal pages give for questions; the UI refuses to start
       # in production without it.
       CONTACT_EMAIL: ${CONTACT_EMAIL:?}
+      # The identity provider's web client, all empty (off) without
+      # CLAVIX_ISSUER. The UI refuses to start in production with a partial set.
+      CLAVIX_ISSUER: ${CLAVIX_ISSUER:-}
+      CLAVIX_AUDIENCE: ${CLAVIX_AUDIENCE:-}
+      CLAVIX_CLIENT_ID: ${CLAVIX_CLIENT_ID:-}
+      CLAVIX_CLIENT_SECRET_FILE: ${CLAVIX_ISSUER:+/run/secrets/clavix_client_secret}
+      CLAVIX_REDIRECT_URI: ${CLAVIX_ISSUER:+${PUBLIC_SCHEME:-https}://${UI_HOSTNAME:?}/auth/clavix/callback}
+      CLAVIX_SESSION_SECRET_FILE: ${CLAVIX_ISSUER:+/run/secrets/clavix_session_secret}
+      # The API as the browser and the provider name it, and as this container
+      # reaches it.
+      API_PUBLIC_URL: ${PUBLIC_SCHEME:-https}://${UI_HOSTNAME:?}
+      API_URL: http://${STACK_PREFIX:+${STACK_PREFIX}-}storix-api:3000
       # The widget's `dist`, which the UI serves (loader.js, the hashed bundle,
       # manifest.json). Without it the route answers 404 in production.
       WIDGET_DIST_DIR: /widget

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
-import { janusImporters } from "./janus-imports-check";
+import { clavixImporters, janusImporters } from "./janus-imports-check";
 
 describe("janusImporters", () => {
   test("allows the identity seam and nothing else", () => {
@@ -29,7 +29,20 @@ describe("janusImporters", () => {
     ).toEqual(["src/http/a.ts", "src/http/b.ts"]);
   });
 
-  test("the tree itself imports janus only inside the seam", async () => {
+  test("the identity provider's package stays inside its seam", () => {
+    const source = 'import { clavixEnv } from "@softistx/alxia-clavix/env";';
+    expect(
+      clavixImporters({
+        "src/config/clavix.ts": source,
+        "src/config/clavix.settings.ts": source,
+        "src/core/identity/services/clavix/clavix.claims.ts": source,
+        "src/config/env.ts": source,
+        "src/http/context.ts": source,
+      }),
+    ).toEqual(["src/config/env.ts", "src/http/context.ts"]);
+  });
+
+  test("the tree itself keeps both inside the seam", async () => {
     const root = new URL("../..", import.meta.url).pathname;
     const files: Record<string, string> = {};
     for await (const file of new Glob("src/**/*.ts").scan({ cwd: root })) {
@@ -37,5 +50,6 @@ describe("janusImporters", () => {
       files[file] = await Bun.file(`${root}${file}`).text();
     }
     expect(janusImporters(files)).toEqual([]);
+    expect(clavixImporters(files)).toEqual([]);
   });
 });

@@ -19,13 +19,22 @@ describe("nodes filters and paging", () => {
       "A.png",
       "d.png",
     ]);
-    expect(names(await list(f, { filter: { name: "." } }))).toEqual([
-      "A.png",
-      "b.txt",
-      "c.pdf",
+    expect(names(await list(f, { filter: { name: "png d." } }))).toEqual([
       "d.png",
     ]);
     expect(names(await list(f, { filter: { name: "zzz" } }))).toEqual([]);
+  });
+
+  test("finds a name by words inside it, any order, accents ignored", async () => {
+    const f = await fixture();
+    for (const name of ["Martin", "Marie Dupont", "Élève".normalize("NFD")])
+      await f.owner.folder(f.dir.id, name);
+    const found = async (name: string) =>
+      names(await list(f, { filter: { name } }));
+    expect(await found("artin")).toEqual(["Martin"]);
+    expect(await found("dupont marie")).toEqual(["Marie Dupont"]);
+    expect(await found("eleve")).toEqual(["Élève"]);
+    expect(await found("éLÈve")).toEqual(["Élève"]);
   });
 
   test("filters by tags (all of them)", async () => {

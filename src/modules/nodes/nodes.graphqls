@@ -154,7 +154,11 @@ input NodeFilter {
   families: [FileFamily!] @constraint(maxItems: 20)
   "Files that carry all of these tags. Leaves the folders out."
   tags: [String!] @constraint(maxItems: 20)
-  "Nodes whose name contains this text, case ignored."
+  """
+  Nodes whose name holds every typed word, in any order, anywhere inside it,
+  case and accents ignored. The first 4 words count; punctuation only separates
+  words.
+  """
   name: String @constraint(maxLength: 255)
 }
 

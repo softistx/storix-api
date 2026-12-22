@@ -1,4 +1,4 @@
-import { health } from "@softistx/alxia";
+import { alxia, health } from "@softistx/alxia";
 import { graphql, type ServerContext } from "@softistx/alxia-graphql";
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { Mailer } from "@softistx/mail";
@@ -16,7 +16,11 @@ import {
   teams as serverTeams,
 } from "./config/wiring";
 import type { Auditor } from "./core/audit";
-import type { Identity } from "./core/identity";
+import {
+  type ClavixWebhooks,
+  clavixWebhookRoute,
+  type Identity,
+} from "./core/identity";
 import type { MemberWiring } from "./core/members";
 import type { Notify } from "./core/notify";
 import {
@@ -74,6 +78,9 @@ export function createApp(
     // may replace.
     mailer?: Mailer;
     notify?: Notify;
+    // The identity provider's webhooks (POST /webhooks/clavix). Only specs
+    // pass them so far: without them there is no route.
+    webhooks?: ClavixWebhooks;
   } = {},
 ) {
   const bucket = options.media ? options.media.bucket : serverBucket;
@@ -88,6 +95,7 @@ export function createApp(
       // A body past 100 KiB is refused (413) before it is read: a query is a few
       // kilobytes (alxia's production guide, "Cap the body").
       .bodyLimit(BODY_LIMIT)
+      .plugin(providerWebhooks(options.webhooks))
       .plugin((app) =>
         graphql(app, {
           schema: options.schema ?? schema,
@@ -119,6 +127,11 @@ export function createApp(
         await closeQueues();
       })
   );
+}
+
+// The signature is checked before the body is read as anything.
+function providerWebhooks(webhooks: ClavixWebhooks | undefined) {
+  return webhooks ? clavixWebhookRoute(webhooks) : alxia();
 }
 
 // /health and /ready: Mongo answers a ping within a second.

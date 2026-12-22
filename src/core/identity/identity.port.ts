@@ -102,6 +102,15 @@ export interface InvitationHooks<C> {
   describeScope(scope: string, ctx: C): Promise<{ name: string } | null>;
 }
 
+// An invitation a signed-in person accepted.
+export interface AcceptedInvitation {
+  id: string;
+  scope: string;
+  email: string;
+  name: string;
+  role: string;
+}
+
 // The resolvers of the invitation fields, opaque to the rest of the API: the
 // module hands each field's arguments and the request's context to them.
 export type InvitationResolverMap = Record<
@@ -220,6 +229,14 @@ export interface Identity {
     resolvers<C extends { viewer: Principal | null }>(
       hooks: InvitationHooks<C>,
     ): InvitationResolverMap;
+    // Accepts for the signed-in person whose verified address is the invited one
+    // (else 403), and calls `onAccepted`; a failed join leaves it pending.
+    accept(principal: Principal, code: string): Promise<AcceptedInvitation>;
+    // Creates the invitee at the identity provider (no mail; a no-op while it is
+    // not configured). One that cannot answer is 503.
+    provisionInvitee(email: string): Promise<void>;
+    // The addresses of the pending, unlapsed invitations of a scope.
+    pendingAddresses(scope: string): Promise<string[]>;
   };
 
   // Creates the collections, validators and indexes the identity stores keep

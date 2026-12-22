@@ -6,7 +6,12 @@ import type {
   SignedIn,
 } from "@softistx/janus";
 import { parseAcceptLanguage, pickLocale } from "@softistx/mail";
-import type { Locale, Principal, SignInResult } from "../../identity.port";
+import type {
+  Account,
+  Locale,
+  Principal,
+  SignInResult,
+} from "../../identity.port";
 import type { Accounts } from "./janus.accounts";
 
 import type { Mail } from "./janus.mail";
@@ -31,6 +36,15 @@ export interface AccountUser {
 
 export const localeOf = (user: { locale?: Locale | undefined }): Locale =>
   user.locale ?? "en";
+
+// A janus account as the port's account.
+export const accountOf = (user: AccountUser): Account => ({
+  accountId: user.id,
+  email: user.email,
+  name: user.name,
+  locale: localeOf(user),
+  emailVerified: user.emailVerified,
+});
 
 // The language a mail is written in: the request's Accept-Language among
 // English and French, else English.

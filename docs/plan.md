@@ -6,8 +6,8 @@ from this file before any work starts ("Plans become issues and a roadmap").
 
 Read before writing (all read-only): `~/.claude/CLAUDE.md`; the plugins `alxia-graphql-api` 0.29.2,
 `alxia-react-router-bff` 0.67.1, `ui-ux` 0.14.1, `bun-api` 1.5.1; pulsarix (plan, api, ui, widget),
-clavix (spec layout, roadmap), schoolz-api (`files`, `translations`), healthix (docs layout),
-publix-api `src/modules/media` and publix-ui `app/modules/media`, `app/core/media`; the packages
+clavix (spec layout, roadmap), the stack's worked-example API (`files`, `translations`), a sibling product (docs layout),
+the media module of a consumer's API and UI; the packages
 `@softistx/alxia-media` 0.6.2, `@softistx/s3` 0.13.0, `@softistx/image` 0.6.0, `@softistx/janus` 0.59,
 `@softistx/material` 3.204 / `material-core` 0.87 (`FileSource`), `@softistx/ai-*`.
 
@@ -20,7 +20,7 @@ links, searchable, versioned, and embeddable in other softistx products through 
 
 - Folders and files: upload, rename, move, copy, tags, favourites, recents.
 - Previews: images, PDF, video and audio (streamed with `Range`), text and code.
-- Image renditions, focal point and crops (ported from publix).
+- Image renditions, focal point and crops (ported from an existing media library).
 - Versions, and a trash, both with retention.
 - Sharing to people and teams with roles (viewer, editor), with notifications.
 - Share links: expiry, password, read-only or upload (drop), revocable.
@@ -32,7 +32,7 @@ links, searchable, versioned, and embeddable in other softistx products through 
 by this plan: office-document conversion, server-side video posters and transcoding, files larger
 than one request (see Q1), realtime updates, custom rendition presets, a platform-admin console.
 
-**Later, separate effort**: publix moves its media library onto storix (§11).
+**Later, separate effort**: the first consumer moves its media library onto storix (§11).
 
 ## 2. Repositories, stack, conventions
 
@@ -67,7 +67,7 @@ than one request (see Q1), realtime updates, custom rendition presets, a platfor
 ```
 browser (storix-ui pages) ──► storix-ui BFF ──► storix-api /graphql, /media   (session Bearer, proxy secret)
 visitor of a share link   ──► storix-ui BFF ──► storix-api /graphql, /media   (link grant, proxy secret)
-consumer server (publix…) ─────────────────────► storix-api /graphql, /media   (workspace API key: a janus key)
+consumer server ───────────────────────────────► storix-api /graphql, /media   (workspace API key: a janus key)
 widget in a consumer page ─────────────────────► storix-api /public/graphql, /public/media (scoped token, CORS)
 storix-api ──► MongoDB (core db + one db per workspace), Redis (limits, queues, tokens), S3 (one private bucket)
 storix-worker (dist/worker.js) ──► the same three: renditions, extraction, AI, retention, sweeps, mails
@@ -77,7 +77,7 @@ storix-worker (dist/worker.js) ──► the same three: renditions, extraction,
   route → API `@softistx/alxia-media` routes → private bucket. No presigned URL anywhere.
 - `/public/*` is the only surface a third-party origin reaches. It is served by storix-api and
   routed on the storix host by the deploy stack, as pulsarix's `/public/graphql` is.
-- The worker is a second entry of storix-api (`src/worker.ts`), as publix-api's.
+- The worker is a second entry of storix-api (`src/worker.ts`), as in the consumer's API.
 
 ### 3.2 storix-api modules
 
@@ -106,14 +106,14 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `extraction` | modules | text extraction, OCR and AI tags (worker) |
 | `quotas` | modules | usage counters, the quota check, the storage breakdown |
 | `notifications` | modules | the inbox and the mails of sharing events |
-| `usages` | modules | where a consumer uses a file (ported from publix `media.usage`) |
+| `usages` | modules | where a consumer uses a file (ported from a media library's `media.usage`) |
 | `api-keys` | modules | a thin module over janus's keys: ties each key to a storix workspace, its scopes, origins and app space (§3.7); the key store, secret, hash, expiry and revocation stay janus's |
 | `tokens` | modules | scoped tokens for the widget (Redis) |
 | `public` | modules | `/public/graphql` (persisted operations) and `/public/media`, CORS, origins |
 
 ### 3.3 Data model
 
-Tenancy as pulsarix and publix: a **core database** and **one database per workspace**
+Tenancy: a **core database** and **one database per workspace**
 (`@softistx/alxia-tenancy`). Every model is a `defineCollection` with `timestamps` and `actors`; ids are
 ObjectIds; account ids are opaque strings from the identity port.
 
@@ -157,7 +157,7 @@ Rules that follow from the model:
 - **A storage key never encodes a name or a folder**: rename and move rewrite nothing in S3.
 - **A copy, a restored version and a restored file share a blob** (`blobs.refs`): no S3 copy
   is needed (`@softistx/s3` has none). A blob is removed by the sweep once `refs` is 0.
-- `treeRev` and `version` serialise concurrent tree writes as publix's `media-folders.tree.ts`.
+- `treeRev` and `version` serialise concurrent tree writes as an existing `media-folders.tree.ts` does.
 
 ### 3.4 Storage layout on S3 (SeaweedFS locally)
 
@@ -201,7 +201,7 @@ and asks `access` for the caller's effective role; a refusal and a missing objec
 404. A download with a name is the page's `<a download="<name>">` on its own origin.
 
 **Rate limits** (`@softistx/redis` `defineRateLimit`, behind the Throttle port): uploads per
-account and workspace 30 a minute with a burst of 60 (publix's); per API key 600 a minute; per
+account and workspace 30 a minute with a burst of 60; per API key 600 a minute; per
 scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis does not answer.
 
 ### 3.6 Access model
@@ -426,7 +426,7 @@ pulsarix's intake does: `widgetSession` (mode, folder, limits, expiry), `publicN
 
 Codes are `<module>.errors.<slug>`, declared per module with `defineCodes`, unioned into
 `ErrorCode`; messages (ICU, English and French) are data in `translations`, written by data
-migrations, served by `Query.errorCatalogue(language)` with a `version`, as schoolz-api. A
+migrations, served by `Query.errorCatalogue(language)` with a `version`, as the stack's worked example. A
 refusal carries `extensions.code`, `params`, `http.status` and `field`. `/media` and `/public`
 refusals use the same shape. `coverage.spec.ts` requires a message per code and language and a
 CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
@@ -649,10 +649,10 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 | A13 | `feat(renditions): focal point and crops` | `setFocalPoint`, the four crop presets redone by the worker from the stored original, `File.renditions`, `rendition(preset)` | crops centre on the point; the `ETag` of a crop changes after a move of the point | A12 |
 | A14 | `feat(files): favourites and recents` | `stars`, `recents` (recorded on open and upload, capped), `starred`, `recentFiles`, `setStarred` | per-account isolation; a trashed or unshared node leaves both lists | A9 |
 | A15 | `feat(storage): orphan sweep` | the `sweep` job and script: released blobs, unrecorded objects older than 75 minutes, renditions with them | a recorded object is never swept (race spec, ported from `media.race.spec.ts`) | A10 |
-| U6 | `feat(media): the media route and the storix file source` | `/media/*` on `proxyMediaRead` / `proxyMediaWrite`; `app/modules/files`: source client, registry, upload with progress and processing check, the `FileSource` (ported from publix-ui's `file-source.ts`) | unit tests of every source method on the mock API; a 413 over the kind's limit before the API is called | U4, A9 |
+| U6 | `feat(media): the media route and the storix file source` | `/media/*` on `proxyMediaRead` / `proxyMediaWrite`; `app/modules/files`: source client, registry, upload with progress and processing check, the `FileSource` (ported from a consumer UI's `file-source.ts`) | unit tests of every source method on the mock API; a 413 over the kind's limit before the API is called | U4, A9 |
 | U7 | `feat(files): my files` | S6 with `FileManager`: path in the URL, uploads, bulk rename, move, copy, drag to a folder, tags, the storage footer | captures of empty, loaded (grid and list), uploading, refused, phone; keyboard-only upload and move | U6, A10, A11 |
 | U8 | `feat(files): the file page and the viewers` | S7 (Overview tab), S8 with `FileViewersProvider` (PDF reader with its assets, players, gallery, code) | captures per family; read-only for a viewer; processing and failed states | U7, A12 |
-| U9 | `feat(files): focal point and crops` | the focal point dialog and the crops preview on S7 (ported from publix-ui) | captures; a moved point shows new crops without a reload | U8, A13 |
+| U9 | `feat(files): focal point and crops` | the focal point dialog and the crops preview on S7 (ported from a consumer UI) | captures; a moved point shows new crops without a reload | U8, A13 |
 | U10 | `feat(files): recent, favourites and storage` | S11, the Storage tab (S15c) | captures; a favourite toggles at once and rolls back on refusal | U7, A14, A11 |
 
 ### E3. Versions and trash: `feat/versions-trash`
@@ -819,25 +819,25 @@ The owner's answers, 2026-11-13 (about 13:10 EST). All followed the recommendati
   of U3 (reset, verification) and the invitation accept of U5, not share links, which are
   storix's own `/s/<token>` pages.
 
-## 11. Later: publix moves its media library onto storix
+## 11. Later: the first consumer moves its media library onto storix
 
-A separate effort after storix v1 is validated, planned by the publix coordinating session
+A separate effort after storix v1 is validated, planned by the consumer's coordinating session
 with its own issues and roadmap entries; nothing here is a v1 slice. Outline:
 
-1. **Fit check**: map publix's media features to storix: folders and files (`nodes`), tags,
+1. **Fit check**: map the consumer's media features to storix: folders and files (`nodes`), tags,
    the five renditions and the focal point (same presets, by design), usage tracking
-   (`usages` with `app: "publix"`), storage figures, the upload rate limit, streamed reads.
+   (`usages` with the consumer's `app` name), storage figures, the upload rate limit, streamed reads.
    Gaps found become storix issues first.
-2. **Provisioning**: one storix workspace per publix workspace (or one app space per publix
+2. **Provisioning**: one storix workspace per consumer workspace (or one app space per consumer
    workspace inside a shared storix workspace: a decision of that effort), an API key with
-   `files:read`, `files:write`, `tokens:mint`, `usages:write`, kept in publix-api's env.
-3. **publix-api**: the `media` module becomes a thin client of storix (`/graphql` and `/media`
+   `files:read`, `files:write`, `tokens:mint`, `usages:write`, kept in the consumer API's env.
+3. **The consumer's API**: the `media` module becomes a thin client of storix (`/graphql` and `/media`
    with the API key); `Media.key` keeps its meaning for content snapshots; `usedBy` writes
    `setFileUsage`; the module's storage, renditions and sweep code is deleted.
-4. **publix-ui**: `app/modules/media/file-source.ts` is replaced by `createStorixSource`
-   (tokens minted by publix-api) or by its BFF proxying with the key; the focal point dialog
+4. **The consumer's UI**: `app/modules/media/file-source.ts` is replaced by `createStorixSource`
+   (tokens minted by the consumer's API) or by its BFF proxying with the key; the focal point dialog
    and the library screens stay on material.
-5. **Data migration**: a script that walks each publix workspace, streams every object to
+5. **Data migration**: a script that walks each consumer workspace, streams every object to
    storix (`PUT` then `addFile`, keeping names, folders, tags, focal points and dates),
    records the old-key to new-file map, rewrites the keys held by contents and snapshots, and
    verifies counts and bytes. It runs per workspace, is resumable and idempotent; the old

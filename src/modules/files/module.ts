@@ -7,6 +7,7 @@ import { nodesLargestIndex } from "./migrations/2026-11-26-nodes-largest-index.m
 import { nodesCropsIndex } from "./migrations/2026-11-27-nodes-crops-index.migration";
 import { blobsCropsIndex } from "./migrations/2026-11-28-blobs-crops-index.migration";
 import { nodesCropsRedo } from "./migrations/2026-11-28-nodes-crops-redo.migration";
+import { nodesNamesNfc } from "./migrations/2026-12-22-nodes-names-nfc.migration";
 import {
   blobs,
   recents,
@@ -31,6 +32,8 @@ export const filesModule = defineModule({
     nodesCropsIndex,
     blobsCropsIndex,
     nodesCropsRedo,
+    // Of the `nodes` collection, listed here: the runner wants every new id last.
+    nodesNamesNfc,
   ],
   collections: { blobs, stars, recents, sweepLocks, versions: versionRows },
   codes: [...files, ...versions],
