@@ -217,8 +217,8 @@ describe("staleImages", () => {
       staleImages({
         ...base,
         images: [
-          "operix-api:old",
-          "schoolz-ui:old",
+          "other-api:old",
+          "another-ui:old",
           "staging-storix-api:old",
           "storix-api-extra:old",
           "storix-api:<none>",
