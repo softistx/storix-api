@@ -81,8 +81,7 @@ export function createBase(identity: Identity, limits: Limits) {
     .use(i18n)
     .use(viewerOf)
     .use(({ request, viewer }, next) => {
-      const member =
-        viewer && viewer.apiKeyId === null ? { id: viewer.accountId } : null;
+      const member = viewer ? { id: viewer.accountId } : null;
       return next({
         guard: {
           viewer: member,

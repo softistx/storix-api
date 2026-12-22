@@ -25,9 +25,6 @@ export const invitations = defineCodes("invitations", [
   "limit",
   // 409: the address already belongs to a member of the workspace.
   "already-member",
-  // 400: the invitee has no account yet and gave no password (field
-  // `password`).
-  "password-required",
   // 403: the invitation was sent to another address than the signed-in one.
   "wrong-address",
 ]);

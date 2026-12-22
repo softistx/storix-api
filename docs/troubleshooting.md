@@ -131,7 +131,7 @@ The server stops at startup with `ClavixEnvError`, naming each refused variable.
 
 ## Identity operations fail with a missing index or validator
 
-**When:** the identity collections (users, sessions, tokens, relations, API keys) were never synced. Outside production the server syncs them at boot; in production only with `MONGO_AUTO_SYNC`.
+**When:** the identity collections (users, sessions, tokens, relations, invitations) were never synced. Outside production the server syncs them at boot; in production only with `MONGO_AUTO_SYNC`.
 
 **Fix:** run the schema step of the deploy.
 

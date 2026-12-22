@@ -9,10 +9,8 @@ import {
 } from "@softistx/janus";
 import {
   createMongoAdapter,
-  createMongoApiKeys,
   createMongoInvitations,
   syncMongoAdapter,
-  syncMongoApiKeys,
   syncMongoInvitations,
 } from "@softistx/janus-mongo";
 import type { Mailer } from "@softistx/mail";
@@ -32,7 +30,7 @@ import { accountOf } from "./janus/janus.shared";
 import { assertFresh } from "./janus/janus.step-up";
 
 export interface IdentityOptions {
-  // The database janus keeps its users, sessions, tokens and keys in.
+  // The database janus keeps its users and invitations in.
   db: Db;
   mailer: Mailer;
   // storix-ui's origin: every link of a mail starts with it.
@@ -75,7 +73,6 @@ function assemble(options: IdentityOptions) {
   const invitationStore = createMongoInvitations(options.db);
   const accounts = createAccounts({
     store,
-    apiKeys: createMongoApiKeys(options.db),
     clock,
     hasher,
     totpKeys: options.totpKeys,
@@ -133,11 +130,9 @@ export function createJanusDirectory(options: IdentityOptions): {
       pendingAddresses: pendingAddresses(invitationStore, clock),
     },
 
-    // The keys and the invitations are opt-in ports: not part of
-    // syncMongoAdapter.
+    // The invitations are an opt-in port: not part of syncMongoAdapter.
     syncStores: async (syncOptions = {}) => [
       ...(await syncMongoAdapter(options.db, syncOptions)),
-      ...(await syncMongoApiKeys(options.db, syncOptions)),
       ...(await syncMongoInvitations(options.db, syncOptions)),
     ],
 

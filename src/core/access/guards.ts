@@ -5,25 +5,20 @@ import {
 } from "@softistx/alxia-access";
 import type { Principal } from "@/core/identity";
 import type { Context } from "@/http/context";
-import { apiKeyNotAccepted, unauthenticated } from "@/i18n/fail";
+import { unauthenticated } from "@/i18n/fail";
 import type { WorkspaceScope } from "./ports";
 import { apiRefusal } from "./refusals";
 
-// What a workspace operation gets after its guard: the caller (a session, never
-// a key) and the workspace's scope (its database, the caller's role).
+// What a workspace operation gets after its guard: the caller and the
+// workspace's scope (its database, the caller's role).
 export interface Guarded {
   principal: Principal;
   scope: WorkspaceScope;
 }
 
-// The person behind a workspace operation. A personal API key is refused until
-// the `api-keys` slice binds keys to workspaces (a key is never its owner
-// acting as a member, plan §3.7): 401 `auth.errors.api-key-not-accepted`.
+// The signed-in person behind an operation, or 401.
 function sessionOf(ctx: Context): Principal {
   if (!ctx.viewer) throw unauthenticated();
-  if (ctx.viewer.apiKeyId !== null) {
-    throw apiKeyNotAccepted();
-  }
   return ctx.viewer;
 }
 

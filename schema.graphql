@@ -768,9 +768,8 @@ type Mutation {
   changeGrant(grantId: ID!, id: ID!, role: GrantRole!): Grant!
   """
   Changes a member's role. Needs `members:manage` (OWNER, ADMIN) AND a fresh
-  session (403 `auth.errors.step-up-required`: `requestStepUp` then
-  `confirmStepUp`); only an OWNER may make or change an owner (403
-  `auth.errors.forbidden`). 404 `members.errors.not-found` for a member of
+  sign-in (403 `auth.errors.step-up-required`: sign in again); only an OWNER
+  may make or change an owner (403 `auth.errors.forbidden`). 404 `members.errors.not-found` for a member of
   another workspace; 409 `workspaces.errors.last-owner` when it would leave
   no owner.
   """
@@ -877,8 +876,8 @@ type Mutation {
   purgeNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): Int!
   """
   Removes a member from the workspace. Needs `members:manage` AND a fresh
-  session (403 `auth.errors.step-up-required`: `requestStepUp` then
-  `confirmStepUp`); removing an owner needs `owners:manage` (OWNER). To leave
+  sign-in (403 `auth.errors.step-up-required`: sign in again); removing an
+  owner needs `owners:manage` (OWNER). To leave
   yourself, use `leaveWorkspace` (no step-up). 404 `members.errors.not-found`;
   409 `workspaces.errors.last-owner`.
   
@@ -1230,7 +1229,7 @@ type Query {
   The request's workspace's audit log, newest first, filtered and paged by
   cursor. Needs `audit:read` (OWNER, ADMIN). 400 `validation.errors.invalid-cursor`
   (field `after`) for a cursor of another filter; 403 `auth.errors.forbidden`
-  for a MEMBER; 401 `auth.errors.api-key-not-accepted` for a personal API key;
+  for a MEMBER;
   400 `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`.
   """
   auditEvents(after: String @constraint(maxLength: 500), filter: AuditEventFilter, first: Int! = 50 @constraint(min: 1, max: 100)): AuditPage!
@@ -1274,8 +1273,7 @@ type Query {
   """
   The current members of the request's workspace (the `x-storix-workspace`
   header), oldest first. Needs `members:read`, which every role holds. 400
-  `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`;
-  401 `auth.errors.api-key-not-accepted` for a personal API key.
+  `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`.
   """
   members(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): MemberPage!
   """
@@ -1351,7 +1349,7 @@ type Query {
   """
   The workspace's storage: its quota, what is used and the split. Needs the
   `workspace:read` permission, which every member holds. 400
-  `workspaces.errors.workspace-required`, 404 `workspaces.errors.not-found`; 401 `auth.errors.api-key-not-accepted`.
+  `workspaces.errors.workspace-required`, 404 `workspaces.errors.not-found`.
   """
   storage: Storage!
   """
@@ -1362,8 +1360,7 @@ type Query {
   """
   The request's workspace's teams, by name. Needs `teams:read`, which every
   role holds. 400 `workspaces.errors.workspace-required`; 404
-  `workspaces.errors.not-found`; 401 `auth.errors.api-key-not-accepted` for a
-  personal API key.
+  `workspaces.errors.not-found`.
   """
   teams: [Team!]!
   """
@@ -1381,8 +1378,7 @@ type Query {
   The request's workspace, named by the `x-storix-workspace` header (its id or
   its slug), with the caller's role. 400 `workspaces.errors.workspace-required`
   without the header; 404 `workspaces.errors.not-found` for an unknown workspace
-  AND for one the caller does not belong to; 401
-  `auth.errors.api-key-not-accepted` for a personal API key.
+  AND for one the caller does not belong to.
   """
   workspace: Workspace!
 }
