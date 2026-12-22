@@ -1,18 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  after,
-  escapeRegex,
-  familiesOf,
-  filterOf,
-  orderOf,
-  pageNodes,
-} from "./list.utils";
-
-describe("escapeRegex", () => {
-  test("escapes what a regex reads as syntax", () => {
-    expect(escapeRegex("a.b*c(d)")).toBe("a\\.b\\*c\\(d\\)");
-  });
-});
+import { after, familiesOf, filterOf, orderOf, pageNodes } from "./list.utils";
 
 describe("familiesOf", () => {
   test("keeps the known families, once each", () => {
@@ -32,12 +19,50 @@ describe("filterOf", () => {
   });
 
   test("adds one clause per family, tags and name", () => {
-    expect(filterOf("p", ["IMAGE"], ["a"], "x.y")).toEqual([
-      { parentId: "p", trashedAt: null },
-      { family: { $in: ["IMAGE"] } },
-      { tags: { $all: ["a"] } },
-      { name: { $regex: "x\\.y", $options: "i" } },
-    ]);
+    const [, family, tags, name] = filterOf("p", ["IMAGE"], ["a"], "x");
+    expect(family).toEqual({ family: { $in: ["IMAGE"] } });
+    expect(tags).toEqual({ tags: { $all: ["a"] } });
+    expect(name).toEqual({ $and: [{ $or: [{ name: expect.any(RegExp) }] }] });
+  });
+
+  test("a name of punctuation alone narrows nothing", () => {
+    expect(filterOf("p", [], [], ".*(")).toHaveLength(1);
+  });
+});
+
+describe("filterOf, the typed name", () => {
+  // Whether a stored name passes the name clause.
+  const finds = (typed: string, name: string) => {
+    const clause = filterOf("p", [], [], typed)[1] as {
+      $and: { $or: { name: RegExp }[] }[];
+    };
+    return clause.$and.every((word) =>
+      word.$or.some((field) => field.name.test(name)),
+    );
+  };
+
+  test.each([
+    ["artin", "Martin"],
+    ["dupont marie", "Marie Dupont"],
+    ["eleve", "Élève"],
+    ["élève", "ELEVE"],
+  ])("%p finds %p", (typed, name) => {
+    expect(finds(typed, name)).toBe(true);
+  });
+
+  test("every word must be found", () => {
+    expect(finds("marie zzz", "Marie Dupont")).toBe(false);
+  });
+
+  test("keeps the first four words", () => {
+    expect(finds("a b c d zzz", "a b c d")).toBe(true);
+    expect(finds("a b c zzz", "a b c d")).toBe(false);
+  });
+
+  test("reads regex characters as text, never as syntax", () => {
+    expect(finds("a.c", "abc")).toBe(true);
+    expect(finds("ab+", "abbb")).toBe(true);
+    expect(finds("x|abc", "abc")).toBe(false);
   });
 });
 

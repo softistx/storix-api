@@ -1,3 +1,4 @@
+import { searchFilter } from "@softistx/mongo/search";
 import type { Filter } from "mongodb";
 import type { Who } from "@/core/members";
 import { fileFamilies, NAME_COLLATION } from "../models";
@@ -37,9 +38,6 @@ const KEYS: Record<SortBy, readonly string[]> = {
   KIND: ["family", "name"],
 };
 
-export const escapeRegex = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 // The positions after one: a node comes after when, on the first field that
 // differs, it is further along the sort. A null (a folder's size) has nothing
 // beyond it within its type, so only equality continues.
@@ -72,8 +70,11 @@ export interface Order {
 }
 
 // The filter a listing applies under a folder: live children, narrowed by
-// family (any of), tags (all of) and a name fragment (case ignored). Folders
-// have neither a family nor tags, so those two leave them out.
+// family (any of), tags (all of) and the typed name: every word (4 at most)
+// found anywhere inside the name, in any order, case and accents ignored. The
+// name is matched as stored (NFC, `checkName`), within the one parent the
+// index narrows to. Folders have neither a family nor tags, so those two leave
+// them out.
 export function filterOf(
   parentId: unknown,
   families: readonly string[],
@@ -85,9 +86,8 @@ export function filterOf(
   ];
   if (families.length > 0) base.push({ family: { $in: families } });
   if (tags.length > 0) base.push({ tags: { $all: tags } });
-  if (name !== "") {
-    base.push({ name: { $regex: escapeRegex(name), $options: "i" } });
-  }
+  const search = searchFilter(name, { field: "name", mode: "raw" });
+  if (Object.keys(search).length > 0) base.push(search);
   return base;
 }
 

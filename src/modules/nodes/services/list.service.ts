@@ -9,7 +9,7 @@ import {
 import { folderFor } from "./nodes.service";
 
 // The nodes directly under a folder of the caller's tree, one page: filtered
-// by family (any of), tags (all of) and a name fragment (case ignored), sorted
+// by family (any of), tags (all of) and the words typed of its name, sorted
 // by name, date, size or kind, paged by cursor. A filter on family or tags
 // leaves the folders out, as they have neither.
 export async function listNodes(mongo: NodesMongo, input: ListInput) {
