@@ -15,6 +15,15 @@ export type {
 } from "./identity.port";
 export { identityModule } from "./module";
 export {
+  type ClavixAccountPorts,
+  clavixAccounts,
+  type ResolvedAccount,
+} from "./services/clavix/clavix.accounts";
+export {
+  type ClavixLinks,
+  clavixLinksMongo,
+} from "./services/clavix/clavix.links";
+export {
   createJanusIdentity,
   type IdentityOptions,
 } from "./services/identity.janus";
