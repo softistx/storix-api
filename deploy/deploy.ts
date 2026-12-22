@@ -34,6 +34,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { $ } from "bun";
+import { clavixProblems, type SecretStat } from "./clavix";
 import {
   API_ROOT,
   DEPLOY_DIR,
@@ -67,6 +68,22 @@ function mailKeyFile(values: Record<string, string>) {
         statSync(path),
       )
     : { exists: false, mode: 0 };
+}
+
+// The metadata of a secret file, never its content.
+function secretStat(path: string): SecretStat | undefined {
+  if (!existsSync(path)) return undefined;
+  const found = statSync(path);
+  const { mode, uid, size } = found;
+  return { isFile: found.isFile(), mode, uid, size };
+}
+
+function settingProblems(values: Record<string, string>, backup: boolean) {
+  return [
+    ...envProblems(values, { backup }),
+    ...mailProblems(values, mailKeyFile(values)),
+    ...clavixProblems(values, DEPLOY_DIR, secretStat),
+  ];
 }
 
 const args = Bun.argv.slice(2);
@@ -124,10 +141,7 @@ if (args.includes("--dry-run")) {
   );
   if (!options.backup) console.log(`\n${BACKUP_OFF_LINE}`);
   const problems = existsSync(envFile)
-    ? [
-        ...envProblems(values, { backup: options.backup }),
-        ...mailProblems(values, mailKeyFile(values)),
-      ]
+    ? settingProblems(values, options.backup)
     : [`${envFile} is missing: cp deploy/.env.example ${envFile}, fill it`];
   if (problems.length > 0) {
     console.log(`\nthe real run would stop on:\n  ${problems.join("\n  ")}`);
@@ -145,10 +159,7 @@ await underHostLock();
 ensureReadToken();
 const stack = await loadStack(args);
 
-const problems = [
-  ...envProblems(stack.values, { backup: options.backup }),
-  ...mailProblems(stack.values, mailKeyFile(stack.values)),
-];
+const problems = settingProblems(stack.values, options.backup);
 if (problems.length > 0)
   fail(`the settings in ${stack.envFile}:\n  ${problems.join("\n  ")}`);
 

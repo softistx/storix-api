@@ -3,7 +3,6 @@ import { clavixLinks } from "./clavix-links.model";
 import { identity } from "./identity.errors";
 import typeDefs from "./identity.graphqls" with { type: "text" };
 import { identityResolvers } from "./identity.resolver";
-import { clavixLinksBackfill } from "./migrations/2026-12-23-clavix-links-backfill.migration";
 
 // Accounts: sign-up, sign-in, sign-out, password reset, e-mail verification,
 // the second factor and step-up, behind the Identity port. The resolvers read
@@ -12,7 +11,7 @@ export const identityModule = defineModule({
   name: "identity",
   codes: identity,
   coreCollections: { clavixLinks },
-  coreMigrations: [clavixLinksBackfill],
+  // `clavixLinksBackfill` (./migrations) is registered with the sign-in switch: it runs once and must also link accounts created until then.
   typeDefs: [typeDefs],
   resolvers: identityResolvers,
 });

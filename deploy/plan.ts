@@ -98,8 +98,8 @@ export function deploySteps(input: {
     {
       name: "check",
       detail: options.backup
-        ? "the env file is mode 600 and complete; the backup settings hold"
-        : "the env file is mode 600 and complete (backup off)",
+        ? "the env file is mode 600 and complete; the identity secret files and the backup settings hold"
+        : "the env file is mode 600 and complete; the identity secret files hold (backup off)",
     },
     {
       name: "network",
