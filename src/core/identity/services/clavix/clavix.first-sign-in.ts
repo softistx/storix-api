@@ -67,5 +67,11 @@ export async function firstSignIn(
   // The address may have come back to a linked account since it was looked up.
   if ((await othersOf(accountId)).length > 0) return conflict(accountId);
   const winner = await links.add(key, accountId, "address");
-  return winner === null ? conflict(accountId) : { accountId: winner };
+  if (winner === null) return conflict(accountId);
+  // An operator may have linked another subject meanwhile: theirs stands.
+  if (winner === accountId && (await othersOf(accountId)).length > 0) {
+    await links.remove(key);
+    return conflict(accountId);
+  }
+  return { accountId: winner };
 }

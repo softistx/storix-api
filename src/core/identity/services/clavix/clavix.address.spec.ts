@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { clavixAccountsHarness } from "./clavix.accounts.harness";
 import { clavixAddresses } from "./clavix.address";
+import { PROFILE_TTL_SECONDS } from "./clavix.profiles";
 
 const verified = (email: string) => ({ email, emailVerified: true });
 
@@ -68,5 +69,33 @@ describe("an account's address follows the provider's", () => {
     expect((await h.accounts.user.get(account.id)).email).toBe(account.email);
     expect(logs).toHaveLength(1);
     expect(logs[0]).not.toContain("@");
+  });
+});
+
+describe("an address that cannot be followed", () => {
+  test("is not read again for the profile's lifetime", async () => {
+    const { h, account } = await setup();
+    await h.account("held@storix.test");
+    const next = verified("held@storix.test");
+    let time = 0;
+    let reads = 0;
+    const follow = clavixAddresses(
+      h.directory,
+      () => undefined,
+      () => time,
+    );
+    const refresh = async () => {
+      reads += 1;
+      return next;
+    };
+
+    for (let i = 0; i < 20; i += 1) await follow(account, next, refresh);
+    expect(reads).toBe(1);
+    // Another wanted address is tried at once.
+    const free = verified("free@storix.test");
+    expect(await follow(account, free, async () => free)).toBe(true);
+    time = PROFILE_TTL_SECONDS * 1000 + 1;
+    await follow(account, next, refresh);
+    expect(reads).toBe(2);
   });
 });

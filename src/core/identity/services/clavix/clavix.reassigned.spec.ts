@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { clavixAccounts } from "./clavix.accounts";
 import { clavixAccountsHarness } from "./clavix.accounts.harness";
 
 const issuer = "https://tenant.example.test";
@@ -99,5 +100,28 @@ describe("two subjects signing in at once with one address", () => {
     expect(results).toContainEqual({ accountId: old });
     expect(results).toContainEqual(CONFLICT);
     expect(await h.counts()).toEqual({ accounts: 1, links: 1 });
+  });
+});
+
+describe("an operator link added while a first sign-in runs", () => {
+  test("takes back the link made by address and refuses", async () => {
+    const h = await clavixAccountsHarness();
+    h.person("s1", { email: ADDRESS });
+    const old = await h.account(ADDRESS);
+    const resolve = clavixAccounts({
+      links: {
+        ...h.links,
+        add: async (key, accountId, via) => {
+          await h.links.add({ issuer, subject: "operator" }, accountId);
+          return h.links.add(key, accountId, via);
+        },
+      },
+      machine: { user: async () => h.users.get("s1") ?? null },
+      directory: h.directory,
+      log: () => undefined,
+    });
+
+    expect(await resolve({ issuer, subject: "s1" })).toEqual(CONFLICT);
+    expect(await h.links.subjectsOf(issuer, old)).toEqual(["operator"]);
   });
 });

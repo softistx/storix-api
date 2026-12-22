@@ -17,6 +17,20 @@ bun run db:migrate --status   # the pending ids
 bun run db:migrate
 ```
 
+## `Migration "2026-12-23-clavix-links-backfill" is recorded as applied and is no longer in the list. Put it back, or remove its record by hand.`
+
+`db:migrate` stops with `MigrationError`.
+
+**When:** on a database that ran a build of the integration branch in which the backfill had that id.
+
+**Why:** the backfill is now `2026-12-26-clavix-links-backfill`, and `db:migrate` refuses a recorded migration its build does not list.
+
+**Fix:** remove the old record by hand from the core database (`MONGO_CORE_DATABASE`), then run `db:migrate` again. The new backfill only inserts missing links, so running it after the old one is safe.
+
+```js
+db.nxgt_migrations.deleteOne({ _id: "2026-12-23-clavix-links-backfill" });
+```
+
 ## `N migration(s) recorded but not in this build: <ids>`
 
 A warning on the console. The server does start.

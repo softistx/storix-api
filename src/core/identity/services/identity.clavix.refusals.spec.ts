@@ -145,7 +145,7 @@ describe("a credential that is presented", () => {
       const answer = await app.served.fetch(
         new Request(`${API}${path}`, { headers }),
       );
-      expect(answer.status).not.toBe(401);
+      expect(answer.status).toBe(200);
     }
     const delivery = clavix.delivery("user.updated", "somebody");
     delivery.headers.set("authorization", headers.authorization);

@@ -12,6 +12,10 @@ export interface ClavixLinks {
   find(key: ClavixLinkKey): Promise<string | null>;
   // The subjects of the issuer linked to the account.
   subjectsOf(issuer: string, accountId: string): Promise<string[]>;
+  // The subject linked to the account by its address, or null.
+  addressSubjectOf(issuer: string, accountId: string): Promise<string | null>;
+  // Takes back a link made by address. Any other link stays.
+  remove(key: ClavixLinkKey): Promise<void>;
   // Links the person to the account unless they are linked already. Answers
   // the account id the link holds: a link is never re-pointed. Null when the
   // link is by address and another person took the account that way first.
@@ -34,6 +38,12 @@ export function clavixLinksMongo(core: unknown): ClavixLinks {
       (await links.findMany({ filter: { issuer, accountId } })).map(
         (link) => link.subject,
       ),
+    addressSubjectOf: async (issuer, accountId) =>
+      (await links.findFirst({ issuer, accountId, via: "address" }))?.subject ??
+      null,
+    async remove({ issuer, subject }) {
+      await links.deleteMany({ issuer, subject, via: "address" });
+    },
     async add({ issuer, subject }, accountId, via) {
       try {
         await links.create({

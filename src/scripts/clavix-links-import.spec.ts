@@ -14,6 +14,10 @@ const row = (
 function memoryLinks(start: [string, string][] = []) {
   const held = new Map(start);
   const links: ClavixLinks = {
+    addressSubjectOf: async () => null,
+    remove: async ({ subject }) => {
+      held.delete(subject);
+    },
     find: async ({ subject }) => held.get(subject) ?? null,
     subjectsOf: async (_, accountId) =>
       [...held].flatMap(([subject, id]) => (id === accountId ? [subject] : [])),
@@ -67,6 +71,33 @@ describe("importing the user mapping", () => {
       ...expected,
       linked: 0,
       unchanged: 2,
+    });
+  });
+
+  test("an account another subject took by address is a conflict, left as is", async () => {
+    const { held, links } = memoryLinks([["s-newcomer", "a"]]);
+    links.addressSubjectOf = async (_, accountId) =>
+      accountId === "a" ? "s-newcomer" : null;
+    const rows = parseMapping(row("a", "s-a"));
+
+    for (const dryRun of [true, false]) {
+      expect(await importLinks(rows, ports(links, dryRun))).toMatchObject({
+        linked: 0,
+        conflicts: ["a"],
+      });
+    }
+    expect([...held]).toEqual([["s-newcomer", "a"]]);
+  });
+
+  test("an address link made while the row is added is a conflict", async () => {
+    const { links } = memoryLinks();
+    let reads = 0;
+    links.addressSubjectOf = async () => (++reads === 1 ? null : "s-newcomer");
+
+    const rows = parseMapping(row("a", "s-a"));
+    expect(await importLinks(rows, ports(links, false))).toMatchObject({
+      linked: 0,
+      conflicts: ["a"],
     });
   });
 
