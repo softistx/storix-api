@@ -63,6 +63,7 @@
     "@softistx/janus-graphql": "^0.39.3",
     "@softistx/janus-mail": "^0.26.44",
     "@softistx/janus-mongo": "^0.37.0",
+    "@softistx/janus-webhooks": "^0.19.5",
     "@softistx/mail": "^1.8.2",
     "@softistx/mail-bumail": "^1.2.2",
     "@softistx/mail-smtp": "^1.2.2",

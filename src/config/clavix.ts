@@ -3,9 +3,17 @@ import {
   clavixResource,
   memoryDpopReplayStore,
 } from "@softistx/alxia-clavix";
-import { redisDpopReplayStore } from "@softistx/alxia-redis";
+import { memoryDedupeStore } from "@softistx/alxia-clavix/webhooks";
+import {
+  redisDpopReplayStore,
+  redisWebhookDedupeStore,
+} from "@softistx/alxia-redis";
 import type { RedisClient } from "bun";
 import { isKeyBound } from "@/core/identity/services/clavix/clavix.principal";
+import {
+  memoryProfileStore,
+  redisProfileStore,
+} from "@/core/identity/services/clavix/clavix.profiles";
 import type { ClavixSettings } from "./clavix.settings";
 import { clavix } from "./env";
 import { redis } from "./redis";
@@ -19,6 +27,18 @@ export const clavixReplayStore = (client: RedisClient | undefined) =>
   client
     ? redisDpopReplayStore(client, { name: "storix:dpop" })
     : memoryDpopReplayStore();
+
+// The webhook deliveries already handled, and the profiles read from the
+// provider: in Redis, shared by every instance, else in this process.
+export const clavixDedupeStore = (client: RedisClient | undefined) =>
+  client
+    ? redisWebhookDedupeStore(client, { name: "storix:clavix-webhooks" })
+    : memoryDedupeStore();
+
+export const clavixProfileStore = (client: RedisClient | undefined) =>
+  client
+    ? redisProfileStore(client, { name: "storix:clavix-profile" })
+    : memoryProfileStore();
 
 type ResourceOptions<Viewer> = {
   settings: ClavixSettings;
@@ -44,6 +64,8 @@ export function createClavixResource<Viewer>({
     // Every scope the API accepts; a token needs one of them.
     scope: [settings.scope],
     replay,
+    // Temporary, until alxia#1151: the guard has no option to refuse an
+    // unbound (Bearer) token.
     viewerOf: (principal) =>
       isKeyBound(principal) ? viewerOf(principal) : null,
     onError,

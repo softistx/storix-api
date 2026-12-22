@@ -17,7 +17,7 @@ import {
 } from "@softistx/janus-mongo";
 import type { Mailer } from "@softistx/mail";
 import type { Db } from "mongodb";
-import type { Account, Identity } from "../identity.port";
+import type { Identity } from "../identity.port";
 import { createInvitationResolvers } from "./invitations/invitations.resolvers";
 import { accountSecurityFlows } from "./janus/janus.account-security";
 import { type Accepted, createAccounts } from "./janus/janus.accounts";
@@ -25,7 +25,7 @@ import { type Accepted, createAccounts } from "./janus/janus.accounts";
 import { authCall } from "./janus/janus.errors";
 import { createMail, securityNotices } from "./janus/janus.mail";
 import { secondFactorFlows } from "./janus/janus.second-factor";
-import { type AccountUser, localeOf, principalOf } from "./janus/janus.shared";
+import { accountOf, principalOf } from "./janus/janus.shared";
 import { signInFlows } from "./janus/janus.sign-in";
 import { signUpFlows } from "./janus/janus.sign-up";
 import { stepUpFlows } from "./janus/janus.step-up";
@@ -55,14 +55,6 @@ export interface IdentityOptions {
   // Runs inside janus's accept, after the account exists: a throw refuses it.
   onAcceptedInvitation: (accepted: Accepted) => Promise<void>;
 }
-
-const accountOf = (user: AccountUser): Account => ({
-  accountId: user.id,
-  email: user.email,
-  name: user.name,
-  locale: localeOf(user),
-  emailVerified: user.emailVerified,
-});
 
 // The identity port over janus: the one place that imports it (with
 // `src/config/auth.ts`, which builds it). `deps:check` refuses a janus import
