@@ -35,6 +35,7 @@ type WorldOptions = {
   // Specs of the invitations: the identity provider, and a join that fails.
   provisionInvitee?: HarnessOptions["provisionInvitee"];
   onAcceptedInvitation?: HarnessOptions["onAcceptedInvitation"];
+  onUnjoinedInvitation?: HarnessOptions["onUnjoinedInvitation"];
 };
 
 type Harness = Awaited<ReturnType<typeof harness>>;
@@ -61,12 +62,14 @@ function identityHarness(options: WorldOptions) {
           accepted,
           options.members ?? members,
         )),
-    onUnjoinedInvitation: (accepted) =>
-      resumeJoin(
-        membersMongo(tenancy.core),
-        accepted,
-        options.members ?? members,
-      ),
+    onUnjoinedInvitation:
+      options.onUnjoinedInvitation ??
+      ((accepted) =>
+        resumeJoin(
+          membersMongo(tenancy.core),
+          accepted,
+          options.members ?? members,
+        )),
   });
 }
 
