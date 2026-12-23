@@ -74,9 +74,12 @@ export async function authorizeFileRead(
   return allowed ? true : { code: "not_found", status: 404 };
 }
 
+export const workspacePrefix = (workspaceId: string) =>
+  `workspaces/${workspaceId}`;
+
 // `workspaces/<id>`, so a request reaches only its own workspace's objects
 // (plan §3.4). A caller who is no member gets a prefix that holds nothing.
 export async function keyPrefix(ctx: MediaRequires): Promise<string> {
   const access = await accessOf(ctx);
-  return access.ok ? `workspaces/${access.workspaceId}` : "workspaces/none";
+  return workspacePrefix(access.ok ? access.workspaceId : "none");
 }

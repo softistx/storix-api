@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { connection, core } from "@/config/db";
 import { env } from "@/config/env";
 import { store } from "@/config/tenancy";
@@ -16,6 +17,9 @@ export const NODE_LINKS =
   "query($id: ID!) { node(id: $id) { links { id status } } }";
 export const SHARE =
   "mutation($id: ID!, $principal: GrantPrincipalInput!, $role: GrantRole!) { shareNode(id: $id, principal: $principal, role: $role) { id } }";
+
+const CHANGE_GRANT =
+  "mutation($id: ID!, $grantId: ID!, $role: GrantRole!) { changeGrant(id: $id, grantId: $grantId, role: $role) { id } }";
 
 export interface LinkView {
   id: string;
@@ -38,8 +42,8 @@ export const dayFromNow = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString();
 
 // A workspace with an owner and a folder of theirs, and members who joined it.
-export async function linksArea() {
-  const area = await setup();
+export async function linksArea(existing?: Parameters<typeof setup>[0]) {
+  const area = await setup(existing);
   const { w, workspace, at, owner } = area;
   const root = await owner.root();
   const folder = await owner.folder(root.id, "Plans");
@@ -48,6 +52,8 @@ export async function linksArea() {
     const { user, memberId } = await w.join(workspace, role);
     return { ...area.as(user), user, memberId };
   }
+
+  const grantIds = new Map<string, unknown>();
 
   // A member the folder is shared with.
   async function grantee(grantRole: "EDITOR" | "VIEWER") {
@@ -58,6 +64,8 @@ export async function linksArea() {
       role: grantRole,
     });
     if (shared.errors) throw new Error(JSON.stringify(shared.errors));
+    const grant = shared.data?.["shareNode"] as { id: string };
+    grantIds.set(found.memberId, grant.id);
     return found;
   }
 
@@ -83,7 +91,41 @@ export async function linksArea() {
     };
   }
 
-  return { ...area, at, folder, root, member, grantee, create, stored };
+  // Sets a field of a link's row, as time or visitors would.
+  async function patch(id: string, set: Record<string, unknown>) {
+    const database = await store.databaseOf(workspace.id);
+    await linksMongo(database).db.links.raw.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: set },
+    );
+  }
+  const expire = (id: string) =>
+    patch(id, { expiresAt: new Date(Date.now() - 1000) });
+  const spend = (id: string) => patch(id, { downloads: 1 });
+
+  // The folder's grant to a member, at another role.
+  async function reshare(memberId: string, role: "EDITOR" | "VIEWER") {
+    const changed = await owner.send(CHANGE_GRANT, {
+      id: folder.id,
+      grantId: grantIds.get(memberId),
+      role,
+    });
+    if (changed.errors) throw new Error(JSON.stringify(changed.errors));
+  }
+
+  return {
+    ...area,
+    at,
+    folder,
+    root,
+    member,
+    grantee,
+    create,
+    stored,
+    expire,
+    spend,
+    reshare,
+  };
 }
 
 export const codeOf = (result: Gql) => result.errors?.[0]?.extensions?.code;

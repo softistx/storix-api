@@ -43,3 +43,24 @@ export async function listNodes(mongo: NodesMongo, input: ListInput) {
     after: input.after,
   });
 }
+
+// The nodes directly under a folder, one page by name, for a reader whose
+// right to the folder is already proved (a share link's visitor). `scope`
+// binds the cursor to that reader.
+export async function listChildren(
+  mongo: NodesMongo,
+  input: {
+    parent: Parameters<typeof filterOf>[0];
+    scope: string;
+    first: number;
+    after?: string | null | undefined;
+  },
+) {
+  return pageNodes((query) => mongo.db.nodes.findMany(query), {
+    base: filterOf(input.parent, [], [], ""),
+    order: orderOf("NAME", 1),
+    scope: input.scope,
+    first: input.first,
+    after: input.after,
+  });
+}

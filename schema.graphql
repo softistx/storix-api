@@ -698,6 +698,40 @@ enum Language {
 """A latitude in decimal degrees, from -90 to 90."""
 scalar Latitude
 
+"""
+The right to read one link, sent back in the `x-storix-link-grant` header. It
+ends 30 minutes after its last use, at `expiresAt` at the latest, and with the
+link: revoked, re-issued, or its password changed or removed.
+"""
+type LinkGrant {
+  expiresAt: DateTime!
+  grant: String!
+}
+
+"""
+What the holder of a link sees of a file or folder. The `key` of a file is
+served at `/link-media/files/<key>[/<size>]`, with the link grant in the
+`x-storix-link-grant` header.
+"""
+type LinkNode {
+  """The object the cropped sizes are made from."""
+  cropsKey: String
+  cropsStatus: FileStatus
+  id: ID!
+  key: String
+  mimeType: String
+  name: String!
+  size: Float
+  status: FileStatus
+  type: NodeType!
+  updatedAt: DateTime!
+}
+
+type LinkNodePage {
+  nodes: [LinkNode!]!
+  pageInfo: PageInfo!
+}
+
 """A date and a time with no offset, such as 2024-03-10T10:15:30."""
 scalar LocalDateTime
 
@@ -878,6 +912,8 @@ type Mutation {
   (field `id`) for a folder.
   """
   openFile(id: ID!): File!
+  """Passes the link's password (none for a link without one). Anonymous."""
+  openShareLink(password: String, token: String!): LinkGrant!
   """
   Deletes trashed nodes for good, with everything under them: their versions,
   stars and recents go, the blobs they held are released (the sweep removes
@@ -1301,6 +1337,15 @@ scalar PositiveFloat
 """An integer from 1 to 2147483647."""
 scalar PositiveInt
 
+"""A share link as its holder first sees it."""
+type PublicLink {
+  """The linked file or folder; null until the password is passed."""
+  node: LinkNode
+  passwordRequired: Boolean!
+  """Seconds before the password can be tried again; null when it can."""
+  retryAfter: Int
+}
+
 """
 Whether this server sends Web Push, and the public key to subscribe with.
 """
@@ -1377,6 +1422,10 @@ type Query {
   """
   invitations(after: String, lapsed: JanusInvitationLapsed, limit: Int, order: JanusInvitationOrder, ref: String, role: WorkspaceRole, scope: String!, status: String): JanusInvitationPage! @authenticated
   """
+  A page of the linked folder, or of a folder inside it. Needs a link grant.
+  """
+  linkNodes(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100), parentId: ID, token: String!): LinkNodePage!
+  """
   The current members of the request's workspace (the `x-storix-workspace`
   header), oldest first. Needs `members:read`, which every role holds. 400
   `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`.
@@ -1439,6 +1488,12 @@ type Query {
   cursor of another search.
   """
   search(after: String @constraint(maxLength: 1000), filter: SearchFilter, first: Int! = 20 @constraint(min: 1, max: 50), query: String! @constraint(maxLength: 200)): SearchPage!
+  """
+  What a token opens. Anonymous. Every link that cannot be opened (unknown,
+  expired, revoked, spent, in the trash, its maker without access) is the same
+  `links.errors.not-found`.
+  """
+  shareLink(token: String!): PublicLink
   """
   The share links the caller manages, newest first, revoked ones included: those
   they made or re-issued and those on the nodes of their own tree; an OWNER or

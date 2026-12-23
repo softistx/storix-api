@@ -1,3 +1,4 @@
+import { fileView, type NodeDoc } from "@/modules/nodes/public";
 import type { LinkDoc } from "../models";
 import { statusOf } from "../rules";
 
@@ -20,3 +21,21 @@ export const linkView = (link: LinkDoc, now = new Date()) => ({
 });
 
 export type ShareLinkView = ReturnType<typeof linkView>;
+
+// A node as a link's visitor sees it: its name, what it is and, for a file,
+// what /link-media serves. No owner, path, tag or team field.
+export const linkNodeView = (node: NodeDoc) => {
+  const file = node.type === "FILE" ? fileView(node) : null;
+  return {
+    id: node.id,
+    type: node.type,
+    name: node.name,
+    size: file?.size ?? null,
+    mimeType: file?.mimeType ?? null,
+    key: file?.key ?? null,
+    cropsKey: file?.cropsKey ?? null,
+    status: file?.status ?? null,
+    cropsStatus: file?.cropsStatus ?? null,
+    updatedAt: node.updatedAt,
+  };
+};

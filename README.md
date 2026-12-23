@@ -225,8 +225,12 @@ retention job purges entries older than `trashDays` (30 by default). `Workspace.
 server keeps only the token's hash. `updateShareLink` changes its expiry, password, download cap and label,
 `reissueShareLink` replaces its token and `revokeShareLink` ends it. `Node.links` and `shareLinks` list them. A link
 lasts 7 days unless asked, at most `linkMaxDays` (365), and needs a password when `linkPasswordRequired` is set.
-Purging the node deletes its links, and a member who leaves takes the ones they made or reissued. Opening a link is
-not built yet: no operation or route serves one to a visitor.
+Purging the node deletes its links, and a member who leaves takes the ones they made or reissued.
+
+A visitor, without an account, reads a link with `shareLink(token)`, passes it with `openShareLink(token, password)` and
+lists its folders with `linkNodes`, sending the grant in the `x-storix-link-grant` header. Files are read from
+`/link-media/files/<key>[/<size>]` with the same header. Opening needs Redis. See
+[docs/development.md](docs/development.md#share-links).
 
 ### Orphan sweep
 

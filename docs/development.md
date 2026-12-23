@@ -189,9 +189,37 @@ The third step needs the renditions queue, so `storage:sweep` needs Redis (`REDI
 transactions, and is deleted before the rows in a purge, so a failure leaves a link that opens nothing rather than a
 token that outlives its link. A revocation removes the index row. A trashed node keeps its rows.
 
-Whatever opens a link later must check, at that moment: the row's `tokenHash`, `revokedAt` and `expiresAt`, that the
-node is not trashed, and that the link's creator still is a member who owns or edits the node (unsharing a node does
-not revoke the links that person made).
+### Opening a link
+
+`shareLink`, `openShareLink` and `linkNodes` are anonymous. Before the password is passed, `shareLink` answers only
+`passwordRequired` and `retryAfter`, never a link id, a node, a workspace or a member.
+
+Every use (not only the opening) checks: the token is in `linkIndex` and the row's hash matches, the workspace is active,
+the link is neither revoked nor expired, the node and every folder above it are out of the trash, and both the link's
+maker and whoever issued its current token are still members who own or edit the node. A node asked for must be inside
+the linked one. Any failure is the same `links.errors.not-found`, with the same bytes. A grant reads this and nothing else.
+
+**The grant.** `openShareLink(token, password)` answers 256 random bits. Redis keeps them under their SHA-256, with the
+link, the token's hash and a digest of the password's hash. A grant lasts 30 minutes after its last use, at most 12
+hours and never past the link's expiry. It ends when the link is revoked or re-issued, or its password changes. A link
+without a password gives a grant too: `linkNodes` and media always need one.
+
+**The BFF** keeps the grant in an `httpOnly` cookie scoped to `/s/<token>` and sends it in the `x-storix-link-grant`
+header, never in a URL, on `/graphql` (with `x-storix-client` and `x-storix-proxy-secret`) and on
+`/link-media/files/<key>[/<size>]`, the address of a file's bytes and renditions. `/link-media` answers the same ranges
+and headers as `/media`, with `Cache-Control: no-store`, `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`;
+`/graphql` sends the last two too. `/media` never takes a grant.
+
+**Downloads.** One download is the first time a grant reads a file's original bytes. Later ranges and repeats by the same
+grant, renditions (`/<size>`) and `HEAD` count nothing. The count and the cap are one conditional write, so concurrent
+downloads cannot pass `maxDownloads`. A spent link opens nothing new; a grant keeps reading the files it has counted.
+
+**Limits**, per address (the forwarded one only with the proxy secret): resolving a link 60 a minute; passwords 5 in 10
+minutes per address and link, and 50 an hour per link, past which the link is locked for 15 minutes
+(`links.errors.locked`, with `retryAfter` and `minutes`). A locked link does not try the password. Without Redis, or when
+it does not answer, nothing opens: `links.errors.unavailable` (503).
+
+No token, password or grant is written to a database, the audit log or a log.
 
 ## Audit log
 
