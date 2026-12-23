@@ -17,6 +17,7 @@ import type { Notify } from "../core/notify";
 import type { Translations } from "../core/translations/translations.load";
 import { i18n } from "../i18n";
 import type { RenditionsQueue } from "../modules/files/public";
+import type { LinkGate } from "../modules/links/public";
 import type { NoticeCentre } from "../modules/notifications/public";
 import type { TeamsWiring } from "../modules/teams/public";
 import { clientIp } from "./client-ip";
@@ -115,6 +116,8 @@ export interface Extras {
   // The viewer's notices, preferences and push subscriptions.
   notices: NoticeCentre;
   translations: Translations | undefined;
+  // The limits and grants of the share links' visitors.
+  links: LinkGate;
 }
 
 // A resolver's context: graxia's and the base's, plus `Extras`. The generated

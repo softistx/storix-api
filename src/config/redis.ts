@@ -1,6 +1,7 @@
 import { type Duration, defineRedis, openRedis } from "@softistx/redis";
 import { RedisClient } from "bun";
 import { createLimits } from "../http/rate-limits";
+import { createLinkGate } from "../modules/links/public";
 import * as queueDefinitions from "../queues";
 import { env } from "./env";
 import { redisOptions } from "./redis-options";
@@ -39,3 +40,6 @@ export const limits = createLimits(redis, {
   invitationSend: env.RATE_LIMIT_INVITATION_SEND,
   invitationCode: env.RATE_LIMIT_INVITATION_CODE,
 });
+
+// The share links' visitor limits and grants; without Redis no link opens.
+export const linkGate = createLinkGate(redis);

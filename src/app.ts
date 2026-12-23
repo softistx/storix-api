@@ -8,7 +8,12 @@ import {
 } from "./config/auth";
 import { closeDatabases, mongoAnswers } from "./config/db";
 import { type NoticeOptions, noticesOf } from "./config/notices";
-import { appRedis, closeQueues, limits as serverLimits } from "./config/redis";
+import {
+  appRedis,
+  closeQueues,
+  limits as serverLimits,
+  linkGate as serverLinkGate,
+} from "./config/redis";
 import {
   bucket as serverBucket,
   uploadLimit as serverUploadLimit,
@@ -38,6 +43,7 @@ import { graphqlPlugins } from "./http/graphql-plugins";
 import type { Limits } from "./http/rate-limits";
 import { schema } from "./http/schema";
 import { fileReader, type RenditionsQueue } from "./modules/files/public";
+import { type LinkGate, linkMediaRoutes } from "./modules/links/public";
 import { Notifier } from "./modules/notifications/public";
 import type { TeamsWiring } from "./modules/teams/public";
 
@@ -45,7 +51,7 @@ import type { TeamsWiring } from "./modules/teams/public";
 export const BODY_LIMIT = 100 * 1024;
 
 // The probes (GET /health, GET /ready), POST and GET /graphql, and /media
-// (src/core/storage), behind the base's middlewares. /graphql refuses a request
+// (src/core/storage), /link-media (src/modules/links), behind the base's middlewares. /graphql refuses a request
 // without `x-storix-client` (src/http/csrf.ts), which Apollo Sandbox is given.
 // /ready answers 503 while MongoDB does not (a ping).
 export function createApp(
@@ -86,6 +92,8 @@ export function createApp(
     // The identity provider's webhooks (POST /webhooks/clavix; default: the
     // server's). Without the provider's settings there is no route.
     webhooks?: ClavixWebhooks;
+    // The share links' limits and grants; specs inject one over their Redis.
+    links?: LinkGate;
   } = {},
 ) {
   const bucket = options.media ? options.media.bucket : serverBucket;
@@ -96,6 +104,8 @@ export function createApp(
   const notify =
     options.notify ??
     new Notifier({ centre: notices, accounts: identity.accounts });
+  const links = options.links ?? serverLinkGate;
+  const members = options.members ?? serverMembers;
   return (
     createBase(identity, options.limits ?? serverLimits)
       .plugin(probes(options.mongo ?? mongoAnswers))
@@ -109,12 +119,13 @@ export function createApp(
           context: (_: { serverContext: ServerContext<Base["~context"]> }) => ({
             media: bucket,
             renditions,
-            members: options.members ?? serverMembers,
+            members,
             teams: options.teams ?? serverTeams,
             audit: options.audit ?? serverAuditor,
             notify,
             notices,
             translations: options.translations,
+            links,
           }),
           plugins: graphqlPlugins,
           ide: "apollo-sandbox",
@@ -128,6 +139,14 @@ export function createApp(
           bucket,
           limit: options.media?.limit ?? serverUploadLimit,
           fileReader: options.media?.fileReader ?? fileReader,
+        }),
+      )
+      // The same files, read by a share link's grant and nothing else.
+      .plugin(
+        linkMediaRoutes({
+          bucket,
+          databaseOf: members.databaseOf,
+          gate: links,
         }),
       )
       .onStop(async () => {

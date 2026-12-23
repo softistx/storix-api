@@ -110,6 +110,7 @@ export async function harness(
     teams?: AppOptions["teams"];
     audit?: AppOptions["audit"];
     translations?: AppOptions["translations"];
+    links?: AppOptions["links"];
   } = {},
 ) {
   const {
@@ -120,6 +121,7 @@ export async function harness(
     teams,
     audit,
     translations,
+    links,
     ...identityOptions
   } = options;
   const mailer = createMemoryMailer();
@@ -154,6 +156,7 @@ export async function harness(
     ...(members && { members }),
     ...(teams && { teams }),
     ...(audit && { audit }),
+    ...(links && { links }),
   });
   const client = graphqlClient(app, { headers: { [clientHeader]: "spec" } });
   const request = (headers: Record<string, string> = {}) =>
