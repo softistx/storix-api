@@ -1,16 +1,7 @@
+import { REDIS_DEADLINE_MS, within } from "@/core/shared/deadline.utils";
 import { linkUnavailable } from "../links.errors";
 
-// How long a Redis call of a link may take: a client that is reconnecting
-// queues its commands, and a visitor is refused rather than kept waiting.
-export const REDIS_DEADLINE_MS = 750;
-
-export function within<T>(work: Promise<T>, ms = REDIS_DEADLINE_MS) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timed out")), ms);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
+export { REDIS_DEADLINE_MS, within };
 
 // A link's limits and grants fail closed: a store that errs or does not answer
 // in time refuses (503). Only the error's kind is logged: its message could

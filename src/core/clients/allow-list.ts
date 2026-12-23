@@ -33,6 +33,12 @@ export const clientFields: Readonly<
     updateShareLink: "SHARES_WRITE",
     reissueShareLink: "SHARES_WRITE",
     revokeShareLink: "SHARES_WRITE",
+    mintAccessToken: "TOKENS_MINT",
+    revokeAccessToken: "TOKENS_MINT",
+  },
+  AccessToken: {
+    token: true,
+    expiresAt: true,
   },
   Node: {
     id: true,

@@ -5,6 +5,7 @@
 // in CONTEXT.md, and that every registered module's `codes` are in it. A slice
 // that adds a module with codes adds its `codes` here, beside the manifest's.
 import { clientApps } from "@/core/clients/clients.errors";
+import { scopedTokens } from "@/core/clients/tokens.errors";
 import { identity } from "@/core/identity/identity.errors";
 import { invitations } from "@/core/invitations/invitations.errors";
 import { members } from "@/core/members/members.errors";
@@ -40,6 +41,7 @@ export const errorCodes = [
   ...storage,
   ...search,
   ...clientApps,
+  ...scopedTokens,
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

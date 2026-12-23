@@ -16,6 +16,8 @@ import {
   tooManyClientApps,
 } from "@/core/clients";
 import { type NodesMongo, nodesMongo } from "@/modules/nodes/public";
+import { tokenEnding } from "../tokens.rules";
+import type { TokenStore } from "./token-store.service";
 
 // The two databases of the request: the bindings are in the core one, their
 // folders in the workspace's.
@@ -151,18 +153,31 @@ export interface ClientAppChanges {
   enabled?: boolean | undefined;
 }
 
+// The database has already ended them, whatever the store answers: the records
+// are removed so that they do not wait out their ttl.
+const forgetTokens = (
+  tokens: TokenStore,
+  bindingId: string,
+  origins?: readonly string[],
+) => tokens.dropAll(bindingId, origins).catch(() => {});
+
 export async function updateClientApp(
   scope: Scope,
   input: ClientAppChanges,
   actorId: string,
+  tokens: TokenStore,
 ): Promise<BindingDoc> {
   const before = await liveById(scope, input.id);
+  // What the change ends is computed from `before`: it must be the version read.
+  if (before.version !== input.version) throw clientAppConflict();
+  const ending = tokenEnding(before, input, new Date());
   let after: BindingDoc | null | undefined;
   try {
     after = await bindings(scope)
       .as(actorId)
       .update(before._id, {
         version: input.version,
+        ...ending?.set,
         ...(input.name !== undefined && { name: input.name }),
         ...(input.scopes && { scopes: [...new Set(input.scopes)] }),
         ...(input.allowedOrigins && { allowedOrigins: input.allowedOrigins }),
@@ -175,6 +190,7 @@ export async function updateClientApp(
     throw error;
   }
   if (!after) throw clientAppNotFound();
+  if (ending) await forgetTokens(tokens, after.id, ending.origins);
   const root = tryObjectId(after.rootFolderId);
   if (root && after.name !== before.name) {
     await nodes(scope)
@@ -190,6 +206,7 @@ export async function revokeClientApp(
   scope: Scope,
   id: string,
   actorId: string,
+  tokens: TokenStore,
 ): Promise<BindingDoc> {
   const before = await liveById(scope, id);
   const after = await bindings(scope).as(actorId).update(before._id, {
@@ -198,5 +215,6 @@ export async function revokeClientApp(
     revokedAt: new Date(),
   });
   if (!after) throw clientAppNotFound();
+  await forgetTokens(tokens, after.id);
   return after;
 }

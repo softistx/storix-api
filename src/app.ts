@@ -13,6 +13,7 @@ import {
   closeQueues,
   limits as serverLimits,
   linkGate as serverLinkGate,
+  tokenStore as serverTokenStore,
 } from "./config/redis";
 import {
   bucket as serverBucket,
@@ -42,6 +43,7 @@ import { clientHeader } from "./http/csrf";
 import { graphqlPlugins } from "./http/graphql-plugins";
 import type { Limits } from "./http/rate-limits";
 import { schema } from "./http/schema";
+import type { TokenStore } from "./modules/client-apps/public";
 import { fileReader, type RenditionsQueue } from "./modules/files/public";
 import { type LinkGate, linkMediaRoutes } from "./modules/links/public";
 import { Notifier } from "./modules/notifications/public";
@@ -94,6 +96,8 @@ export function createApp(
     webhooks?: ClavixWebhooks;
     // The share links' limits and grants; specs inject one over their Redis.
     links?: LinkGate;
+    // The scoped tokens' store; specs inject one over their Redis.
+    tokens?: TokenStore;
   } = {},
 ) {
   const bucket = options.media ? options.media.bucket : serverBucket;
@@ -106,6 +110,7 @@ export function createApp(
     new Notifier({ centre: notices, accounts: identity.accounts });
   const links = options.links ?? serverLinkGate;
   const members = options.members ?? serverMembers;
+  const tokens = options.tokens ?? serverTokenStore;
   return (
     createBase(identity, options.limits ?? serverLimits)
       .plugin(probes(options.mongo ?? mongoAnswers))
@@ -126,6 +131,7 @@ export function createApp(
             notices,
             translations: options.translations,
             links,
+            tokens,
           }),
           plugins: graphqlPlugins,
           ide: "apollo-sandbox",

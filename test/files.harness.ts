@@ -59,6 +59,10 @@ export function filesWorld(
     renditions?: true | RenditionsQueue;
     client?: NonNullable<Parameters<typeof world>[0]>["client"];
     limits?: NonNullable<Parameters<typeof world>[0]>["limits"];
+    // The scoped tokens' store, over this world's Redis.
+    tokens?: (
+      client: RedisClient,
+    ) => NonNullable<Parameters<typeof world>[0]>["tokens"];
   } = {},
 ) {
   const ctx = {} as {
@@ -85,6 +89,7 @@ export function filesWorld(
     ctx.w = await world({
       ...(options.client && { client: options.client }),
       ...(options.limits && { limits: options.limits }),
+      ...(options.tokens && { tokens: options.tokens(ctx.client) }),
       ...(options.renditions && {
         renditions:
           options.renditions === true

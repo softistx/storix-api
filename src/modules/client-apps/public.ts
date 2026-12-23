@@ -2,3 +2,12 @@
 // private.
 
 export { clientAppsModule } from "./module";
+export {
+  createTokenStore,
+  type PresentedToken,
+  type ResolvedToken,
+  resolveToken,
+  type TokenDeps,
+  type TokenStore,
+} from "./services";
+export type { TokenMode } from "./tokens.rules";

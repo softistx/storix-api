@@ -107,8 +107,7 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `quotas` | modules | usage counters, the quota check, the storage breakdown |
 | `notifications` | modules | the notices of sharing and quota events, their preferences and Web Push |
 | `usages` | modules | where a consumer uses a file (ported from a media library's `media.usage`) |
-| `client-apps` | modules | the admin operations that bind a machine client of the identity provider to a workspace, its scopes, origins and app space (§3.7); the binding and the access rules are `src/core/clients` |
-| `tokens` | modules | scoped tokens for the widget (Redis) |
+| `client-apps` | modules | the admin operations that bind a machine client of the identity provider to a workspace, its scopes, origins and app space, and the scoped tokens a client mints for the widget (§3.7, Redis); the binding and the access rules are `src/core/clients` |
 | `public` | modules | `/public/graphql` (persisted operations) and `/public/media`, CORS, origins |
 
 ### 3.3 Data model
@@ -229,7 +228,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
 | --- | --- | --- | --- | --- |
 | Session token | storix-ui's cookie | janus session | janus's | `/graphql`, `/media` as the member |
 | Machine token | a consumer's server only | an access token of the identity provider (client credentials), scope `storix:integration`, DPoP-bound; the `clientBindings` row of the client and the workspace says what it may do | the provider's; storix refuses it from the next request once the binding is disabled or revoked | `/graphql` and `/media` within the binding's scopes and app space |
-| Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; `sha256` → Redis hash `{workspaceId, bindingId, folderId, mode, subject, origin, limits}` with a TTL; `tokens:<bindingId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
+| Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; only its `sha256` is stored: a Redis record `{workspaceId, bindingId, epoch, folderId, mode, subject, origin, limits, expiresAt}` with a TTL; a `tokens:<bindingId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
 | Link grant | a visitor's httpOnly cookie on the storix host, path `/s/<token>` | random 256 bit; Redis, 30 min sliding, at most 12 h | until expiry, link revocation or password change | that one link |
 
 - **How a machine request is checked (Q4)**: the request names its workspace as a person's does
@@ -245,7 +244,8 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   notifications, invitations, grants and client management included. Only `/graphql` and
   `/media` are open to a client.
 - **Client scopes**: `FILES_READ`, `FILES_WRITE`, `SHARES_WRITE` (share links), and
-  `TOKENS_MINT`, `USAGES_WRITE`, grantable already and opening nothing until A28 and A30. A
+  `TOKENS_MINT` (scoped tokens), and `USAGES_WRITE`, grantable already and opening nothing
+  until A30. A
   client reaches its app space only (principal `CLIENT`): anything outside is the same 404 as a
   missing node. No grant gives a client another folder.
 - **Binding a client**: `createClientApp`, `updateClientApp` (name, scopes, origins, enabled),
@@ -255,19 +255,27 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   bindings are the workspace's: an admin who leaves ends none. The client itself is registered
   at the provider ([deployment.md](deployment.md#machine-clients-of-consumers)); its client id is
   public and storix holds no secret of it.
-- **Minting** (`mintAccessToken`, a client with `TOKENS_MINT`): input `folderId` (inside its app
-  space), `mode` `READ` or `UPLOAD`, `ttlSeconds` (60 to 3600), `origin` (one of the binding's
+- **Minting** (`mintAccessToken`, a client with `TOKENS_MINT`; a person is refused): input
+  `folderId` (a live folder of its app space, the root included), `mode` `READ` or `UPLOAD`, `ttlSeconds` (60 to 3600), `origin` (one of the binding's
   `allowedOrigins`), `subject` (the consumer's opaque user id, at most 100 characters, kept for
-  the audit log), optional `accept[]`, `maxBytes`, `maxFiles`. Answer: `{ token, expiresAt }`.
   the audit log), optional `accept[]`, `maxBytes`, `maxFiles`. Answer: `{ token, expiresAt }`.
 - **`READ`** lists, searches, previews and downloads inside the folder. **`UPLOAD`** adds
   uploading and creating folders there; it never renames, moves, trashes or shares. Files a
   token uploads are owned by the client's app space, with `subject` in the audit event.
-- **Checks on every `/public` request**: the token exists in Redis; the `Origin` header equals
-  the token's origin; the target node has the token's folder in its `ancestors`; the binding is
-  still active (read with the token, cached 30 s).
-- **Revocation**: `revokeAccessToken(token)`; revoking or disabling a client app deletes every token
-  of `tokens:<bindingId>`; a Redis outage refuses every scoped token (fail closed).
+- **Checks on every `/public` request** (`resolveToken`): the record exists
+  (`tokens.errors.invalid`, 401, unknown, expired or ended); the binding, read on every request
+  and never cached, is enabled, not revoked and still holds `TOKENS_MINT`
+  (`tokens.errors.client-inactive`) and has not ended the token; the `Origin` equals the token's
+  (`tokens.errors.origin`); the mode allows the wanted one (`tokens.errors.mode`); the target
+  is the token's folder, or has it in its `ancestors` (`tokens.errors.outside-folder`), both live.
+- **Revocation**: `revokeAccessToken(token)` ends one token of the calling client; an unknown
+  token and another client's give the same answer. Disabling or revoking a client app, removing
+  `TOKENS_MINT` or removing an origin is written in the binding itself (a token epoch), so it
+  holds when Redis is down and survives its return; the Redis records are then deleted as far
+  as possible. Enabling the app or listing the origin again revives no earlier token. A mint
+  reads the binding again after writing its record, so one racing a revocation does not survive.
+- **Redis down**: minting, revoking one token and resolving answer
+  `tokens.errors.unavailable` (503); no token is ever let through.
 - **The browser never sees the machine token.** The widget takes `getToken()`, a function the host
   page implements by calling its own server, which calls `mintAccessToken`.
 

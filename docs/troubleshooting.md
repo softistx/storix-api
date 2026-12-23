@@ -469,3 +469,13 @@ the centre.
 **When:** the API has no Web Push key file: `VAPID_KEYS_FILE` is unset, or names a file that is not there.
 
 **Fix:** generate the pair and set `VAPID_KEYS_FILE` ([deployment.md](deployment.md#web-push)), then redeploy. A file that is there but readable by others, or malformed, stops the boot with `WebPushConfigError`: `chmod 600` it.
+
+## `tokens.errors.*` on `mintAccessToken` or with a `stxt_` token
+
+- `tokens.errors.unavailable` (503): Redis does not answer. Restore the `REDIS_URL` service; no token is accepted meanwhile.
+- `tokens.errors.invalid` (401): the token is unknown, expired (`ttlSeconds`, 15 minutes by default) or ended by `revokeAccessToken` or by a change of the client app. Mint a new one. On `mintAccessToken` it means the app changed while the token was being made: call again.
+- `tokens.errors.origin` (400 on mint, field `origin`): the origin is not exactly one of the client app's `allowedOrigins`. 403 on use: the request comes from another origin than the token's.
+- `tokens.errors.mode` (403): a `READ` token was used to upload. Mint an `UPLOAD` one.
+- `tokens.errors.outside-folder` (403): the target is not inside the token's folder, or that folder is in the trash.
+- `tokens.errors.client-inactive` (403): the client app is disabled, revoked or no longer holds `TOKENS_MINT`.
+- `client-apps.errors.forbidden` (403) on `mintAccessToken`: the client app lacks `TOKENS_MINT`. A person calling it gets `auth.errors.forbidden`.

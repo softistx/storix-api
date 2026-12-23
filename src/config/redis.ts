@@ -1,6 +1,7 @@
 import { type Duration, defineRedis, openRedis } from "@softistx/redis";
 import { RedisClient } from "bun";
 import { createLimits } from "../http/rate-limits";
+import { createTokenStore } from "../modules/client-apps/public";
 import { createLinkGate } from "../modules/links/public";
 import * as queueDefinitions from "../queues";
 import { env } from "./env";
@@ -44,3 +45,6 @@ export const limits = createLimits(redis, {
 
 // The share links' visitor limits and grants; without Redis no link opens.
 export const linkGate = createLinkGate(redis);
+
+// The client apps' scoped tokens; without Redis none is minted or honoured.
+export const tokenStore = createTokenStore(redis);

@@ -152,6 +152,14 @@ type AcceptedInvitation {
   scope: ID!
 }
 
+"""
+A short-lived token for a browser. It is answered once and never stored.
+"""
+type AccessToken {
+  expiresAt: DateTime!
+  token: String!
+}
+
 input AddFileInput {
   """
   The key `PUT /media/files` answered: the object must be in this workspace, of the `files` kind, and not recorded yet.
@@ -193,7 +201,7 @@ One thing that happened in the workspace. Never holds an address, a code, a pass
 """
 type AuditEvent {
   """
-  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, file.add, file.update, file.focal, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, quota.exceeded, link.create, link.update, link.reissue, link.revoke.
+  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, file.add, file.update, file.focal, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, quota.exceeded, link.create, link.update, link.reissue, link.revoke, access.mint, access.revoke.
   """
   action: String!
   actor: AuditActor!
@@ -305,7 +313,7 @@ enum ClientScope {
   FILES_WRITE
   """Make and manage share links on the nodes of its app space."""
   SHARES_WRITE
-  """Reserved for scoped tokens. No operation asks for it yet."""
+  """Mint and end scoped tokens of folders of its app space."""
   TOKENS_MINT
   """
   Reserved for recording where a file is used. No operation asks for it yet.
@@ -866,6 +874,28 @@ type MemberPage {
   totalCount: Int!
 }
 
+input MintAccessTokenInput {
+  """
+  The content types its uploads may take, as a drop link's: exact types or `image/*`.
+  """
+  accept: [String!] @constraint(maxItems: 20)
+  """A live folder of the app's own space (its root included)."""
+  folderId: ID!
+  """The bytes its uploads may hold together."""
+  maxBytes: Float @constraint(min: 1)
+  """The files it may upload."""
+  maxFiles: Int @constraint(min: 1, max: 10000)
+  mode: TokenMode!
+  """
+  Exactly one of the app's allowed origins: the only one the token is taken from.
+  """
+  origin: String! @constraint(minLength: 1, maxLength: 300)
+  """Who the token is for, as the app names them. Kept in the audit log."""
+  subject: String! @constraint(minLength: 1, maxLength: 100)
+  """The token's lifetime, in seconds."""
+  ttlSeconds: Int! = 900 @constraint(min: 60, max: 3600)
+}
+
 type Mutation {
   acceptInvitation(code: String!): AcceptedInvitation!
   """
@@ -1003,6 +1033,13 @@ type Mutation {
   """
   markNoticesRead(ids: [ID!] @constraint(maxItems: 50)): Int!
   """
+  A client app with `TOKENS_MINT` only (403 `auth.errors.forbidden` for a
+  person). 404 `nodes.errors.not-found` when the folder is not a live folder of
+  the app's space; 400 `tokens.errors.origin` (field `origin`); 503
+  `tokens.errors.unavailable` while the token store does not answer.
+  """
+  mintAccessToken(input: MintAccessTokenInput!): AccessToken!
+  """
   Moves nodes under a folder, all or nothing; answers the nodes moved (one
   that sits under another selected node moves with it and is not listed). A
   node already in that folder is left as it is. Needs `nodes:manage`. 404
@@ -1096,6 +1133,12 @@ type Mutation {
   it).
   """
   restoreNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): [Node!]!
+  """
+  Ends one of the app's own tokens (`TOKENS_MINT`). Always true: an unknown,
+  expired or another app's token answers the same. 503
+  `tokens.errors.unavailable` while the token store does not answer.
+  """
+  revokeAccessToken(token: String!): Boolean!
   """
   Ends a client app for good: it is refused from its next request and its files
   stay. Needs `clients:manage` and a fresh sign-in. 404
@@ -1949,6 +1992,16 @@ scalar TimeZone @specifiedBy(url: "https://www.iana.org/time-zones")
 An instant, as an integer number of milliseconds since 1970-01-01T00:00:00Z.
 """
 scalar Timestamp
+
+"""What a scoped token may do inside its folder."""
+enum TokenMode {
+  """List, search, preview and download."""
+  READ
+  """
+  All of `READ`, and upload and create folders. Never rename, move, trash or share.
+  """
+  UPLOAD
+}
 
 """A ULID: 26 characters of Crockford base32."""
 scalar ULID @specifiedBy(url: "https://github.com/ulid/spec")
