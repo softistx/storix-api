@@ -1,12 +1,37 @@
 import { describe, expect, test } from "bun:test";
-import { notificationNotFound, notifications } from "./notifications.errors";
+import { NotifyError } from "@softistx/notify";
+import { notifications, refusalOf } from "./notifications.errors";
 
 describe("the notifications codes", () => {
-  test("not-found is a 404 under its own prefix", () => {
-    expect(notifications).toContain("notifications.errors.not-found");
-    expect(notificationNotFound().extensions).toMatchObject({
-      code: "notifications.errors.not-found",
-      http: { status: 404 },
+  test("live under their own prefix", () => {
+    expect([...notifications]).toEqual([
+      "notifications.errors.push-unavailable",
+      "notifications.errors.invalid-subscription",
+    ]);
+  });
+
+  test("the package's refusals are this API's codes", () => {
+    expect(
+      refusalOf(new NotifyError("push-unavailable")) as object,
+    ).toMatchObject({
+      extensions: {
+        code: "notifications.errors.push-unavailable",
+        http: { status: 503 },
+      },
     });
+    expect(
+      refusalOf(new NotifyError("invalid-subscription")) as object,
+    ).toMatchObject({
+      extensions: {
+        code: "notifications.errors.invalid-subscription",
+        http: { status: 400 },
+        field: "endpoint",
+      },
+    });
+  });
+
+  test("anything else is passed on", () => {
+    const other = new Error("down");
+    expect(refusalOf(other)).toBe(other);
   });
 });

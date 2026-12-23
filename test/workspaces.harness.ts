@@ -1,7 +1,7 @@
 import { tenancy, WORKSPACE_HEADER } from "@/config/tenancy";
 import { members } from "@/config/wiring";
 import { harness } from "@/core/identity/identity.harness";
-import { joinWorkspace } from "@/core/invitations";
+import { joinWorkspace, resumeJoin } from "@/core/invitations";
 import {
   addMember,
   memberJoined,
@@ -35,6 +35,7 @@ type WorldOptions = {
   // Specs of the invitations: the identity provider, and a join that fails.
   provisionInvitee?: HarnessOptions["provisionInvitee"];
   onAcceptedInvitation?: HarnessOptions["onAcceptedInvitation"];
+  onUnjoinedInvitation?: HarnessOptions["onUnjoinedInvitation"];
 };
 
 type Harness = Awaited<ReturnType<typeof harness>>;
@@ -57,6 +58,14 @@ function identityHarness(options: WorldOptions) {
       options.onAcceptedInvitation ??
       ((accepted) =>
         joinWorkspace(
+          membersMongo(tenancy.core),
+          accepted,
+          options.members ?? members,
+        )),
+    onUnjoinedInvitation:
+      options.onUnjoinedInvitation ??
+      ((accepted) =>
+        resumeJoin(
           membersMongo(tenancy.core),
           accepted,
           options.members ?? members,

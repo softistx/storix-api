@@ -34,6 +34,7 @@ curl localhost:3000/health
 | `bun run db:sync`      | creates the indexes and validators of the core and identity collections (`--dry-run` to preview)      |
 | `bun run workspace:quota` | sets a workspace's quota: `<slug> <bytes\|20GiB\|default>`                                       |
 | `bun run quota:reconcile` | recounts every workspace's usage and fixes any drift                                                |
+| `bun run provisioning:finish` | opens the workspaces a crash left in `provisioning` for over an hour |
 | `bun run retention`    | purges trash older than `trashDays` and drops versions past `versionsMax` / `versionsDays` (workspace settings) |
 | `bun run storage:sweep` | removes released blobs and unrecorded objects older than 75 minutes (one run at a time)              |
 | `bun run schema:print` | writes `schema.graphql`, the committed contract a client generates its types from                    |
@@ -67,8 +68,10 @@ serves once. Every request to `POST /graphql` also carries an `x-storix-client` 
 client's name); without it the refusal is 403 `auth.errors.client-header-required`.
 
 - A request with no `Authorization` header is a guest.
-- A credential that is presented and refused (bad, expired or unbound token, missing or reused proof, missing scope, an
-  account that is disabled or cannot be matched) is 401 `auth.errors.unauthenticated`, never a guest.
+- A credential that is presented and refused (bad, expired or unbound token, missing or reused proof, an account that
+  is disabled) is 401 `auth.errors.unauthenticated`, never a guest.
+- A token without the API's scope is 403 `identity.errors.scope-missing`. A verified address that belongs to an account
+  linked to another user of the provider is 403 `identity.errors.account-conflict`.
 - The provider, its key set or the replay store being down is 503 `identity.errors.unavailable`.
 
 ```graphql

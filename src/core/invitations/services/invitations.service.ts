@@ -1,15 +1,15 @@
 import {
   addMember,
+  insertMember,
   type MemberJoinWiring,
   type MembersMongo,
   memberJoined,
 } from "../../members";
-import { isRole } from "../utils/role.utils";
+import { joinInput } from "../utils/join.utils";
 
 // An invitation that was accepted: the account that accepted it joins its
-// workspace with the invited role. janus runs this inside the accept, after
-// the account exists (made, or the one the address already had). A person who
-// is already a member keeps their row and role: the invitation was issued
+// workspace with the invited role. This runs inside the accept, after the
+// claim. A person who is already a member keeps their row and role: the invitation was issued
 // before they joined another way, and accepting it must not demote an owner.
 // The actor of the new row is the inviter, or the person themselves for an
 // invitation the system issued.
@@ -23,15 +23,20 @@ export async function joinWorkspace(
   },
   wiring: MemberJoinWiring,
 ): Promise<void> {
-  if (!isRole(accepted.role)) {
-    // Unreachable: `authorize` only lets a workspace role be issued.
-    throw new Error(`invitation to ${accepted.scope}: unknown role`);
-  }
-  const member = await addMember(mongo, {
-    workspaceId: accepted.scope,
-    accountId: accepted.accountId,
-    role: accepted.role,
-    actorId: accepted.invitedBy ?? accepted.accountId,
-  });
+  const member = await addMember(mongo, joinInput(accepted));
   await memberJoined(wiring, member);
+}
+
+// Finishes an accept whose request died between the claim and the join. It only
+// ever adds a row: a member keeps their role, and a removed or departed one is
+// not brought back by an accepted invitation.
+export async function resumeJoin(
+  mongo: MembersMongo,
+  accepted: Parameters<typeof joinWorkspace>[1],
+  wiring: MemberJoinWiring,
+): Promise<boolean> {
+  const member = await insertMember(mongo, joinInput(accepted));
+  if (!member) return false;
+  await memberJoined(wiring, member);
+  return true;
 }

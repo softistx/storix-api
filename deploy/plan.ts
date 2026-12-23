@@ -5,6 +5,7 @@
  */
 
 import { backupProblems } from "./backup";
+import { widgetSteps } from "./widget";
 
 /** The secrets and addresses the stack cannot start without (compose `${X:?}`). */
 export const REQUIRED = [
@@ -81,12 +82,14 @@ export type Step = {
 
 /**
  * The ordered steps of a deploy. `apiRoot` and `uiRoot` are the checkouts,
- * `compose` the `docker compose -f ... --env-file ...` prefix.
+ * `widgetRoot` the widget's when the script builds it (widget.ts), `compose`
+ * the `docker compose -f ... --env-file ...` prefix.
  */
 export function deploySteps(input: {
   options: DeployOptions;
   apiRoot: string;
   uiRoot: string;
+  widgetRoot?: string | null;
   compose: string;
   namePrefix: string;
 }): Step[] {
@@ -94,6 +97,14 @@ export function deploySteps(input: {
   const profile =
     (options.ui ? " --profile ui" : "") +
     (options.backup ? " --profile backup" : "");
+  const widget =
+    options.ui && input.widgetRoot
+      ? widgetSteps({
+          checkout: input.widgetRoot,
+          compose: `${compose}${profile}`,
+          timeout: options.timeout,
+        })
+      : undefined;
   const steps: Step[] = [
     {
       name: "check",
@@ -122,7 +133,9 @@ export function deploySteps(input: {
         detail: uiRoot,
         command: `git -C ${uiRoot} pull --ff-only`,
       });
+    if (widget) steps.push(widget.pull);
   }
+  if (widget) steps.push(widget.install);
   steps.push(
     {
       name: "build",
@@ -135,11 +148,13 @@ export function deploySteps(input: {
         "db:sync then db:migrate (core and every workspace database) in the new image, before the api and the worker roll; a failure stops the deploy with the old containers still up",
       command: `${compose} --profile ops run --rm migrate`,
     },
+    ...(widget ? [widget.build] : []),
     {
       name: "up",
       detail: `mongo, redis, seaweedfs, init one-shots, api, worker, jobs${options.backup ? ", backup" : ""}${options.ui ? ", ui" : ""}; waits up to ${options.timeout}s for healthy`,
       command: `${compose}${profile} up -d --remove-orphans --wait --wait-timeout ${options.timeout}`,
     },
+    ...(widget ? [widget.recreate] : []),
     {
       name: "status",
       detail: "every service listed with its health",

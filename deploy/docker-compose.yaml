@@ -57,7 +57,8 @@
 #   S3_SECRET_KEY, limited to the bucket).
 # - `worker` runs the renditions and the mails (dist/worker.js). `jobs` runs
 #   the scheduled scripts the worker does not schedule yet: the hourly storage
-#   sweep and retention, the nightly quota reconcile (deploy/jobs/jobs-loop).
+#   sweep, retention and unfinished workspaces, the nightly quota reconcile
+#   (deploy/jobs/jobs-loop).
 # - `backup` (profile `backup`, opt-in: deploy.ts --backup) dumps the
 #   whole Mongo instance, with its oplog (one consistent moment), every night to
 #   the backup-data volume, copies the dump and a mirror of the files bucket to
@@ -97,6 +98,11 @@ secrets:
   # command line.
   mail_api_key:
     file: ${MAIL_API_KEY_FILE:-/dev/null}
+  # The Web Push (VAPID) key file, mode 600, owned by uid 1000: docs/deployment.md,
+  # "Web Push". Optional: /dev/null when unset, and the API then answers
+  # `push-unavailable`. Read by the api and the worker only.
+  vapid_keys:
+    file: ${VAPID_KEYS_FILE:-/dev/null}
   # The identity provider's secrets, one line each, mode 400, owned by uid 1000,
   # in the host folder CLAVIX_SECRETS_DIR (docs/deployment.md, "Identity
   # provider"). Each service mounts only its own, read only. Without the
@@ -134,6 +140,7 @@ x-api-env: &api-env
   MAIL_URL: ${MAIL_URL:-}
   BUMAIL_URL: ${BUMAIL_URL:-http://bumail-app:8090/graphql}
   BUMAIL_API_KEY_FILE: /run/secrets/mail_api_key
+  VAPID_KEYS_FILE: /run/secrets/vapid_keys
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@${STACK_PREFIX:+${STACK_PREFIX}-}storix-redis:6379
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
   API_PROXY_SECRET: ${API_PROXY_SECRET:?}
@@ -485,7 +492,11 @@ services:
       - internal
       - proxy
       - bumail-internal
-    secrets: [mail_api_key, clavix_webhook_secret, clavix_machine_secret]
+    secrets:
+      - mail_api_key
+      - vapid_keys
+      - clavix_webhook_secret
+      - clavix_machine_secret
     deploy:
       resources:
         limits:
@@ -542,7 +553,11 @@ services:
     networks:
       - internal
       - bumail-internal
-    secrets: [mail_api_key, clavix_webhook_secret, clavix_machine_secret]
+    secrets:
+      - mail_api_key
+      - vapid_keys
+      - clavix_webhook_secret
+      - clavix_machine_secret
     deploy:
       resources:
         limits:
@@ -569,8 +584,8 @@ services:
     labels:
       - traefik.enable=false
 
-  # The scheduled scripts no process schedules yet: storage sweep and retention
-  # every hour, the quota reconcile every night (deploy/jobs/jobs-loop, mounted
+  # The scheduled scripts no process schedules yet: storage sweep, retention and
+  # unfinished workspaces every hour, the quota reconcile every night (deploy/jobs/jobs-loop, mounted
   # read only: the image holds dist/ alone). One job at a time, one jobs container
   # per stack; the sweep also holds its own per-workspace lock. The healthcheck is the loop's heartbeat.
   jobs:
@@ -601,6 +616,7 @@ services:
       JOBS_SWEEP_EVERY: ${JOBS_SWEEP_EVERY:-3600}
       JOBS_RETENTION_EVERY: ${JOBS_RETENTION_EVERY:-3600}
       JOBS_RECONCILE_EVERY: ${JOBS_RECONCILE_EVERY:-86400}
+      JOBS_PROVISIONING_EVERY: ${JOBS_PROVISIONING_EVERY:-3600}
     volumes:
       - ./jobs:/jobs:ro
     healthcheck:

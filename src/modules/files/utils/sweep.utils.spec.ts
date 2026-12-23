@@ -3,6 +3,7 @@ import { newMediaKey } from "@softistx/alxia-media";
 import type { FilesMongo } from "../models";
 import {
   cannotAfford,
+  jobKeyOf,
   oldKeysOf,
   removeObjects,
   type Sweep,
@@ -162,5 +163,12 @@ describe("oldKeysOf", () => {
       prefix,
     );
     expect(beyond.future).toBe(true);
+  });
+});
+
+describe("jobKeyOf", () => {
+  test("tells apart a blob's points", () => {
+    expect(jobKeyOf("k", null)).toBe("k:");
+    expect(jobKeyOf("k", { x: 0.1, y: 0.2 })).toBe("k:0.1:0.2");
   });
 });

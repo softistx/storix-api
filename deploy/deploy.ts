@@ -18,7 +18,8 @@
  *              mode 600, or the script refuses to run
  *   --prefix   STACK_PREFIX, overriding the file (a second stack)
  *   --no-pull  skip `git pull` (a checkout on a feature branch)
- *   --ui       also build and start storix-ui (compose profile `ui`)
+ *   --ui       also build and start storix-ui (compose profile `ui`), after
+ *              building the widget it mounts (widget.ts)
  *   --backup   also build and start the offsite backup (compose profile `backup`)
  *              and require its BACKUP_S3_* settings; without it the backup is
  *              off and nothing about it is required
@@ -34,7 +35,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { $ } from "bun";
-import { clavixProblems, type SecretStat } from "./clavix";
+import { clavixProblems } from "./clavix";
 import {
   API_ROOT,
   DEPLOY_DIR,
@@ -44,17 +45,15 @@ import {
   loadStack,
   parseEnv,
   resolvePrefix,
+  secretStat,
   uiContext,
   underHostLock,
 } from "./lib";
 import { mailKeyPath, mailProblems, needsMailKey } from "./mail";
-import {
-  BACKUP_OFF_LINE,
-  deploySteps,
-  envProblems,
-  renderPlan,
-  staleImages,
-} from "./plan";
+import { BACKUP_OFF_LINE, deploySteps, envProblems, renderPlan } from "./plan";
+import { pruneImages } from "./prune";
+import { pushEnv, pushProblems } from "./push";
+import { bunIn, recreateUi, widgetCheckout } from "./widget";
 
 // The bumail service key file, found or not (its content is never read here).
 function mailKeyFile(values: Record<string, string>, backup: boolean) {
@@ -69,19 +68,12 @@ function mailKeyFile(values: Record<string, string>, backup: boolean) {
     : { exists: false, mode: 0 };
 }
 
-// The metadata of a secret file, never its content.
-function secretStat(path: string): SecretStat | undefined {
-  if (!existsSync(path)) return undefined;
-  const found = statSync(path);
-  const { mode, uid, size } = found;
-  return { isFile: found.isFile(), mode, uid, size };
-}
-
 function settingProblems(values: Record<string, string>, backup: boolean) {
   return [
     ...envProblems(values, { backup }),
     ...mailProblems(values, mailKeyFile(values, backup), backup),
     ...clavixProblems(values, DEPLOY_DIR, secretStat),
+    ...pushProblems(values, DEPLOY_DIR, secretStat),
   ];
 }
 
@@ -133,6 +125,7 @@ if (args.includes("--dry-run")) {
         options,
         apiRoot: API_ROOT,
         uiRoot: uiContext(values),
+        widgetRoot: widgetCheckout(values, DEPLOY_DIR),
         compose,
         namePrefix,
       }),
@@ -175,8 +168,19 @@ if (bumailNetwork.exitCode !== 0)
     "the external docker network `bumail-internal` does not exist (bumail's stack creates it)",
   );
 
+if (pushEnv(stack.values, DEPLOY_DIR, secretStat)["VAPID_KEYS_FILE"])
+  step("push", `off: ${stack.values["VAPID_KEYS_FILE"]} is not on the host`);
+
+const widget = options.ui ? widgetCheckout(stack.values, DEPLOY_DIR) : null;
+if (widget && !existsSync(`${widget}/package.json`))
+  fail(`--ui builds the widget: clone storix-widget to ${widget}`);
+
 if (!options.noPull) {
-  const dirs = options.ui ? [API_ROOT, uiContext(stack.values)] : [API_ROOT];
+  const dirs = [
+    API_ROOT,
+    ...(options.ui ? [uiContext(stack.values)] : []),
+    ...(widget ? [widget] : []),
+  ];
   for (const dir of dirs) {
     const out = (await $`git pull --ff-only`.cwd(dir).text())
       .trim()
@@ -186,6 +190,12 @@ if (!options.noPull) {
   }
 } else {
   step("skip", "git pull (--no-pull)");
+}
+
+// Before any image or migration: a failed install leaves the stack as it was.
+if (widget) {
+  step("install", "the widget's dependencies");
+  await bunIn(widget, "install", "--frozen-lockfile");
 }
 
 const profile = [
@@ -205,6 +215,12 @@ await stack.compose(...profile, "build");
 step("migrate", "db:sync, then db:migrate (core and every workspace database)");
 await stack.compose("--profile", "ops", "run", "--rm", "migrate");
 
+// Just before `up`: the build empties the dist the running UI has mounted.
+if (widget) {
+  step("widget", "the widget bundle");
+  await bunIn(widget, "run", "build");
+}
+
 step("up", "");
 await stack.compose(
   ...profile,
@@ -216,6 +232,12 @@ await stack.compose(
   timeout,
 );
 
+// The build replaced the folder the UI had mounted: only a new container sees it.
+if (widget) {
+  step("remount", "the ui, on the new widget bundle");
+  await stack.compose(...profile, ...recreateUi(timeout));
+}
+
 await stack.compose(
   ...profile,
   "ps",
@@ -225,28 +247,9 @@ await stack.compose(
 step("healthy", `${stack.namePrefix}storix is up`);
 
 // Free the disk once the new containers are healthy (never before: a failed deploy
-// keeps the old images to roll back to). Only this app's images; never
-// `system prune -a` nor `--volumes`.
-const lines = async (cmd: Promise<{ stdout: Buffer }>) =>
-  (await cmd).stdout
-    .toString()
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l !== "");
-await $`docker image prune -f`.quiet().nothrow();
-const stale = staleImages({
-  images: await lines(
-    $`docker image ls --format ${"{{.Repository}}:{{.Tag}}"}`.quiet().nothrow(),
-  ),
-  inUse: await lines(
-    $`docker ps -a --format ${"{{.Image}}"}`.quiet().nothrow(),
-  ),
+// keeps the old images to roll back to).
+const removed = await pruneImages({
   keepTag: process.env["TAG"] ?? stack.values["TAG"] ?? "local",
   namePrefix: stack.namePrefix,
 });
-for (const ref of stale) await $`docker rmi ${ref}`.quiet().nothrow();
-await $`docker builder prune -f --filter until=24h`.quiet().nothrow();
-step(
-  "prune",
-  `${stale.length} old storix image tag(s) removed, build cache > 24 h`,
-);
+step("prune", `${removed} old storix image tag(s) removed, build cache > 24 h`);

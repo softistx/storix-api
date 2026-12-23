@@ -72,7 +72,6 @@ export function clavixViewer({ accounts, links, profiles }: ViewerPorts) {
       emailVerified: profile.emailVerified,
       secondFactor: person.secondFactor,
       authenticatedAt: person.authenticatedAt,
-      // The provider holds the session, and there is no API key here.
     };
   };
 }

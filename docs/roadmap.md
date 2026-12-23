@@ -4,7 +4,7 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Now
 
-- **Catch-up December 2026**: sign in through the shared identity provider, notifications with per-type preferences and Web Push, search that finds words anywhere in a name, and up-to-date dependencies. ([issue](https://github.com/softistx/storix-api/issues/235))
+- **Catch-up December 2026**: sign in through the shared identity provider, notifications in the app, by mail and by Web Push with a choice per type and channel, search that finds words anywhere in a name, and up-to-date dependencies. ([issue](https://github.com/softistx/storix-api/issues/235))
 
 ## Next
 

@@ -146,6 +146,9 @@ export const env = defineEnv({
   // MAIL_FROM: the address every mail is sent from.
   MAIL_FROM: inProduction(z.email(), "noreply@storix.test"),
   ...mailEnv(production),
+  // VAPID_KEYS_FILE: the JSON file of the Web Push key pair
+  // (docs/deployment.md, Web Push). Without it push is unavailable.
+  VAPID_KEYS_FILE: unsetIfEmpty,
   // TOTP_KEYS: the sealing keys of the TOTP secrets janus keeps. Sign-in is the
   // identity provider's, so nothing needs them to run: optional, kept (with the
   // secrets) for a rollback to the embedded sign-in. An empty value is unset.

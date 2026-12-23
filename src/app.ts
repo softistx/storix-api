@@ -7,7 +7,7 @@ import {
   webhooks as serverWebhooks,
 } from "./config/auth";
 import { closeDatabases, mongoAnswers } from "./config/db";
-import { notifierOf } from "./config/notifier";
+import { type NoticeOptions, noticesOf } from "./config/notices";
 import { appRedis, closeQueues, limits as serverLimits } from "./config/redis";
 import {
   bucket as serverBucket,
@@ -38,6 +38,7 @@ import { graphqlPlugins } from "./http/graphql-plugins";
 import type { Limits } from "./http/rate-limits";
 import { schema } from "./http/schema";
 import { fileReader, type RenditionsQueue } from "./modules/files/public";
+import { Notifier } from "./modules/notifications/public";
 import type { TeamsWiring } from "./modules/teams/public";
 
 // The largest body /graphql reads.
@@ -80,6 +81,8 @@ export function createApp(
     // may replace.
     mailer?: Mailer;
     notify?: Notify;
+    // Web Push (default: none; the server passes `serverPush`'s).
+    push?: NoticeOptions["push"];
     // The identity provider's webhooks (POST /webhooks/clavix; default: the
     // server's). Without the provider's settings there is no route.
     webhooks?: ClavixWebhooks;
@@ -89,7 +92,10 @@ export function createApp(
   const renditions =
     "renditions" in options ? options.renditions : appRedis?.queues.renditions;
   const identity = options.identity ?? serverIdentity;
-  const notify = options.notify ?? notifierOf(identity, options);
+  const notices = noticesOf(identity, options);
+  const notify =
+    options.notify ??
+    new Notifier({ centre: notices, accounts: identity.accounts });
   return (
     createBase(identity, options.limits ?? serverLimits)
       .plugin(probes(options.mongo ?? mongoAnswers))
@@ -107,6 +113,7 @@ export function createApp(
             teams: options.teams ?? serverTeams,
             audit: options.audit ?? serverAuditor,
             notify,
+            notices,
             translations: options.translations,
           }),
           plugins: graphqlPlugins,

@@ -4,22 +4,22 @@ import {
   createTeam,
   deleteTeam,
   getTeam,
+  knownMembers,
   listTeams,
   renameTeam,
   setTeamMembers,
   updateTeam,
+  view,
+  views,
 } from "./services";
 import { teamDeleted } from "./teams.wiring";
 import {
   auditOf,
-  knownMembers,
   nameOf,
   recordTeamCreate,
   recordTeamDelete,
   recordTeamMembers,
   recordTeamRename,
-  view,
-  views,
   workspaceDb,
 } from "./utils";
 

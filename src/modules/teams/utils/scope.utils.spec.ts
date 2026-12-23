@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Auditor } from "@/core/audit";
-import { auditOf } from "./session.utils";
+import { auditOf } from "./scope.utils";
 
 describe("auditOf", () => {
   test("says who and where an audit event is about", () => {

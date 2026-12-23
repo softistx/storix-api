@@ -223,7 +223,7 @@ curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-
 
 **When:** the workspace is unknown, still `provisioning`, or the caller is not a member of it. All three answer alike so that a stranger learns nothing.
 
-**Fix:** check the id or slug and the membership. A workspace stuck in `provisioning` after a crash is not swept yet; ask an operator to remove or finish it.
+**Fix:** check the id or slug and the membership. A workspace left in `provisioning` by a crash is opened by the hourly `provisioning-finish` job once it is an hour old (`bun run provisioning:finish`); if it stays, read the job's log.
 
 ## `workspaces.errors.slug-taken` (409) on `createWorkspace`
 
@@ -443,3 +443,11 @@ the centre.
 - `FAILED` right after `addFile`: Redis refused the job, so no preview will come; the file itself is recorded and downloadable.
 - Without `REDIS_URL` a file stays `READY` with no previews: that is the setting, not a fault.
 
+
+## `notifications.errors.push-unavailable`
+
+`subscribePush` answers 503.
+
+**When:** the API has no Web Push key file: `VAPID_KEYS_FILE` is unset, or names a file that is not there.
+
+**Fix:** generate the pair and set `VAPID_KEYS_FILE` ([deployment.md](deployment.md#web-push)), then redeploy. A file that is there but readable by others, or malformed, stops the boot with `WebPushConfigError`: `chmod 600` it.

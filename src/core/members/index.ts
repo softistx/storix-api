@@ -17,6 +17,7 @@ export {
   callerSeat,
   type HandoverListener,
   handOver,
+  insertMember,
   type JoinListener,
   type MemberDoc,
   type MemberHandover,

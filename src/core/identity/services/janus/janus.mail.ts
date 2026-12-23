@@ -19,7 +19,7 @@ export function mailLinks(uiOrigin: string) {
   return {
     resetPassword: (token: string) => at("/auth/reset-password", token),
     verifyEmail: (token: string) => at("/auth/verify-email", token),
-    secureAccount: () => at("/account/security"),
+    secureAccount: () => at("/settings"),
     getStarted: () => at("/"),
   };
 }

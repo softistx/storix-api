@@ -99,8 +99,14 @@ export interface Identity {
       hooks: InvitationHooks<C>,
     ): InvitationResolverMap;
     // Accepts for the signed-in person whose verified address is the invited one
-    // (else 403), and calls `onAccepted`; a failed join leaves it pending.
-    accept(principal: Principal, code: string): Promise<AcceptedInvitation>;
+    // (else 403), and joins them; a failed join leaves it pending. The account
+    // that claimed it and never joined (its request died) may accept it again.
+    // `assertOpen` refuses a scope nobody can join, before anything is written.
+    accept(
+      principal: Principal,
+      code: string,
+      assertOpen: (scope: string) => Promise<void>,
+    ): Promise<AcceptedInvitation>;
     // Creates the invitee at the identity provider (no mail; a no-op while it is
     // not configured). One that cannot answer is 503.
     provisionInvitee(email: string): Promise<void>;

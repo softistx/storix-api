@@ -1,5 +1,4 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { invalidInput } from "@/i18n/fail";
 import { requireAccountSession, requireWorkspacePermission } from "../access";
 import { memberActor } from "../audit";
 import { settingsOfWorkspace } from "./data-loaders";
@@ -11,7 +10,7 @@ import {
   workspacesOfAccount,
 } from "./services";
 import { view } from "./utils";
-import { notFound } from "./workspaces.errors";
+import { blankName, idLikeSlug, notFound } from "./workspaces.errors";
 
 export const workspacesResolvers: Resolvers = {
   Workspace: {
@@ -37,20 +36,8 @@ export const workspacesResolvers: Resolvers = {
       const { accountId } = principal;
       await ctx.limits.workspaceCreate(ctx.ip);
       const name = input.name.trim();
-      if (name === "") {
-        throw invalidInput([
-          {
-            path: "name",
-            code: "validation.errors.too-short",
-            params: { min: 1 },
-          },
-        ]);
-      }
-      if (isObjectIdLike(input.slug)) {
-        throw invalidInput([
-          { path: "slug", code: "validation.errors.invalid-format" },
-        ]);
-      }
+      if (name === "") throw blankName();
+      if (isObjectIdLike(input.slug)) throw idLikeSlug();
       const workspace = await createWorkspace(
         workspacesMongo(ctx.tenancy.core),
         ctx.tenancy,
@@ -77,15 +64,7 @@ export const workspacesResolvers: Resolvers = {
         "workspace:manage",
       );
       const name = raw.trim();
-      if (name === "") {
-        throw invalidInput([
-          {
-            path: "name",
-            code: "validation.errors.too-short",
-            params: { min: 1 },
-          },
-        ]);
-      }
+      if (name === "") throw blankName();
       const core = workspacesMongo(ctx.tenancy.core);
       if (!(await renameWorkspace(core, scope.tenant.id, name))) {
         throw notFound();

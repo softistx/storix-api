@@ -4,6 +4,7 @@ import { invalidFocal, notAFile, notRenderable } from "../files.errors";
 import type { FilesMongo } from "../models";
 import {
   type Focal,
+  focalChange,
   isFocal,
   type RenditionsQueue,
   renditionKindOf,
@@ -42,32 +43,14 @@ export async function setFocalPoint(
   const cropsOnly = before.status === "READY";
   // Kept to a thousandth, so the crops' key and pixels agree on the point.
   const focalPoint = input.focalPoint && roundFocal(input.focalPoint);
-  const change = {
+  const change = focalChange(
     focalPoint,
-    ...(renditions && {
-      ...(cropsOnly
-        ? { cropsStatus: "PROCESSING" as const }
-        : { status: "PROCESSING" as const }),
-      renditionRequeues: 0,
-      renditionsAt: new Date(),
-    }),
-  };
+    renditions ? { cropsOnly, at: new Date() } : null,
+  );
   const node = await named(() =>
     mongo.db.nodes.as(accountOf(input.accountId)).update(before._id, change),
   );
-  // The other nodes of the blob that sit in the same tree (copies the caller's
-  // role reaches): silent, as the worker's statuses. A copy another member
-  // holds is theirs: the caller has no role on it, so it keeps its point.
-  await mongo.db.nodes.updateMany(
-    {
-      blobKey: before.blobKey,
-      _id: { $ne: before._id },
-      ownerId: before.ownerId,
-      spaceId: before.spaceId,
-    },
-    change,
-    { audit: false },
-  );
+  await followFocal(mongo, before, change);
   if (!renditions) return { node, before };
   const queued = await enqueue(
     mongo,
@@ -82,4 +65,24 @@ export async function setFocalPoint(
     crypto.randomUUID(),
   );
   return { node: queued, before };
+}
+
+// The other nodes of the blob that sit in the same tree (copies the caller's
+// role reaches): silent, as the worker's statuses. A copy another member holds
+// is theirs: the caller has no role on it, so it keeps its point.
+async function followFocal(
+  mongo: FilesMongo,
+  source: NodeDoc,
+  change: ReturnType<typeof focalChange>,
+) {
+  await mongo.db.nodes.updateMany(
+    {
+      blobKey: source.blobKey as string,
+      _id: { $ne: source._id },
+      ownerId: source.ownerId,
+      spaceId: source.spaceId,
+    },
+    change,
+    { audit: false },
+  );
 }

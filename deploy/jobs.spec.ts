@@ -40,13 +40,14 @@ async function loop(env: Record<string, string>) {
 }
 
 describe("jobs-loop", () => {
-  test("the first tick runs the three scripts, in order, and stamps the heartbeat", async () => {
+  test("the first tick runs the four scripts, in order, and stamps the heartbeat", async () => {
     const { calls, code } = await loop({});
     expect(code).toBe(0);
     expect(calls).toEqual([
       "dist/scripts/storage-sweep.js",
       "dist/scripts/retention.js",
       "dist/scripts/quota-reconcile.js",
+      "dist/scripts/provisioning-finish.js",
     ]);
     const alive = Number(await readFile(join(dir, "alive"), "utf8"));
     expect(Date.now() / 1000 - alive).toBeLessThan(30);
@@ -57,7 +58,7 @@ describe("jobs-loop", () => {
       FAIL: "dist/scripts/retention.js",
     });
     expect(code).toBe(0);
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
     expect(err).toContain("retention failed (exit 3)");
   });
 
@@ -67,8 +68,9 @@ describe("jobs-loop", () => {
       JOBS_SWEEP_EVERY: "3600",
       JOBS_RETENTION_EVERY: "3600",
       JOBS_RECONCILE_EVERY: "3600",
+      JOBS_PROVISIONING_EVERY: "3600",
     });
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
   });
 
   test("a job whose interval is short runs on each tick", async () => {

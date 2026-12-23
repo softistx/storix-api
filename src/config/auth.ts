@@ -1,6 +1,6 @@
 import { clavixInvitees } from "../core/identity/services/clavix/clavix.invitees";
 import { createJanusDirectory } from "../core/identity/services/identity.janus";
-import { joinWorkspace } from "../core/invitations";
+import { joinWorkspace, resumeJoin } from "../core/invitations";
 import { membersMongo } from "../core/members";
 import { environmentClavixMachine } from "./clavix";
 import { environmentClavixProvider } from "./clavix.provider";
@@ -25,6 +25,8 @@ const directory = createJanusDirectory({
   totpKeys: env.TOTP_KEYS,
   onAcceptedInvitation: (accepted) =>
     joinWorkspace(membersMongo(core), accepted, members),
+  onUnjoinedInvitation: (accepted) =>
+    resumeJoin(membersMongo(core), accepted, members),
   ...(machine && { provisionInvitee: clavixInvitees(machine) }),
 });
 

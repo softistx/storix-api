@@ -633,12 +633,6 @@ type JanusInvitationPreview {
   locale: String
   name: String!
   """
-  Whether the page should ask for a password: false for a user type with no
-  password, or somebody who already has an account with a proved e-mail and a
-  password.
-  """
-  needsPassword: Boolean!
-  """
   The name of the scope's organization (school, clinic, workspace), from the
   application's describeScope option; null when it names none or is not
   given.
@@ -705,13 +699,6 @@ scalar Longitude
 A MAC address: six hex pairs separated by colons (not the IEEE hyphen form).
 """
 scalar MAC
-
-"""
-Whether you receive a mail for each notification. Notifications are always recorded.
-"""
-type MailPreferences {
-  mails: Boolean!
-}
 
 """A person in a workspace."""
 type Member {
@@ -843,12 +830,10 @@ type Mutation {
   owner first.
   """
   leaveWorkspace: Boolean!
-  """Marks every unread notification read; answers how many it changed."""
-  markAllNotificationsRead: Int!
   """
-  Marks one notification read (idempotent). 404 `notifications.errors.not-found` when it is not yours.
+  Marks the listed notices read, or all of them without `ids` (an empty list marks none); answers how many changed.
   """
-  markNotificationRead(id: ID!): Notification!
+  markNoticesRead(ids: [ID!] @constraint(maxItems: 50)): Int!
   """
   Moves nodes under a folder, all or nothing; answers the nodes moved (one
   that sits under another selected node moves with it and is not listed). A
@@ -955,8 +940,6 @@ type Mutation {
   a coordinate outside 0 to 1.
   """
   setFocalPoint(focalPoint: FocalPointInput, id: ID!): File!
-  """Turns the mail of your notifications on or off."""
-  setMailPreferences(mails: Boolean!): MailPreferences!
   """
   Stars (`starred: true`) or unstars a node of the caller's tree; repeating it
   changes nothing. Answers the node. Needs `nodes:read`: a favourite is the
@@ -983,6 +966,10 @@ type Mutation {
   """
   shareNode(id: ID!, principal: GrantPrincipalInput!, role: GrantRole!): Grant!
   """
+  Registers this device. 503 `notifications.errors.push-unavailable` without a key pair, 400 `notifications.errors.invalid-subscription` for what is not a push subscription.
+  """
+  subscribePush(subscription: PushSubscriptionInput!): PushDevice!
+  """
   Moves nodes to the trash, folders with everything under them (a node under
   another selected node goes with it and is not listed). A trashed node is a
   404 everywhere and leaves the listings, the media routes and the file's
@@ -999,6 +986,8 @@ type Mutation {
   that ended.
   """
   unshareNode(grantId: ID!, id: ID!): Grant!
+  """Forgets this device; false when it was not yours."""
+  unsubscribePush(endpoint: String! @constraint(maxLength: 2048)): Boolean!
   """
   Sets the tags and the metadata of a file; one left out stays as it is. Tags
   are trimmed and lower case, without repeats, at most 20 of at most 50
@@ -1010,6 +999,8 @@ type Mutation {
   `input.meta`).
   """
   updateFile(id: ID!, input: UpdateFileInput!): File!
+  """Changes the listed choices and leaves the others."""
+  updateNotificationPreferences(preferences: [NotificationPreferenceInput!] @constraint(maxItems: 20), showPreviews: Boolean): NotificationPreferences!
   """
   Changes a team's name and its members in ONE transaction, so a save is all or
   nothing. Needs `teams:manage`. 404 `teams.errors.not-found`; 409
@@ -1146,39 +1137,74 @@ scalar NonPositiveFloat
 """An integer from -2147483648 to 0."""
 scalar NonPositiveInt
 
-"""One line of your inbox. It spans every workspace you belong to."""
-type Notification {
-  """The account that caused it, or null (a quota threshold)."""
-  actorId: ID
+"""One notice. Your notices span every workspace you belong to."""
+type Notice {
+  body: String
   createdAt: DateTime!
+  """The path of the web UI it leads to."""
+  href: String
   id: ID!
-  kind: NotificationKind!
+  """The file or folder it is about; null for a quota notice."""
   nodeId: ID
-  """The node's name when it happened."""
+  """That node's name when the notice was made."""
   nodeName: String
-  """The threshold crossed, 85 or 95 (QUOTA_THRESHOLD)."""
-  percent: Int
   """Null while unread."""
   readAt: DateTime
-  """The role granted (SHARED, ROLE_CHANGED)."""
-  role: GrantRole
-  workspaceId: ID!
+  """Worded in your language."""
+  title: String!
+  """`share`, `role-changed` or `quota`."""
+  type: String!
+  """The workspace it is about."""
+  workspaceId: ID
+  """That workspace's name when the notice was made."""
+  workspaceName: String
 }
 
-"""What a notification tells."""
-enum NotificationKind {
-  """A workspace you administer crossed 85 % or 95 % of its storage quota."""
-  QUOTA_THRESHOLD
-  """Your role on a shared node changed."""
-  ROLE_CHANGED
-  """A node was shared with you, or with a team you belong to."""
-  SHARED
+type NoticeConnection {
+  edges: [NoticeEdge!]!
+  pageInfo: NoticePageInfo!
+  seenUpTo: DateTime
+  unreadCount: Int!
 }
 
-type NotificationPage {
-  nodes: [Notification!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
+type NoticeEdge {
+  cursor: String!
+  node: Notice!
+}
+
+type NoticePageInfo {
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
+"""A way a notice reaches you."""
+enum NotificationChannel {
+  IN_APP
+  MAIL
+  PUSH
+}
+
+type NotificationPreference {
+  channel: NotificationChannel!
+  enabled: Boolean!
+  """`share`, `role-changed` or `quota`."""
+  type: String!
+}
+
+input NotificationPreferenceInput {
+  channel: NotificationChannel!
+  enabled: Boolean!
+  type: String! @constraint(maxLength: 50)
+}
+
+type NotificationPreferences {
+  """One row per type and channel."""
+  preferences: [NotificationPreference!]!
+  push: PushAvailability!
+  """
+  Whether a push may show its text (names of people, files and workspaces) on a locked screen, and a mail its details beside the subject and the link. Off by default.
+  """
+  showPreviews: Boolean!
 }
 
 """A MongoDB ObjectId: 24 hexadecimal digits."""
@@ -1223,6 +1249,36 @@ scalar PositiveFloat
 
 """An integer from 1 to 2147483647."""
 scalar PositiveInt
+
+"""
+Whether this server sends Web Push, and the public key to subscribe with.
+"""
+type PushAvailability {
+  available: Boolean!
+  kid: String
+  publicKey: String
+}
+
+"""A device registered for Web Push."""
+type PushDevice {
+  endpoint: String!
+  id: ID!
+}
+
+input PushKeysInput {
+  auth: String! @constraint(maxLength: 100)
+  p256dh: String! @constraint(maxLength: 200)
+}
+
+"""A browser's `PushSubscription.toJSON()`."""
+input PushSubscriptionInput {
+  """An https URL of a browser's push service."""
+  endpoint: String! @constraint(maxLength: 2048)
+  """Milliseconds since the epoch."""
+  expirationTime: Float
+  keys: PushKeysInput!
+  userAgent: String @constraint(maxLength: 512)
+}
 
 type Query {
   """
@@ -1269,7 +1325,6 @@ type Query {
   NOT_FOUND when the application's `authorize` refuses the scope.
   """
   invitations(after: String, lapsed: JanusInvitationLapsed, limit: Int, order: JanusInvitationOrder, ref: String, role: WorkspaceRole, scope: String!, status: String): JanusInvitationPage! @authenticated
-  mailPreferences: MailPreferences!
   """
   The current members of the request's workspace (the `x-storix-workspace`
   header), oldest first. Needs `members:read`, which every role holds. 400
@@ -1302,9 +1357,10 @@ type Query {
   """
   nodes(after: String @constraint(maxLength: 500), filter: NodeFilter, first: Int! = 50 @constraint(min: 1, max: 100), parentId: ID!, sort: NodeSort): NodePage!
   """
-  Your notifications, newest first. Needs a session, no workspace header.
+  Your notices, newest first; `after` is a notice's cursor. Needs a session, no workspace header.
   """
-  notifications(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100), unreadOnly: Boolean! = false): NotificationPage!
+  notices(after: String @constraint(maxLength: 200), first: Int! = 20 @constraint(min: 1, max: 50), unread: Boolean! = false): NoticeConnection!
+  notificationPreferences: NotificationPreferences!
   """
   The files the caller opened or uploaded lately, the latest first, each with
   when (`openedAt`), one page:
@@ -1369,8 +1425,6 @@ type Query {
   `validation.errors.invalid-cursor`.
   """
   trash(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
-  """How many of your notifications are unread."""
-  unreadNotificationCount: Int!
   version: String!
   """The caller, or null when anonymous."""
   viewer: Viewer

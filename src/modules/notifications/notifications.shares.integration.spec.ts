@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { tenancy } from "@/config/tenancy";
+import { storedNotices } from "../../../test/notices.harness";
 import { roleArea } from "../../../test/roles.harness";
 import { CHANGE, SHARE } from "../../../test/shares.harness";
-import { notificationsMongo } from "./models";
 
-const INBOX = `{ notifications(first: 50) { totalCount nodes { id kind nodeName role actorId readAt } } }`;
-const MAILS = `mutation($mails: Boolean!) { setMailPreferences(mails: $mails) { mails } }`;
+const INBOX = `{ notices(first: 50) { edges { node { id type href readAt workspaceId workspaceName nodeId nodeName } } } }`;
+const MAILS_OFF = `mutation { updateNotificationPreferences(preferences: [{ type: "share", channel: MAIL, enabled: false }]) { showPreviews } }`;
 
 type Area = Awaited<ReturnType<typeof roleArea>>;
 type Person = Awaited<ReturnType<Area["w"]["join"]>>;
@@ -16,15 +15,10 @@ async function seen(a: Area, who: { user: Person["user"] }) {
   const mails = a.w.h
     .mailsTo(who.user.email)
     .filter((mail) => mail.subject.startsWith("notifications.mail."));
-  return {
-    nodes: inbox.data?.["notifications"].nodes as {
-      kind: string;
-      nodeName: string;
-      role: string;
-      actorId: string;
-    }[],
-    mails,
-  };
+  const edges = (inbox.data?.["notices"].edges ?? []) as {
+    node: { type: string; href: string };
+  }[];
+  return { nodes: edges.map((edge) => edge.node), mails };
 }
 
 const share = (
@@ -39,7 +33,7 @@ const share = (
   });
 
 describe("an account that leaves a workspace", () => {
-  test("loses that workspace's lines of its inbox", async () => {
+  test("loses that workspace's notices", async () => {
     const a = await roleArea();
     const guest = await a.w.join(a.workspace, "MEMBER");
     await share(a, a.workspace.owner, { type: "MEMBER", id: guest.memberId });
@@ -50,17 +44,12 @@ describe("an account that leaves a workspace", () => {
       { memberId: guest.memberId },
     );
     expect(removed.errors).toBeUndefined();
-    const left = await notificationsMongo(
-      tenancy.core,
-    ).db.notifications.findMany({
-      filter: { accountId: guest.user.principal.accountId },
-    });
-    expect(left).toEqual([]);
+    expect(await storedNotices(guest.user.principal.accountId)).toEqual([]);
   });
 });
 
 describe("sharing notifies the people it reaches", () => {
-  test("a share to a member gives them one notification and one mail, and the owner none", async () => {
+  test("a share to a member gives them one notice and one mail, and the owner none", async () => {
     const a = await roleArea();
     const guest = await a.w.join(a.workspace, "MEMBER");
     const made = await share(a, a.workspace.owner, {
@@ -72,8 +61,16 @@ describe("sharing notifies the people it reaches", () => {
     const theirs = await seen(a, guest);
     expect(theirs.nodes).toHaveLength(1);
     expect(theirs.nodes[0]).toMatchObject({
-      kind: "SHARED",
+      type: "share",
+      href: `/shared?org=${a.workspace.id}&node=${a.folder.id}`,
+      workspaceId: a.workspace.id,
+      workspaceName: expect.any(String),
+      nodeId: a.folder.id,
       nodeName: "Shared",
+    });
+    const [stored] = await storedNotices(guest.user.principal.accountId);
+    expect(stored?.data).toMatchObject({
+      node: "Shared",
       role: "VIEWER",
       actorId: a.workspace.owner.principal.accountId,
     });
@@ -85,7 +82,7 @@ describe("sharing notifies the people it reaches", () => {
     expect(mine.mails).toEqual([]);
   });
 
-  test("a share to a team gives exactly one notification and one mail per member", async () => {
+  test("a share to a team gives exactly one notice and one mail per member", async () => {
     const a = await roleArea();
     const crew = [
       await a.w.join(a.workspace, "MEMBER"),
@@ -165,9 +162,10 @@ describe("sharing notifies the people it reaches", () => {
 
     expect((await change("EDITOR")).errors).toBeUndefined();
     const got = await seen(a, guest);
-    expect(got.nodes.map((n) => [n.kind, n.role]).sort()).toEqual([
-      ["ROLE_CHANGED", "EDITOR"],
-      ["SHARED", "VIEWER"],
+    const stored = await storedNotices(guest.user.principal.accountId);
+    expect(stored.map((n) => [n.type, n.data["role"]]).sort()).toEqual([
+      ["role-changed", "EDITOR"],
+      ["share", "VIEWER"],
     ]);
     expect(got.mails.map((m) => m.subject).sort()).toEqual([
       "notifications.mail.role-changed.subject",
@@ -178,13 +176,11 @@ describe("sharing notifies the people it reaches", () => {
     expect((await seen(a, guest)).nodes).toHaveLength(2);
   });
 
-  test("with mails off the notification is recorded and no mail is sent", async () => {
+  test("with share mails off the notice is stored and no mail is sent", async () => {
     const a = await roleArea();
     const guest = await a.w.join(a.workspace, "MEMBER");
-    const off = await a.w.send(guest.user, MAILS, {
-      variables: { mails: false },
-    });
-    expect(off.data?.["setMailPreferences"]).toEqual({ mails: false });
+    const off = await a.w.send(guest.user, MAILS_OFF);
+    expect(off.errors).toBeUndefined();
     await share(a, a.workspace.owner, { type: "MEMBER", id: guest.memberId });
     const got = await seen(a, guest);
     expect(got.nodes).toHaveLength(1);

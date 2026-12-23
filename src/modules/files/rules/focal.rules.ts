@@ -37,3 +37,20 @@ export function cropsKeyOf(blobKey: string, focal: Focal | null | undefined) {
     .digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+
+// What a moved focal point writes on a picture's nodes. With a queue, the
+// crops alone are made again for a `READY` file, the full job otherwise.
+export function focalChange(
+  focalPoint: Focal | null,
+  queued: { cropsOnly: boolean; at: Date } | null,
+) {
+  if (!queued) return { focalPoint };
+  return {
+    focalPoint,
+    ...(queued.cropsOnly
+      ? { cropsStatus: "PROCESSING" as const }
+      : { status: "PROCESSING" as const }),
+    renditionRequeues: 0,
+    renditionsAt: queued.at,
+  };
+}

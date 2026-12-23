@@ -11,8 +11,8 @@ The staging stack of storix-api, after pulsarix-api's `deploy/`. Everything live
 | `redis`                | `redis:8.12`, pinned by digest | password, append-only. **Required**: rate limits, the renditions and mails queues, tokens                                                                 |
 | `seaweedfs`, `s3-init` | SeaweedFS and `mc`, by digest | the S3 store of the files: master, volume server and S3 gateway in one process; `s3-init` creates the private bucket                                      |
 | `api`                  | root `Dockerfile`             | the GraphQL API and the `/media` routes, port 3000, on the stack network and on `proxy`                                                                   |
-| `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews) and the notification mails                                                                        |
-| `jobs`                 | the API's image               | `deploy/jobs/jobs-loop`: storage sweep and retention hourly, quota reconcile nightly (none of them is scheduled by the worker yet)                        |
+| `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews), the notices and their mails                                                                      |
+| `jobs`                 | the API's image               | `deploy/jobs/jobs-loop`: storage sweep, retention and unfinished workspaces hourly, quota reconcile nightly (not scheduled by the worker)                  |
 | `migrate`              | the API's image               | profile `ops`, one-shot run by `deploy.ts` before the api and the worker roll: `db:sync`, then `db:migrate`                                               |
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
 | `ui`                   | `../../storix-ui`             | profile `ui`, started with `--ui`; serves the widget's `dist` (see "The widget bundle")                                                                   |
@@ -31,7 +31,7 @@ One public hostname, `UI_HOSTNAME` (`storix.softistx.com`). Traffic comes visito
 
 ## The API image
 
-Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
+Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`, `provisioning-finish.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
 
 ## Migrations
 
@@ -39,17 +39,29 @@ Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The
 
 ## Scheduled scripts
 
-The worker runs the renditions and mails queues; nothing in-process schedules the three maintenance scripts, so the `jobs` service does (`deploy/jobs/jobs-loop`, mounted read only into the API's image):
+The worker runs the renditions and mails queues; nothing in-process schedules the four maintenance scripts, so the `jobs` service does (`deploy/jobs/jobs-loop`, mounted read only into the API's image):
 
 - `storage-sweep`, every `JOBS_SWEEP_EVERY` seconds (3600): removes the blobs nothing references and the objects of an unrecorded upload;
 - `retention`, every `JOBS_RETENTION_EVERY` (3600): purges the trash and the file versions past their limits;
-- `quota-reconcile`, every `JOBS_RECONCILE_EVERY` (86400): recounts each workspace's usage.
+- `quota-reconcile`, every `JOBS_RECONCILE_EVERY` (86400): recounts each workspace's usage;
+- `provisioning-finish`, every `JOBS_PROVISIONING_EVERY` (3600): opens the workspaces a crash left in `provisioning` for more than an hour (database synced, then marked `active`). It removes nothing.
 
-One job at a time, and each new `jobs` container runs all three once at start (the quota reconcile is idempotent). Keep one `jobs` container per stack. A job that fails is logged and tried again at its next due time; the others still run. The sweep also holds its own per-workspace lock. The loop stamps `/tmp/jobs-alive` every tick and the healthcheck turns unhealthy after ten minutes without one. When the worker takes these schedules over, the `jobs` service is removed.
+One job at a time, and each new `jobs` container runs all four once at start (the quota reconcile is idempotent). Keep one `jobs` container per stack. A job that fails is logged and tried again at its next due time; the others still run. The sweep also holds its own per-workspace lock. The loop stamps `/tmp/jobs-alive` every tick and the healthcheck turns unhealthy after ten minutes without one. When the worker takes these schedules over, the `jobs` service is removed.
 
 ## The widget bundle
 
-storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). Build the widget on the host before `up --ui` (`bun run build` in `storix-widget`); a missing folder fails `up` (the mount never creates it empty). storix-ui must read `WIDGET_DIST_DIR` for this to serve anything (it has no such route yet).
+storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). A missing folder fails `up` (the mount never creates it empty). storix-ui must read `WIDGET_DIST_DIR` for this to serve anything (it has no such route yet).
+
+`bun deploy/deploy.ts --ui` builds the widget itself, in the sibling `storix-widget` checkout, under the same host lock:
+
+1. Unless `--no-pull`, it runs `git pull --ff-only` there, with the other checkouts.
+2. Before any image or migration, it runs `bun install --frozen-lockfile`, with the registry read token. A failed install stops the deploy: nothing is built on old `node_modules`.
+3. After `migrate`, just before `up`, it runs `bun run build`.
+4. After `up`, it recreates the `ui` container. The build deletes and recreates `dist`, so a container started before it keeps a mount of the deleted folder and answers 404 on `/widget/*`. This happens on every `--ui` deploy.
+
+If the deploy stops after the build (a failed `up`), or the build itself fails, the running UI may answer 404 on `/widget/*`. Fix the cause and run the deploy again. By hand, after a `bun run build` of your own, recreate the container: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ui up -d --force-recreate --no-deps ui`.
+
+With `WIDGET_DIST` set to another folder, the script builds nothing: you fill that folder, and you recreate the `ui` container when you replace it.
 
 ## Pulsarix widget environment
 
@@ -64,7 +76,7 @@ bun deploy/deploy.ts --dry-run          # the plan, and what the env file still 
 bun deploy/deploy.ts
 ```
 
-One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing.
+One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing, except the `ui` container with `--ui` (see "The widget bundle").
 
 The steps: check the env file (mode 600, complete), the identity provider's settings and secret files (below) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
 
@@ -102,9 +114,11 @@ The audience keeps its trailing slash. The compose file derives the rest from `U
 
 Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at all, refuses a partial set with the missing names, and refuses a secret file that is missing, empty, not owned by uid 1000 or readable by group or others (and a session secret under 32 bytes). It reads file metadata only. Once set, all four files are required, with or without `--ui`. The `2026-12-26-clavix-links-backfill` migration links existing accounts to the provider when `migrate` runs.
 
+**Changing `CLAVIX_ISSUER` later needs a link migration first.** Links are looked up per issuer, so under a new value no account has one, and accounts would be matched by verified address again. Copy the `clavixLinks` rows to the new issuer before the API runs with it.
+
 ## Mail
 
-`MAIL_TRANSPORT` picks how mail leaves, from the `api` and the `worker` (the worker sends every queued notification mail):
+`MAIL_TRANSPORT` picks how mail leaves, from the `api` and the `worker` (the worker sends every notice mail):
 
 - **`smtp`** (the default when unset, so a deploy changes nothing until the key exists): bumail's SMTP submission through `MAIL_URL` (required; `smtp://` or `smtps://`, the login percent-encoded). The key file is not looked at.
 - **`api`**: bumail's Mail API (`@softistx/mail-bumail`). `bumail`, the first spelling of the setting, is a deprecated alias of `api`. Both services join bumail's external network `bumail-internal` and reach `http://bumail-app:8090/graphql` (`BUMAIL_URL`); the endpoint is private, never published.
@@ -123,7 +137,25 @@ Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in 
 
 `deploy.ts` (and `--dry-run`) checks the key file with `api`, and with `--backup` and a `BACKUP_ALERT_TO`: `MAIL_API_KEY_FILE` set, the file existing with mode 600 (or 400) and owned by uid 1000 (the image's `bun` user), never its content. With `smtp` it checks `MAIL_URL` instead. Either way `bumail-internal` must exist. With `api`, the API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
 
-A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final: the worker logs its code and drops the job, while a failure (`MailFailure`: outage, rate limit, quota) is retried by the queue. Every mail carries its notification id as `idempotencyKey`, so a retry never sends it twice.
+A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final and not retried, except a refusal of the key or of the sender's domain, which an operator can fix; an outage, rate limit or quota (`MailFailure`) is retried by the queue. Every notice mail carries an `idempotencyKey`, so a retry never sends it twice. The `worker` still drains the `mails` queue of mails queued by an earlier release.
+
+## Web Push
+
+Optional. With a VAPID key pair the API sends notices to the browsers a person subscribed; without one `subscribePush` answers `push-unavailable`, `notificationPreferences` says push is not available, and everything else (in-app notices, mail) works. The API and the worker boot either way.
+
+The pair is one file, named by `VAPID_KEYS_FILE` in `deploy/.env` (relative to deploy/, e.g. `./secrets/vapid_keys.json`, git-ignored), mode 600, owned by uid 1000. Compose mounts it read only in the `api` and the `worker` at `/run/secrets/vapid_keys`; unset, or named but not on the host yet, `/dev/null` is mounted instead and `deploy.ts` says push is off. The keys are never an environment value or on a command line. One pair per environment.
+
+One-time, on the host, after a first deploy has built the API image (`storix-api:local`, or `<prefix>-storix-api:local`). The command writes the file with mode 600, prints no private key and refuses to overwrite a file:
+
+```sh
+mkdir -p deploy/secrets && chmod 700 deploy/secrets
+docker run --rm --user 0:0 -v "$PWD/deploy/secrets:/keys" storix-api:local bun --no-install dist/scripts/push-keys.js generate --file /keys/vapid_keys.json --subject mailto:ops@example.com
+docker run --rm --user 0:0 -v "$PWD/deploy/secrets:/keys" storix-api:local chown 1000:1000 /keys/vapid_keys.json
+```
+
+The subject is a `mailto:` or `https:` address the push services may use to reach the operator. Then set `VAPID_KEYS_FILE=./secrets/vapid_keys.json` and redeploy. `deploy.ts` (and `--dry-run`) checks an existing file's mode and owner, never its content.
+
+Keep the file with the other secrets: a browser's subscription is bound to the public key it was made with, so a lost file means every browser subscribes again. The same script rotates (`rotate`, the old keys stay) and drops old ones (`prune --keep <kid>`); redeploy after either.
 
 ## Sign-in cut-over
 
@@ -163,7 +195,13 @@ Keep the UI stopped until the check exits 0, or until each account it lists is o
 
 - `noLink`: the account has no link at all. Check that `CLAVIX_ISSUER` is the right one and that `$RUN dist/scripts/db-migrate.js --status` shows the backfill applied, then import the user at the provider and run the import with their row.
 - `unknownSubject`: no linked subject exists at the provider. Import the user there, then run the import with the new mapping.
-- A row the import skipped as `unverified` (an existing provider user whose address is not verified) stays refused until an operator fixes its link: confirm who the person is, then add their row to `clavixLinks` (`issuer`, `subject`, `accountId`, `createdAt`, `updatedAt`). No script does it.
+- A row the import skipped as `unverified` (an existing provider user whose address is not verified) is left without a link, so the check keeps exiting 1 while one such account remains. It stays refused until an operator links it by hand. No script does it. **Verify first that the person owns the account**, then, in `mongosh` on the core database (`storix_core`, or `MONGO_CORE_DATABASE`):
+
+  ```js
+  db.clavixLinks.insertOne({ issuer: "<CLAVIX_ISSUER>", subject: "<provider user id>", accountId: "<account id>", createdAt: new Date(), updatedAt: new Date() })
+  ```
+
+  `issuer` is `CLAVIX_ISSUER` exactly as configured, and `accountId` is the id the check lists.
 - A row the import reports in `conflicts`: the subject is linked to another account, or another subject already took the account by its address (a row with `via: "address"`). Confirm who owns the account; if it is the imported user, remove that `via: "address"` row and run the import again.
 
 To go back instead, see [Rollback](#rollback): undo the core migrations with the new image first, with `--rollback-to 2026-12-24-invitations-wrong-address-errors`, then deploy the old code (API and UI). The backfill's `down` does nothing: the links stay, and the old code does not read them.
@@ -217,6 +255,12 @@ Undo the newer migrations first, with the image that is running, then go back to
    sh -c "$MIGRATE --rollback-to <id>"
    ```
 
+   The dry run lists what it would undo under `pending`, not `reverted`.
+
 3. `git checkout <good commit>` in the API checkout, then `bun deploy/deploy.ts --no-pull` (with the options of the last deploy, such as `--ui`).
 
 A migration whose `down` does nothing (a normalisation of stored names) leaves its data as it is. A data rollback is a restore.
+
+### Sign-in after going back behind the cut-over
+
+The data is intact, but an account that has no password cannot use the old sign-in, which answers "wrong credentials". That is an account created through the provider, or an old account that had never proved its address and lost its password at its first sign-in through the provider. Its owner uses the old "forgotten password" flow. It was tried at API level on an account that never had a password: the mail arrives, a password is set, and the sign-in opens the same account id. The old UI's reset page was not exercised.
