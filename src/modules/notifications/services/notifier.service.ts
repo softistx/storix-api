@@ -1,5 +1,5 @@
 import { membersMongo } from "@/core/members";
-import type { Notify, ShareEvent, UsageEvent } from "@/core/notify";
+import type { DropEvent, Notify, ShareEvent, UsageEvent } from "@/core/notify";
 import { storageOf, workspacesMongo } from "@/core/workspaces";
 import { notificationsMongo } from "../models";
 import type { NoticeType } from "../notifications.catalogue";
@@ -56,6 +56,18 @@ export class Notifier implements Notify {
         workspaceId,
         workspace: scope.tenant.name,
         percent: level,
+      });
+    });
+  }
+
+  dropped(event: DropEvent): Promise<void> {
+    return this.#guarded(async () => {
+      const { workspaceId, workspace, node } = event;
+      await this.#send([event.ownerId], "drop", node.id, {
+        workspaceId,
+        workspace,
+        nodeId: node.id,
+        node: node.name,
       });
     });
   }

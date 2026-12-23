@@ -46,7 +46,8 @@ export async function mayReadByGrant(
   read: GrantedRead,
 ): Promise<boolean> {
   const held = await heldGrant(deps, read.grant);
-  if (!held) return false;
+  // A drop link reads nothing.
+  if (!held || held.link.mode === "DROP") return false;
   const root = held.link.nodeId;
   const file = await nodesMongo(held.database).db.nodes.findFirst({
     type: "FILE",

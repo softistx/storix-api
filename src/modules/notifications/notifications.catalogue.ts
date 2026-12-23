@@ -10,6 +10,7 @@ export const catalogue = defineNotices({
     share: { defaults: { mail: true } },
     "role-changed": { defaults: { mail: true } },
     quota: { defaults: { mail: true } },
+    drop: { defaults: { mail: true } },
   },
 });
 

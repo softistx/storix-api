@@ -44,7 +44,7 @@ describe("the views of the notices", () => {
       showPreviews: false,
       push: { available: false, publicKey: null, kid: null },
     } as never);
-    expect(view.preferences).toHaveLength(9);
+    expect(view.preferences).toHaveLength(12);
     expect(view.preferences[2]).toEqual({
       type: "share",
       channel: "MAIL",

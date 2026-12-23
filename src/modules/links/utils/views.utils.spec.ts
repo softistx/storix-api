@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
 import type { NodeDoc } from "@/modules/nodes/public";
 import type { LinkDoc } from "../models";
-import { linkNodeView, linkView } from "./views.utils";
+import { dropLimitsView, linkNodeView, linkView } from "./views.utils";
 
 describe("linkView", () => {
   test("carries no token hash and no password hash", () => {
@@ -61,5 +61,17 @@ describe("linkNodeView", () => {
       size: 3,
     } as unknown as NodeDoc);
     expect([view.key, view.cropsKey, view.size]).toEqual(["blob", "blob", 3]);
+  });
+});
+
+describe("dropLimitsView", () => {
+  test("gives the caps a form needs and nothing the link received", () => {
+    const link = { maxFiles: 3, received: { files: 2, bytes: 9 } };
+    expect(dropLimitsView(link as LinkDoc)).toEqual({
+      maxFiles: 3,
+      maxBytes: null,
+      accept: [],
+      maxFileBytes: 95 * 1024 * 1024,
+    });
   });
 });

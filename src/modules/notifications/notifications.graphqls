@@ -8,7 +8,7 @@ enum NotificationChannel {
 "One notice. Your notices span every workspace you belong to."
 type Notice {
   id: ID!
-  "`share`, `role-changed` or `quota`."
+  "`share`, `role-changed`, `quota` or `drop`."
   type: String!
   "Worded in your language."
   title: String!
@@ -59,7 +59,7 @@ type PushAvailability {
 }
 
 type NotificationPreference {
-  "`share`, `role-changed` or `quota`."
+  "`share`, `role-changed`, `quota` or `drop`."
   type: String!
   channel: NotificationChannel!
   enabled: Boolean!

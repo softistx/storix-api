@@ -2,6 +2,7 @@
 // the orphan sweep.
 // Everything else in this folder is private.
 
+export { keyUnknown } from "./files.errors";
 export type { FilesMongo } from "./models";
 export { filesMongo } from "./models";
 export { filesModule } from "./module";
@@ -16,6 +17,7 @@ export type {
 } from "./services";
 export {
   accounted,
+  addFile,
   fileReader,
   largestFiles,
   MAX_LARGEST,
@@ -33,4 +35,4 @@ export {
   sweepAll,
   sweepWorkspace,
 } from "./services";
-export { fileOf } from "./utils";
+export { fileOf, isQuotaExceeded, recordFileAdd } from "./utils";

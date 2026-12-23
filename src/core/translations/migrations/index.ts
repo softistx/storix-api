@@ -22,6 +22,7 @@ import { notificationsNoticesTexts } from "./2026-12-27-notifications-notices.mi
 import { searchErrorTexts } from "./2026-12-29-search-errors.migration";
 import { linkErrorTexts } from "./2026-12-30-links-errors.migration";
 import { linkVisitorErrorTexts } from "./2026-12-31-links-visitor-errors.migration";
+import { linkDropTexts } from "./2027-01-01-links-drop.migration";
 
 // The core database's migrations, in order. The list only grows at its end; an
 // id is permanent. `db:migrate` applies them (src/scripts/db-migrate.ts).
@@ -50,4 +51,5 @@ export const translationMigrations = [
   searchErrorTexts,
   linkErrorTexts,
   linkVisitorErrorTexts,
+  linkDropTexts,
 ];

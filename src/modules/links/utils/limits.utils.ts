@@ -8,6 +8,7 @@ import {
 } from "@softistx/redis";
 import type { RedisClient } from "bun";
 import {
+  DROP_UPLOADS_PER_HOUR,
   LINK_ATTEMPTS,
   LINK_WINDOW_MS,
   PAIR_ATTEMPTS,
@@ -27,6 +28,16 @@ export function bindLinkLimits(client: RedisClient) {
         limit: RESOLVES_PER_MINUTE,
         per: 60_000,
         burst: RESOLVES_PER_MINUTE,
+      }),
+    ),
+    uploads: bindRateLimit(
+      client,
+      defineRateLimit({
+        name: "storix.link-drop",
+        key: (p: { linkId: string; ip: string }) => `${p.linkId}:${p.ip}`,
+        limit: DROP_UPLOADS_PER_HOUR,
+        per: 60 * 60 * 1000,
+        burst: DROP_UPLOADS_PER_HOUR,
       }),
     ),
     pairs: bindQuota(

@@ -23,6 +23,10 @@ export interface LinkGrants {
   // Runs `count` unless the mark was counted, one at a time for a mark; false
   // when `count` refused.
   countOnce(mark: string, count: () => Promise<boolean>): Promise<boolean>;
+  // Which grant uploaded this key to a drop link, until it is registered.
+  saveUpload(key: string, grantHash: string, ttl: number): Promise<void>;
+  uploader(key: string): Promise<string | null>;
+  forgetUpload(key: string): Promise<void>;
 }
 
 const COUNT_DEADLINE_MS = 5000;
@@ -39,6 +43,9 @@ export function createLinkGrants(client: RedisClient | undefined): LinkGrants {
       saveGrant: closed,
       counted: closed,
       countOnce: closed,
+      saveUpload: closed,
+      uploader: closed,
+      forgetUpload: closed,
     };
   }
   const grants = bindRawCache(
@@ -49,7 +56,18 @@ export function createLinkGrants(client: RedisClient | undefined): LinkGrants {
     client,
     defineRawCache({ name: "storix.link-download" }),
   );
+  const uploads = bindRawCache(
+    client,
+    defineRawCache({ name: "storix.link-upload" }),
+  );
   return {
+    saveUpload: (key, grantHash, ttl) =>
+      failClosed(() => uploads.set(key, grantHash, { ttlMs: ttl })),
+    uploader: (key) => failClosed(async () => (await uploads.get(key)) ?? null),
+    forgetUpload: (key) =>
+      failClosed(async () => {
+        await uploads.delete(key);
+      }),
     grant: (grantHash) =>
       failClosed(async () => {
         const stored = await grants.get(grantHash);

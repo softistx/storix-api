@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   againstPolicy,
+  checkDrop,
+  dropClosed,
+  dropLimit,
   linkLocked,
   linkNotFound,
   linkUnavailable,
@@ -8,6 +11,21 @@ import {
 } from "./links.errors";
 
 describe("links errors", () => {
+  test("a drop link's refusals carry no figure", () => {
+    for (const [error, code] of [
+      [dropLimit(), "links.errors.drop-limit"],
+      [dropClosed(), "links.errors.drop-closed"],
+    ] as const) {
+      expect(error.extensions).toEqual({ code, http: { status: 409 } });
+    }
+  });
+
+  test("checkDrop passes what the mode takes and refuses the rest", () => {
+    const view = { mode: "VIEW", nodeType: "FILE" } as const;
+    expect(() => checkDrop(view, {})).not.toThrow();
+    expect(() => checkDrop(view, { maxFiles: 1 })).toThrow();
+  });
+
   test("codes, statuses and fields", () => {
     expect(linkNotFound().extensions).toEqual({
       code: "links.errors.not-found",

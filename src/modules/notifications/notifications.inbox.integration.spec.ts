@@ -109,7 +109,7 @@ describe("the notices over GraphQL", () => {
     const before = await prefs(guest);
     expect(before.showPreviews).toBe(false);
     expect(before.push).toEqual({ available: false, publicKey: null });
-    expect(before.preferences).toHaveLength(9);
+    expect(before.preferences).toHaveLength(12);
     expect(
       before.preferences.every((row: { enabled: boolean }) => row.enabled),
     ).toBe(true);

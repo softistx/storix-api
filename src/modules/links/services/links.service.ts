@@ -1,9 +1,9 @@
 import { toObjectId, tryObjectId } from "@softistx/mongo";
 import { type Settings, settingsOf } from "@/core/workspaces";
 import { invalidInput } from "@/i18n/fail";
-import { againstPolicy, linkNotFound } from "../links.errors";
+import { againstPolicy, checkDrop, linkNotFound } from "../links.errors";
 import { type LinkDoc, linksCoreMongo, linksMongo } from "../models";
-import { defaultExpiry, expiryProblem } from "../rules";
+import { acceptList, defaultExpiry, expiryProblem } from "../rules";
 import { hashToken, hintOf, newToken } from "../utils";
 
 export interface LinkStores {
@@ -17,7 +17,12 @@ export interface LinkStores {
 export interface NewLink {
   nodeId: string;
   accountId: string;
-  mode: "VIEW";
+  mode: "VIEW" | "DROP";
+  // The type of the node, which `nodeId` names.
+  nodeType: string;
+  maxFiles?: number | null;
+  maxBytes?: number | null;
+  accept?: readonly string[] | null;
   expiresAt?: Date | null;
   password?: string | null;
   maxDownloads?: number | null;
@@ -25,6 +30,9 @@ export interface NewLink {
 }
 
 export interface LinkPatch {
+  maxFiles?: number | null;
+  maxBytes?: number | null;
+  accept?: readonly string[] | null;
   expiresAt?: Date | null;
   password?: string | null;
   maxDownloads?: number | null;
@@ -70,6 +78,7 @@ export async function createLink(
   input: NewLink,
 ): Promise<Issued> {
   const now = new Date();
+  checkDrop(input, input);
   const policy = await policyOf(stores);
   if (policy.linkPasswordRequired && !input.password) {
     throw againstPolicy("password");
@@ -94,6 +103,12 @@ export async function createLink(
     downloads: 0,
     lastUsedAt: null,
     issuedBy: input.accountId,
+    ...(input.mode === "DROP" && {
+      maxFiles: input.maxFiles ?? null,
+      maxBytes: input.maxBytes ?? null,
+      accept: acceptList(input.accept),
+      received: { files: 0, bytes: 0 },
+    }),
   });
   try {
     await point(stores, link.id, link.tokenHash);
@@ -119,6 +134,8 @@ export async function updateLink(
   input: { link: LinkDoc; accountId: string; patch: LinkPatch },
 ): Promise<LinkDoc> {
   const { link, patch } = input;
+  // The mode never changes, and a drop link is of a folder since it was made.
+  checkDrop({ mode: link.mode, nodeType: "FOLDER" }, patch);
   const policy = await policyOf(stores);
   const keepsPassword =
     patch.password === undefined ? link.passwordHash : patch.password;
@@ -138,6 +155,9 @@ export async function updateLink(
       maxDownloads: patch.maxDownloads,
     }),
     ...(patch.label !== undefined && { label: patch.label || null }),
+    ...(patch.maxFiles !== undefined && { maxFiles: patch.maxFiles }),
+    ...(patch.maxBytes !== undefined && { maxBytes: patch.maxBytes }),
+    ...(patch.accept !== undefined && { accept: acceptList(patch.accept) }),
   };
   return linksMongo(stores.database)
     .db.links.as(input.accountId)

@@ -1,3 +1,4 @@
+import { FILES_MAX_BYTES } from "@/core/storage";
 import { fileView, type NodeDoc } from "@/modules/nodes/public";
 import type { LinkDoc } from "../models";
 import { statusOf } from "../rules";
@@ -18,6 +19,11 @@ export const linkView = (link: LinkDoc, now = new Date()) => ({
   lastUsedAt: link.lastUsedAt,
   createdBy: link.createdBy ?? "",
   createdAt: link.createdAt,
+  maxFiles: link.maxFiles ?? null,
+  maxBytes: link.maxBytes ?? null,
+  accept: link.accept ?? [],
+  received:
+    link.mode === "DROP" ? (link.received ?? { files: 0, bytes: 0 }) : null,
 });
 
 export type ShareLinkView = ReturnType<typeof linkView>;
@@ -39,3 +45,12 @@ export const linkNodeView = (node: NodeDoc) => {
     updatedAt: node.updatedAt,
   };
 };
+
+// What a visitor's upload form needs of a drop link; no figure of what it has
+// received or of the workspace's quota.
+export const dropLimitsView = (link: LinkDoc) => ({
+  maxFiles: link.maxFiles ?? null,
+  maxBytes: link.maxBytes ?? null,
+  accept: link.accept ?? [],
+  maxFileBytes: FILES_MAX_BYTES,
+});

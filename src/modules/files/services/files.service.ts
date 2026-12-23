@@ -42,6 +42,13 @@ export interface AddInput {
   name: string;
   parentId: string;
   onConflict: OnConflict | "NEW_VERSION";
+  // Runs inside the recording transaction, before anything is written: what
+  // another module reserves for this file, released with it if recording fails.
+  // It refuses by throwing.
+  claim?: (
+    tx: FilesMongo,
+    object: { size: number; mimeType: string },
+  ) => Promise<void>;
 }
 
 // Records an uploaded object as a file under a folder of the caller's tree
@@ -118,6 +125,7 @@ async function record(
   status: "READY" | "PROCESSING",
 ): Promise<Added> {
   await lockTreesOf(nodesMongo(tx), [input.parentId]);
+  await input.claim?.(tx, object);
   if (input.onConflict === "NEW_VERSION") {
     const same = await sameNameSibling(nodesMongo(tx), input);
     if (same?.type === "FILE") {

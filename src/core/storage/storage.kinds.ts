@@ -1,4 +1,8 @@
-import { defineMediaKind, type MediaUploadIntent } from "@softistx/alxia-media";
+import {
+  defineMediaKind,
+  MEDIA_SIGNATURES,
+  type MediaUploadIntent,
+} from "@softistx/alxia-media";
 import { withImageRendition } from "@softistx/alxia-media/image";
 import { hasRoom, workspacesMongo } from "@/core/workspaces";
 import {
@@ -26,6 +30,9 @@ export const FILES_SIZES = [
   "landscape",
 ] as const;
 export const AVATARS_MAX_BYTES = 10 * MIB;
+// Whether an upload of this declared type has its first bytes checked.
+export const sniffable = (type: string): boolean =>
+  Object.hasOwn(MEDIA_SIGNATURES, type);
 
 // The kinds (plan §3.4). `files` takes any type: known signatures are sniffed
 // and a type outside the inline-safe list is served as an attachment.

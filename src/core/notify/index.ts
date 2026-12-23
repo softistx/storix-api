@@ -20,7 +20,16 @@ export interface ShareEvent {
 
 // The workspace's storage grew: the notifier looks at the quota.
 export interface UsageEvent {
-  scope: WorkspaceScope;
+  scope: { core: WorkspaceScope["core"]; tenant: { id: string; name: string } };
+}
+
+// A visitor added files through a drop link (`@/modules/links`): told to the
+// link's maker, once a visit. `node` is the linked folder.
+export interface DropEvent {
+  workspaceId: string;
+  workspace: string;
+  ownerId: string;
+  node: { id: string; name: string };
 }
 
 // Every method answers once the notifications are recorded and the mails are
@@ -30,4 +39,5 @@ export interface Notify {
   shared(event: ShareEvent): Promise<void>;
   roleChanged(event: ShareEvent): Promise<void>;
   usage(event: UsageEvent): Promise<void>;
+  dropped(event: DropEvent): Promise<void>;
 }
