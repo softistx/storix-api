@@ -4,6 +4,7 @@ import {
   type FilesMongo,
   releaseBlobs,
 } from "@/modules/files/public";
+import { dropNodeLinks } from "@/modules/links/public";
 import {
   lockTree,
   type NodeDoc,
@@ -65,6 +66,7 @@ export async function purgeTop(
     await tx.db.versions.raw.deleteMany({ fileId: { $in: ids } }, session);
     await tx.db.stars.raw.deleteMany({ nodeId: { $in: ids } }, session);
     await tx.db.recents.raw.deleteMany({ nodeId: { $in: ids } }, session);
+    await dropNodeLinks(tx, core, { workspaceId, nodeIds: ids });
     await dropGrants(
       tx,
       ids.map((id) => id.toHexString()),

@@ -11,6 +11,7 @@ import { translationsModule } from "../core/translations/module";
 import { workspacesModule } from "../core/workspaces";
 import type { Context } from "../http/context";
 import { filesModule } from "./files/public";
+import { linksModule } from "./links/public";
 import { nodesModule } from "./nodes/public";
 import { notificationsModule } from "./notifications/public";
 import { quotasModule } from "./quotas/public";
@@ -32,6 +33,7 @@ const registered = [
   invitationsModule,
   teamsModule,
   sharesModule,
+  linksModule,
   notificationsModule,
   nodesModule,
   filesModule,

@@ -40,6 +40,8 @@ const config: CodegenConfig = {
           // `largestFiles` is the quotas resolver's field: the parent is the
           // view `storageView` makes.
           Storage: "@/modules/quotas/public#StorageView",
+          // `nodeName` is read when asked: the parent is what `linkView` makes.
+          ShareLink: "@/modules/links/public#ShareLinkView",
           // `settings` is read when asked: the parent is what `view` makes.
           Workspace: "@/core/workspaces#WorkspaceView",
         },

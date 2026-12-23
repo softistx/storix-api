@@ -11,6 +11,7 @@ import { storage } from "@/core/storage/storage.errors";
 import { auth, validation } from "@/core/system/system.errors";
 import { workspaces } from "@/core/workspaces/workspaces.errors";
 import { files, versions } from "@/modules/files/files.errors";
+import { links } from "@/modules/links/links.errors";
 import { nodes } from "@/modules/nodes/nodes.errors";
 import { notifications } from "@/modules/notifications/notifications.errors";
 import { quotas } from "@/modules/quotas/quotas.errors";
@@ -27,6 +28,7 @@ export const errorCodes = [
   ...members,
   ...invitations,
   ...shares,
+  ...links,
   ...notifications,
   ...teams,
   ...nodes,

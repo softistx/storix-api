@@ -3,7 +3,9 @@ import { DEFAULT_SETTINGS } from "../models/workspaces.model";
 import type { WorkspacesMongo } from "./workspaces.service";
 
 export type Settings = {
-  -readonly [K in keyof typeof DEFAULT_SETTINGS]: number;
+  -readonly [K in keyof typeof DEFAULT_SETTINGS]: (typeof DEFAULT_SETTINGS)[K] extends boolean
+    ? boolean
+    : number;
 };
 
 // The settings of a workspace, a default for each one it has not set (a

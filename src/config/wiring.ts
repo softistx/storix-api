@@ -1,5 +1,6 @@
 import { createAuditor } from "../core/audit";
 import type { MemberWiring } from "../core/members";
+import { linksOnRemoved } from "../modules/links/public";
 import { nodesOnHandover, nodesOnJoin } from "../modules/nodes/public";
 import { notificationsOnRemoved } from "../modules/notifications/public";
 import {
@@ -25,8 +26,8 @@ import { store } from "./tenancy";
 export const members: MemberWiring = {
   databaseOf: (workspaceId) => store.databaseOf(workspaceId),
   onJoined: [nodesOnJoin, sharesOnJoined],
-  onRemoving: [sharesOnRemoved],
-  onRemoved: [teamsOnRemoved, notificationsOnRemoved],
+  onRemoving: [sharesOnRemoved, linksOnRemoved],
+  onRemoved: [linksOnRemoved, teamsOnRemoved, notificationsOnRemoved],
   onHandover: [nodesOnHandover],
 };
 

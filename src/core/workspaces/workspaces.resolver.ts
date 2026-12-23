@@ -95,9 +95,18 @@ export const workspacesResolvers: Resolvers = {
         ...(typeof input.versionsDays === "number" && {
           versionsDays: input.versionsDays,
         }),
+        ...(typeof input.linkMaxDays === "number" && {
+          linkMaxDays: input.linkMaxDays,
+        }),
+        ...(typeof input.linkPasswordRequired === "boolean" && {
+          linkPasswordRequired: input.linkPasswordRequired,
+        }),
       };
       const settings = await updateSettings(core, scope.tenant.id, patch);
       if (!settings) throw notFound();
+      // The audit drops any meta key that names a password, so the link policy
+      // is recorded under another word.
+      const { linkPasswordRequired: protection, ...meta } = patch;
       await ctx.audit.record({
         workspaceId: scope.tenant.id,
         actor: memberActor(principal),
@@ -108,7 +117,12 @@ export const workspacesResolvers: Resolvers = {
           name: scope.tenant.name,
         },
         ip: ctx.ip,
-        meta: patch,
+        meta: {
+          ...meta,
+          ...(protection !== undefined && {
+            linkProtectionRequired: protection,
+          }),
+        },
       });
       return settings;
     },

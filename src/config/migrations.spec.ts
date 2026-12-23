@@ -60,6 +60,8 @@ describe("the core migrations", () => {
     "2026-12-27-notifications-notices",
     "2026-12-28-notifications-to-notices",
     "2026-12-29-search-errors",
+    "2026-12-30-links-errors",
+    "2026-12-30-workspaces-link-policy",
   ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",

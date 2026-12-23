@@ -3,7 +3,7 @@ import { world } from "../../../../test/workspaces.harness";
 import type { Settings } from "../services";
 import * as services from "../services";
 
-const MINE = `{ myWorkspaces { id settings { trashDays versionsMax versionsDays } } }`;
+const MINE = `{ myWorkspaces { id settings { trashDays versionsMax versionsDays linkMaxDays linkPasswordRequired } } }`;
 const UPDATE = `mutation($input: WorkspaceSettingsInput!) { updateWorkspaceSettings(input: $input) { trashDays } }`;
 
 describe("Workspace.settings loader", () => {
@@ -34,6 +34,8 @@ describe("Workspace.settings loader", () => {
       trashDays: 30,
       versionsMax: 20,
       versionsDays: 90,
+      linkMaxDays: 365,
+      linkPasswordRequired: false,
     });
   });
 
@@ -49,7 +51,13 @@ describe("Workspace.settings loader", () => {
     expect(mine.data?.["myWorkspaces"]).toEqual([
       {
         id: a.id,
-        settings: { trashDays: 30, versionsMax: 20, versionsDays: 90 },
+        settings: {
+          trashDays: 30,
+          versionsMax: 20,
+          versionsDays: 90,
+          linkMaxDays: 365,
+          linkPasswordRequired: false,
+        },
       },
     ]);
   });

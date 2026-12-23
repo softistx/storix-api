@@ -216,7 +216,17 @@ its old parent, or in the root when that parent is gone or trashed, and renames 
 node that went to the trash with a folder is restored with that folder. `purgeNodes` and `emptyTrash` delete for good,
 release the blobs (each version's too) and free the quota. All four need `nodes:manage` (`trash` needs `nodes:read`). The
 retention job purges entries older than `trashDays` (30 by default). `Workspace.settings` (`trashDays`, `versionsMax`,
-`versionsDays`) is read by members and changed by `updateWorkspaceSettings` (`workspace:manage`, ADMIN and OWNER).
+`versionsDays`, `linkMaxDays`, `linkPasswordRequired`) is read by members and changed by `updateWorkspaceSettings`
+(`workspace:manage`, ADMIN and OWNER).
+
+### Share links
+
+`createShareLink(input)` makes a link of a folder or file the caller owns or edits, and answers its token once; the
+server keeps only the token's hash. `updateShareLink` changes its expiry, password, download cap and label,
+`reissueShareLink` replaces its token and `revokeShareLink` ends it. `Node.links` and `shareLinks` list them. A link
+lasts 7 days unless asked, at most `linkMaxDays` (365), and needs a password when `linkPasswordRequired` is set.
+Purging the node deletes its links, and a member who leaves takes the ones they made or reissued. Opening a link is
+not built yet: no operation or route serves one to a visitor.
 
 ### Orphan sweep
 
