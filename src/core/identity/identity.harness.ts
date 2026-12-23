@@ -111,6 +111,7 @@ export async function harness(
     audit?: AppOptions["audit"];
     translations?: AppOptions["translations"];
     links?: AppOptions["links"];
+    tokens?: AppOptions["tokens"];
     // Who the machine client of a request is (specs of client apps).
     client?: Identity["client"];
   } = {},
@@ -124,6 +125,7 @@ export async function harness(
     audit,
     translations,
     links,
+    tokens,
     client: callerOf,
     ...identityOptions
   } = options;
@@ -164,6 +166,7 @@ export async function harness(
     ...(teams && { teams }),
     ...(audit && { audit }),
     ...(links && { links }),
+    ...(tokens && { tokens }),
   });
   const client = graphqlClient(app, { headers: { [clientHeader]: "spec" } });
   const request = (headers: Record<string, string> = {}) =>

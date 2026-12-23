@@ -105,6 +105,12 @@ when a code lacks a message in English or French.
 | `client-apps.errors.already-bound` | The client id is already bound to the workspace (409, field `clientId`). |
 | `client-apps.errors.limit` | The workspace holds its 20 client apps (409, `params.max`). |
 | `client-apps.errors.origin` | An allowed origin is not an exact https origin, http being accepted for localhost only (400). |
+| `tokens.errors.invalid` | The scoped token is unknown, expired or ended (401). |
+| `tokens.errors.origin` | The origin is not the token's, or not one of the app's allowed origins at minting (403; 400 with field `origin` from `mintAccessToken`). |
+| `tokens.errors.mode` | The token's mode does not allow the operation (403). |
+| `tokens.errors.outside-folder` | The node or the token's folder is not live, or the node is outside the folder (403). |
+| `tokens.errors.client-inactive` | The app that minted the token is disabled, revoked or no longer holds `TOKENS_MINT` (403). |
+| `tokens.errors.unavailable` | The token store does not answer: no token is minted or honoured (503). |
 | `notifications.errors.push-unavailable` | This server has no Web Push key pair (503). |
 | `notifications.errors.invalid-subscription` | What `subscribePush` was given is not a push subscription of a browser's push service: not https, an unknown host, or malformed keys (400, field `subscription`). |
 | `nodes.errors.not-found` | No node with this id in the caller's tree: unknown, malformed, of another workspace or another member's are never told apart (404). |

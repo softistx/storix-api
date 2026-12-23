@@ -3,6 +3,7 @@ import { API } from "@/config/clavix.harness";
 import { fakeClavix } from "@/core/identity/identity.clavix.harness";
 import { clientHeader } from "@/http/csrf";
 import type { Limits } from "@/http/rate-limits";
+import { createTokenStore } from "@/modules/client-apps/public";
 import { filesWorld, type User } from "./files.harness";
 import { type Gql, WORKSPACE_HEADER } from "./workspaces.harness";
 
@@ -37,10 +38,16 @@ type Result = Gql & {
 
 // The files world, plus a fake identity provider whose machine clients call the
 // same app with DPoP-bound tokens. People keep the specs' own bearer tokens.
-export function clientsWorld(options: { limits?: Limits } = {}) {
+export function clientsWorld(
+  options: {
+    limits?: Limits;
+    tokens?: NonNullable<Parameters<typeof filesWorld>[0]>["tokens"];
+  } = {},
+) {
   const provider = {} as { current: Clavix };
   const files = filesWorld({
     ...options,
+    tokens: options.tokens ?? createTokenStore,
     client: async (request) =>
       request.headers.get("authorization")?.startsWith("Bearer spec-")
         ? null

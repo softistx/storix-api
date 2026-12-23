@@ -28,6 +28,20 @@ export const clientBindings = defineCollection({
     revokedBy: z.string().nullable().default(null),
     revokedAt: z.date().nullable().default(null),
     lastUsedAt: z.date().nullable().default(null),
+    // What has ended the app's scoped tokens (plan §3.7). A token records the
+    // `tokenEpoch` it was minted at, and is refused below `tokensEndedBefore`
+    // (the app was disabled, or lost the scope) or below the cut of its origin.
+    tokenEpoch: z.number().int().min(0).default(0),
+    tokensEndedBefore: z.number().int().min(0).default(0),
+    endedOrigins: z
+      .array(
+        z.object({
+          origin: z.string(),
+          epoch: z.number().int(),
+          at: z.date(),
+        }),
+      )
+      .default([]),
   }),
   timestamps: true,
   optimisticLock: true,

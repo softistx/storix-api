@@ -5,3 +5,4 @@ export * from "./clients.errors";
 export * from "./models";
 export * from "./owner";
 export * from "./scopes";
+export * from "./tokens.errors";

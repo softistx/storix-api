@@ -126,6 +126,8 @@ A consumer's server calls this API as a machine client of the identity provider.
 
 Then an OWNER or ADMIN of the workspace binds the client id with `createClientApp`. The consumer asks for a token for `CLAVIX_AUDIENCE` with that scope and sends, on each request, the token and a DPoP proof whose URL starts with `CLAVIX_API_ORIGIN`, with `x-storix-workspace` and, on `/graphql`, `x-storix-client`. `RATE_LIMIT_CLIENT_REQUEST` (`600/60` by default) counts per client. No new `CLAVIX_*` setting is needed.
 
+Scoped tokens (a binding with `TOKENS_MINT`) live in the Redis of `REDIS_URL`; no other setting is needed. While Redis is down, tokens cannot be minted or used (503 `tokens.errors.unavailable`), and disabling or revoking a client app still ends its tokens.
+
 ## Mail
 
 `MAIL_TRANSPORT` picks how mail leaves, from the `api` and the `worker` (the worker sends every notice mail):

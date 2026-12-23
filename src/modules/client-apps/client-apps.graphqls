@@ -9,7 +9,7 @@ enum ClientScope {
   FILES_WRITE
   "Make and manage share links on the nodes of its app space."
   SHARES_WRITE
-  "Reserved for scoped tokens. No operation asks for it yet."
+  "Mint and end scoped tokens of folders of its app space."
   TOKENS_MINT
   "Reserved for recording where a file is used. No operation asks for it yet."
   USAGES_WRITE

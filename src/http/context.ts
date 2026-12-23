@@ -17,6 +17,7 @@ import type { MemberWiring } from "../core/members";
 import type { Notify } from "../core/notify";
 import type { Translations } from "../core/translations/translations.load";
 import { i18n } from "../i18n";
+import type { TokenStore } from "../modules/client-apps/public";
 import type { RenditionsQueue } from "../modules/files/public";
 import type { LinkGate } from "../modules/links/public";
 import type { NoticeCentre } from "../modules/notifications/public";
@@ -126,6 +127,8 @@ export interface Extras {
   translations: Translations | undefined;
   // The limits and grants of the share links' visitors.
   links: LinkGate;
+  // The scoped tokens of client apps.
+  tokens: TokenStore;
 }
 
 // A resolver's context: graxia's and the base's, plus `Extras`. The generated
