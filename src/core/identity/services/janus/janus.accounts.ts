@@ -24,7 +24,7 @@ const Account = z.object({
 });
 
 // The shortest password janus accepts. Nobody sets one through this API now.
-export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MIN_LENGTH = 8;
 
 // How long an invitation's code is good for, and how many one workspace may
 // have pending at once (janus refuses the next one, `INVITATION_LIMIT`).

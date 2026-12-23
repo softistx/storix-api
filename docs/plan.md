@@ -105,7 +105,7 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `search` | modules | the search documents, the text index, the `search` query |
 | `extraction` | modules | text extraction, OCR and AI tags (worker) |
 | `quotas` | modules | usage counters, the quota check, the storage breakdown |
-| `notifications` | modules | the inbox and the mails of sharing events |
+| `notifications` | modules | the notices of sharing and quota events, their preferences and Web Push |
 | `usages` | modules | where a consumer uses a file (ported from a media library's `media.usage`) |
 | `api-keys` | modules | a thin module over janus's keys: ties each key to a storix workspace, its scopes, origins and app space (§3.7); the key store, secret, hash, expiry and revocation stay janus's |
 | `tokens` | modules | scoped tokens for the widget (Redis) |
@@ -143,7 +143,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 | `links` | `nodeId`, `mode` (`VIEW`, `DROP`), `tokenHash`, `hint`, `passwordHash`, `expiresAt`, `revokedAt`, `maxDownloads`, `downloads`, drop: `maxFiles`, `maxBytes`, `accept[]`, `received {files, bytes}`, `label`, `lastUsedAt` | `{nodeId}`; `{createdBy}`; `{expiresAt}` |
 | `usages` | `fileId`, `app`, `refType`, `refId`, `label`, `url` | `{fileId}`; `{app, refType, refId, fileId}` unique |
 | `searchDocs` | `nodeId`, `name`, `tags[]`, `aiTags[]`, `text` (extracted, at most 200 KB), `language`, `ancestors[]`, `ownerId`, `spaceId`, `family`, `extraction {state, at, source}` | text index on `name` (10), `tags` (5), `aiTags` (3), `text` (1); `nodeId` unique; `{ancestors}` |
-| `notifications` | `accountId`, `kind`, `nodeId`, `actorId`, `readAt` | `{accountId, readAt, _id}` |
+| `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | owned by `@softistx/notify-mongo`; the recipient is `(issuer, account)` | the package's own |
 | `auditEvents` | `at`, `actor {type: MEMBER, API_KEY, TOKEN, LINK; id; label}`, `action`, `target {type, id, name}`, `ipHash`, `meta` | `{at, _id}`; `{target.id, at}`; `{actor.id, at}`; TTL 365 days |
 
 Rules that follow from the model:
@@ -395,7 +395,11 @@ shareLink(token): PublicLink              openShareLink(token, password): LinkGr
 linkNodes(token, parentId, first, after)  addDroppedFile(token, key, name)
 # search, notifications, usages, audit
 search(query, filter, first, after): SearchPage!     tags(first): [TagCount!]!
-notifications(first, after) / markNotificationsRead
+notices(first, after, unread) / markNoticesRead
+#   Notice.workspaceId / workspaceName / nodeId / nodeName; href, also in mail and push:
+#   /shared?org=<workspaceId>&node=<nodeId>, /settings?org=<workspaceId>&section=storage (quota)
+subscribePush / unsubscribePush
+notificationPreferences / updateNotificationPreferences
 File.usages / File.usageCount     setFileUsage(input) / removeFileUsage(input)
 auditEvents(filter, first, after): AuditPage!        # admins
 # consumers
@@ -453,7 +457,8 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 | --- | --- | --- |
 | `renditions` | a recorded version; a focal change | makes and stores the sizes, sets `status` |
 | `extraction`, `ai` | a recorded version; AI opt-in turned on (backfill, paced) | fills `searchDocs` |
-| `mails` | notifications, invitations, janus mails | sends through `@softistx/mail-smtp` |
+| `mails` | invitations, janus mails | sends through `@softistx/mail-smtp` |
+| `notify` (deliver, push, mail) | a notice | delivers it by preference: in-app, Web Push, mail |
 | `retention` | hourly | purges trash and old versions per workspace settings |
 | `sweep` | hourly | removes blobs with `refs` 0 and unrecorded objects older than 75 minutes |
 | `reconcile` | nightly | recomputes `workspaces.usage`, expires `linkIndex` rows |

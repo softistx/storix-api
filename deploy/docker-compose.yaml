@@ -96,6 +96,11 @@ secrets:
   # services that send mail); never in the environment or on a command line.
   mail_api_key:
     file: ${MAIL_API_KEY_FILE:-/dev/null}
+  # The Web Push (VAPID) key file, mode 600, owned by uid 1000: docs/deployment.md,
+  # "Web Push". Optional: /dev/null when unset, and the API then answers
+  # `push-unavailable`. Read by the api and the worker only.
+  vapid_keys:
+    file: ${VAPID_KEYS_FILE:-/dev/null}
   # The identity provider's secrets, one line each, mode 400, owned by uid 1000,
   # in the host folder CLAVIX_SECRETS_DIR (docs/deployment.md, "Identity
   # provider"). Each service mounts only its own, read only. Without the
@@ -133,6 +138,7 @@ x-api-env: &api-env
   MAIL_URL: ${MAIL_URL:-}
   BUMAIL_URL: ${BUMAIL_URL:-http://bumail-app:8090/graphql}
   BUMAIL_API_KEY_FILE: /run/secrets/mail_api_key
+  VAPID_KEYS_FILE: /run/secrets/vapid_keys
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@${STACK_PREFIX:+${STACK_PREFIX}-}storix-redis:6379
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
   API_PROXY_SECRET: ${API_PROXY_SECRET:?}
@@ -478,7 +484,11 @@ services:
       - internal
       - proxy
       - bumail-internal
-    secrets: [mail_api_key, clavix_webhook_secret, clavix_machine_secret]
+    secrets:
+      - mail_api_key
+      - vapid_keys
+      - clavix_webhook_secret
+      - clavix_machine_secret
     deploy:
       resources:
         limits:
@@ -535,7 +545,11 @@ services:
     networks:
       - internal
       - bumail-internal
-    secrets: [mail_api_key, clavix_webhook_secret, clavix_machine_secret]
+    secrets:
+      - mail_api_key
+      - vapid_keys
+      - clavix_webhook_secret
+      - clavix_machine_secret
     deploy:
       resources:
         limits:

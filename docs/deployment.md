@@ -11,7 +11,7 @@ The staging stack of storix-api, after pulsarix-api's `deploy/`. Everything live
 | `redis`                | `redis:8.12`, pinned by digest | password, append-only. **Required**: rate limits, the renditions and mails queues, tokens                                                                 |
 | `seaweedfs`, `s3-init` | SeaweedFS and `mc`, by digest | the S3 store of the files: master, volume server and S3 gateway in one process; `s3-init` creates the private bucket                                      |
 | `api`                  | root `Dockerfile`             | the GraphQL API and the `/media` routes, port 3000, on the stack network and on `proxy`                                                                   |
-| `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews) and the notification mails                                                                        |
+| `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews), the notices and their mails                                                                      |
 | `jobs`                 | the API's image               | `deploy/jobs/jobs-loop`: storage sweep and retention hourly, quota reconcile nightly (none of them is scheduled by the worker yet)                        |
 | `migrate`              | the API's image               | profile `ops`, one-shot run by `deploy.ts` before the api and the worker roll: `db:sync`, then `db:migrate`                                               |
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
@@ -117,7 +117,7 @@ Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at al
 
 ## Mail
 
-`MAIL_TRANSPORT` picks how mail leaves, from the `api` and the `worker` (the worker sends every queued notification mail):
+`MAIL_TRANSPORT` picks how mail leaves, from the `api` and the `worker` (the worker sends every notice mail):
 
 - **`smtp`** (the default when unset, so a deploy changes nothing until the key exists): bumail's SMTP submission through `MAIL_URL` (required; `smtp://` or `smtps://`, the login percent-encoded). The key file is not looked at.
 - **`api`**: bumail's Mail API (`@softistx/mail-bumail`). `bumail`, the first spelling of the setting, is a deprecated alias of `api`. Both services join bumail's external network `bumail-internal` and reach `http://bumail-app:8090/graphql` (`BUMAIL_URL`); the endpoint is private, never published.
@@ -136,7 +136,25 @@ Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in 
 
 `deploy.ts` (and `--dry-run`) checks the key file only with `api`: `MAIL_API_KEY_FILE` set, the file existing with mode 600 (or 400) and owned by uid 1000 (the image's `bun` user), never its content. With `smtp` it checks `MAIL_URL` instead. Either way `bumail-internal` must exist. With `api`, the API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
 
-A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final: the worker logs its code and drops the job, while a failure (`MailFailure`: outage, rate limit, quota) is retried by the queue. Every mail carries its notification id as `idempotencyKey`, so a retry never sends it twice.
+A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final and not retried, except a refusal of the key or of the sender's domain, which an operator can fix; an outage, rate limit or quota (`MailFailure`) is retried by the queue. Every notice mail carries an `idempotencyKey`, so a retry never sends it twice. The `worker` still drains the `mails` queue of mails queued by an earlier release.
+
+## Web Push
+
+Optional. With a VAPID key pair the API sends notices to the browsers a person subscribed; without one `subscribePush` answers `push-unavailable`, `notificationPreferences` says push is not available, and everything else (in-app notices, mail) works. The API and the worker boot either way.
+
+The pair is one file, named by `VAPID_KEYS_FILE` in `deploy/.env` (relative to deploy/, e.g. `./secrets/vapid_keys.json`, git-ignored), mode 600, owned by uid 1000. Compose mounts it read only in the `api` and the `worker` at `/run/secrets/vapid_keys`; unset, or named but not on the host yet, `/dev/null` is mounted instead and `deploy.ts` says push is off. The keys are never an environment value or on a command line. One pair per environment.
+
+One-time, on the host, after a first deploy has built the API image (`storix-api:local`, or `<prefix>-storix-api:local`). The command writes the file with mode 600, prints no private key and refuses to overwrite a file:
+
+```sh
+mkdir -p deploy/secrets && chmod 700 deploy/secrets
+docker run --rm --user 0:0 -v "$PWD/deploy/secrets:/keys" storix-api:local bun --no-install dist/scripts/push-keys.js generate --file /keys/vapid_keys.json --subject mailto:ops@example.com
+docker run --rm --user 0:0 -v "$PWD/deploy/secrets:/keys" storix-api:local chown 1000:1000 /keys/vapid_keys.json
+```
+
+The subject is a `mailto:` or `https:` address the push services may use to reach the operator. Then set `VAPID_KEYS_FILE=./secrets/vapid_keys.json` and redeploy. `deploy.ts` (and `--dry-run`) checks an existing file's mode and owner, never its content.
+
+Keep the file with the other secrets: a browser's subscription is bound to the public key it was made with, so a lost file means every browser subscribes again. The same script rotates (`rotate`, the old keys stay) and drops old ones (`prune --keep <kid>`); redeploy after either.
 
 ## Sign-in cut-over
 

@@ -1,51 +1,66 @@
 import { describe, expect, test } from "bun:test";
-import { ObjectId } from "mongodb";
-import type { NotificationDoc } from "../models";
-import { notificationView, pageInfoOf } from "./views.utils";
+import { changeOf, connectionView, preferencesView } from "./views.utils";
 
-describe("the views of the inbox", () => {
-  test("a notification shows its ids as strings", () => {
-    const workspaceId = new ObjectId();
-    const nodeId = new ObjectId();
-    const doc = {
+describe("the views of the notices", () => {
+  const page = {
+    items: [{ id: "n1" }],
+    pageInfo: { hasNextPage: false, endCursor: "n1" },
+    unreadCount: 1,
+    seenUpTo: null,
+  } as never;
+  const nodeOf = (data: Record<string, unknown>) =>
+    connectionView(page, new Map([["n1", data as never]])).edges[0]?.node;
+
+  test("a page is a connection whose cursors are the ids", () => {
+    const view = connectionView(page, new Map());
+    expect(view.edges[0]?.cursor).toBe("n1");
+    expect(view.unreadCount).toBe(1);
+  });
+
+  test("a notice carries the workspace and the node of its data", () => {
+    expect(
+      nodeOf({ workspaceId: "w1", workspace: "Team", nodeId: "f1", node: "A" }),
+    ).toMatchObject({
       id: "n1",
-      kind: "SHARED",
-      workspaceId,
-      actorId: "a1",
-      nodeId,
-      nodeName: "Docs",
-      role: "EDITOR",
-      percent: null,
-      readAt: null,
-      createdAt: new Date(0),
-    } as unknown as NotificationDoc;
-    expect(notificationView(doc)).toMatchObject({
-      id: "n1",
-      workspaceId: workspaceId.toHexString(),
-      nodeId: nodeId.toHexString(),
-      percent: null,
+      workspaceId: "w1",
+      workspaceName: "Team",
+      nodeId: "f1",
+      nodeName: "A",
     });
   });
 
-  test("a quota notification has no node", () => {
-    const doc = {
-      id: "n2",
-      workspaceId: new ObjectId(),
+  test("what is missing or not a string is null", () => {
+    expect(nodeOf({ workspaceId: 3 })).toMatchObject({
+      workspaceId: null,
+      workspaceName: null,
       nodeId: null,
-    } as unknown as NotificationDoc;
-    expect(notificationView(doc).nodeId).toBeNull();
+      nodeName: null,
+    });
   });
 
-  test("pageInfo follows the cursors", () => {
-    expect(pageInfoOf(null, "c1")).toEqual({
-      startCursor: null,
-      endCursor: "c1",
-      hasNextPage: true,
-      hasPreviousPage: false,
+  test("the preferences are one row per type and channel", () => {
+    const view = preferencesView({
+      value: { share: { inApp: true, push: true, mail: false } },
+      showPreviews: false,
+      push: { available: false, publicKey: null, kid: null },
+    } as never);
+    expect(view.preferences).toHaveLength(9);
+    expect(view.preferences[2]).toEqual({
+      type: "share",
+      channel: "MAIL",
+      enabled: false,
     });
-    expect(pageInfoOf("c1", null)).toMatchObject({
-      hasNextPage: false,
-      hasPreviousPage: true,
-    });
+  });
+
+  test("an update's rows are grouped by type; an unknown type refuses", () => {
+    expect(
+      changeOf([
+        { type: "share", channel: "MAIL", enabled: false },
+        { type: "share", channel: "IN_APP", enabled: true },
+      ]),
+    ).toEqual({ share: { mail: false, inApp: true } });
+    expect(
+      changeOf([{ type: "nope", channel: "MAIL", enabled: false }]),
+    ).toBeUndefined();
   });
 });

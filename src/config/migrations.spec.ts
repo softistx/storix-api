@@ -57,6 +57,8 @@ describe("the core migrations", () => {
   const NEW_CORE = [
     "2026-12-25-clavix-sign-in-errors",
     "2026-12-26-clavix-links-backfill",
+    "2026-12-27-notifications-notices",
+    "2026-12-28-notifications-to-notices",
   ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",

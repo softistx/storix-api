@@ -1,15 +1,21 @@
+import { identity } from "./config/auth";
 import { bucket } from "./config/bucket";
-import { closeDatabases } from "./config/db";
+import { closeDatabases, core } from "./config/db";
 import { env } from "./config/env";
 import { serverMailer, startMailer } from "./config/mailer";
+import { noticesOf } from "./config/notices";
+import { serverPush } from "./config/push";
 import { appRedis, closeQueues } from "./config/redis";
+import { loadTranslations } from "./core/translations/translations.load";
 import { startMailsWorker } from "./workers/mails";
+import { startNoticesWorkers } from "./workers/notify";
 import { startRenditionsWorker } from "./workers/renditions";
 
 // The background jobs as their own process (dist/worker.js): today the
 // renditions (`thumb` and `preview` of pictures and PDFs) and the notification
-// mails. It needs the same MONGO_URI, REDIS_URL, S3_* and MAIL_* as the server. Any number may run; each job
-// goes to one of them. SIGTERM and SIGINT stop it gracefully: the running jobs
+// deliveries (mail and Web Push). It needs the same MONGO_URI, REDIS_URL, S3_*,
+// MAIL_* and VAPID_KEYS_FILE as the server. Any number may run; each job goes to
+// one of them. SIGTERM and SIGINT stop it gracefully: the running jobs
 // get 20 seconds to finish, then Redis and Mongo close.
 if (appRedis === undefined) {
   console.error("the worker needs REDIS_URL");
@@ -24,12 +30,19 @@ console.log("renditions worker started");
 await startMailer();
 startMailsWorker(appRedis, serverMailer(), env.MAIL_FROM);
 console.log("mails worker started");
+const notices = noticesOf(identity, {
+  translations: await loadTranslations(core),
+  push: await serverPush(env.VAPID_KEYS_FILE),
+});
+const noticesWorkers = startNoticesWorkers(appRedis, notices);
+console.log("notify workers started");
 
 let stopping = false;
 async function stop() {
   if (stopping) return;
   stopping = true;
   try {
+    await noticesWorkers.stop({ grace: "20s" });
     await closeQueues({ grace: "20s" });
   } finally {
     try {

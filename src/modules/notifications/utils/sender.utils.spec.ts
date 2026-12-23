@@ -1,18 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createMemoryMailer, MailFailure, MailRefused } from "@softistx/mail";
-import { directSender, mailsHandler, queuedSender } from "./sender.utils";
+import { directSender, mailsHandler, noticeMailer } from "./sender.utils";
 
 const mail = { to: "a@storix.test", subject: "S", text: "T", html: "<p>T</p>" };
 
-describe("the senders of a prepared mail", () => {
-  test("the queued sender adds the job under the notification's id", async () => {
-    const added: unknown[] = [];
-    await queuedSender({
-      add: (job, options) => added.push({ job, options }),
-    })(mail, "notification-1");
-    expect(added).toEqual([{ job: mail, options: { id: "notification-1" } }]);
-  });
-
+describe("the senders of a mail", () => {
   test("the direct sender mails from the product address, with the id as key", async () => {
     const mailer = createMemoryMailer();
     await directSender(mailer, "noreply@storix.test")(mail, "notification-2");
@@ -96,5 +88,35 @@ describe("the senders of a prepared mail", () => {
         "noreply@storix.test",
       )({ data: mail, id: "n" } as never),
     ).rejects.toBeInstanceOf(MailFailure);
+  });
+
+  test("the notices' mailer sends from the product address", async () => {
+    const mailer = createMemoryMailer();
+    await noticeMailer(mailer, "noreply@storix.test").send({
+      ...mail,
+      idempotencyKey: "notice-1",
+    });
+    expect(mailer.sent[0]).toMatchObject({
+      to: "a@storix.test",
+      idempotencyKey: "notice-1",
+    });
+  });
+
+  test("a refusal stays final for a notice, unless an operator can fix it", async () => {
+    const refusing = (code: string) =>
+      noticeMailer(
+        {
+          send: async () => {
+            throw new MailRefused("no", { cause: { code } });
+          },
+        } as never,
+        "noreply@storix.test",
+      ).send(mail);
+    await expect(refusing("SEND_RECIPIENTS_SUPPRESSED")).rejects.toBeInstanceOf(
+      MailRefused,
+    );
+    await expect(refusing("SEND_DKIM_MISSING")).rejects.not.toBeInstanceOf(
+      MailRefused,
+    );
   });
 });

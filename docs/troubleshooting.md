@@ -432,3 +432,11 @@ the centre.
 - `FAILED` right after `addFile`: Redis refused the job, so no preview will come; the file itself is recorded and downloadable.
 - Without `REDIS_URL` a file stays `READY` with no previews: that is the setting, not a fault.
 
+
+## `notifications.errors.push-unavailable`
+
+`subscribePush` answers 503.
+
+**When:** the API has no Web Push key file: `VAPID_KEYS_FILE` is unset, or names a file that is not there.
+
+**Fix:** generate the pair and set `VAPID_KEYS_FILE` ([deployment.md](deployment.md#web-push)), then redeploy. A file that is there but readable by others, or malformed, stops the boot with `WebPushConfigError`: `chmod 600` it.
