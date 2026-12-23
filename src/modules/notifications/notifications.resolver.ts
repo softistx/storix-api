@@ -1,69 +1,66 @@
-import { requireAccountSession } from "@/core/access";
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { notificationsMongo } from "./models";
+import { invalidInput } from "@/i18n/fail";
+import { refusalOf } from "./notifications.errors";
 import {
-  listNotifications,
-  mailsOn,
-  markAllRead,
-  markRead,
-  setMails,
-  unreadCount,
-} from "./services";
-import { notificationView, pageInfoOf } from "./utils";
+  changeOf,
+  connectionView,
+  preferencesView,
+  viewerRecipient,
+} from "./utils";
 
-// The inbox is the caller's own, across workspaces: a session and no
+// The notices are the caller's own, across workspaces: a session and no
 // workspace header, and every read and write is filtered by the caller's
-// account, so there is no other account's notification to refuse.
+// account, so there is no other account's notice to refuse.
 export const notificationsResolvers: Resolvers = {
   Query: {
-    notifications: async (_, { first, after, unreadOnly }, ctx) => {
-      const { accountId } = requireAccountSession(ctx);
-      const page = await listNotifications(
-        notificationsMongo(ctx.tenancy.core),
-        {
-          accountId,
-          first,
-          after: after ?? null,
-          unreadOnly,
-        },
-      );
-      return {
-        nodes: page.items.map(notificationView),
-        pageInfo: pageInfoOf(after ?? null, page.endCursor),
-        totalCount: page.totalCount,
-      };
+    notices: async (_, { first, after, unread }, ctx) => {
+      const recipient = viewerRecipient(ctx);
+      const page = await ctx.notices.notices.list(recipient, {
+        first,
+        unread,
+        ...(typeof after === "string" && { after }),
+      });
+      const ids = page.items.map((item) => item.id);
+      return connectionView(page, await ctx.notices.dataOf(recipient, ids));
     },
-    unreadNotificationCount: (_, __, ctx) =>
-      unreadCount(
-        notificationsMongo(ctx.tenancy.core),
-        requireAccountSession(ctx).accountId,
-      ),
-    mailPreferences: async (_, __, ctx) => ({
-      mails: await mailsOn(
-        notificationsMongo(ctx.tenancy.core),
-        requireAccountSession(ctx).accountId,
-      ),
-    }),
+    notificationPreferences: async (_, __, ctx) =>
+      preferencesView(await ctx.notices.preferences.get(viewerRecipient(ctx))),
   },
   Mutation: {
-    markNotificationRead: async (_, { id }, ctx) =>
-      notificationView(
-        await markRead(notificationsMongo(ctx.tenancy.core), {
-          accountId: requireAccountSession(ctx).accountId,
-          id,
+    markNoticesRead: (_, { ids }, ctx) =>
+      ctx.notices.markRead(viewerRecipient(ctx), ids ?? "all"),
+    subscribePush: async (_, { subscription }, ctx) => {
+      const recipient = viewerRecipient(ctx);
+      const { endpoint, keys, expirationTime, userAgent } = subscription;
+      try {
+        return await ctx.notices.subscribePush(recipient, {
+          endpoint,
+          keys: { p256dh: keys.p256dh, auth: keys.auth },
+          expirationTime: expirationTime ?? null,
+          ...(typeof userAgent === "string" && { userAgent }),
+        });
+      } catch (error) {
+        throw refusalOf(error);
+      }
+    },
+    unsubscribePush: (_, { endpoint }, ctx) =>
+      ctx.notices.unsubscribePush(viewerRecipient(ctx), endpoint),
+    updateNotificationPreferences: async (_, args, ctx) => {
+      const recipient = viewerRecipient(ctx);
+      const value = changeOf(args.preferences ?? []);
+      if (value === undefined) {
+        throw invalidInput([
+          { path: "preferences", code: "validation.errors.invalid" },
+        ]);
+      }
+      return preferencesView(
+        await ctx.notices.preferences.update(recipient, {
+          value,
+          ...(typeof args.showPreviews === "boolean" && {
+            showPreviews: args.showPreviews,
+          }),
         }),
-      ),
-    markAllNotificationsRead: (_, __, ctx) =>
-      markAllRead(
-        notificationsMongo(ctx.tenancy.core),
-        requireAccountSession(ctx).accountId,
-      ),
-    setMailPreferences: async (_, { mails }, ctx) => ({
-      mails: await setMails(
-        notificationsMongo(ctx.tenancy.core),
-        requireAccountSession(ctx).accountId,
-        mails,
-      ),
-    }),
+      );
+    },
   },
 };

@@ -11,4 +11,5 @@ export const retiredCodes: readonly string[] = [
   "identity.errors.session-not-found",
   "identity.errors.token-invalid",
   "invitations.errors.password-required",
+  "notifications.errors.not-found",
 ];

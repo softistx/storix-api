@@ -1,60 +1,119 @@
-"What a notification tells."
-enum NotificationKind {
-  "A node was shared with you, or with a team you belong to."
-  SHARED
-  "Your role on a shared node changed."
-  ROLE_CHANGED
-  "A workspace you administer crossed 85 % or 95 % of its storage quota."
-  QUOTA_THRESHOLD
+"A way a notice reaches you."
+enum NotificationChannel {
+  IN_APP
+  PUSH
+  MAIL
 }
 
-"One line of your inbox. It spans every workspace you belong to."
-type Notification {
+"One notice. Your notices span every workspace you belong to."
+type Notice {
   id: ID!
-  kind: NotificationKind!
-  workspaceId: ID!
-  "The account that caused it, or null (a quota threshold)."
-  actorId: ID
+  "`share`, `role-changed` or `quota`."
+  type: String!
+  "Worded in your language."
+  title: String!
+  body: String
+  "The path of the web UI it leads to."
+  href: String
+  "The workspace it is about."
+  workspaceId: ID
+  "That workspace's name when the notice was made."
+  workspaceName: String
+  "The file or folder it is about; null for a quota notice."
   nodeId: ID
-  "The node's name when it happened."
+  "That node's name when the notice was made."
   nodeName: String
-  "The role granted (SHARED, ROLE_CHANGED)."
-  role: GrantRole
-  "The threshold crossed, 85 or 95 (QUOTA_THRESHOLD)."
-  percent: Int
+  createdAt: DateTime!
   "Null while unread."
   readAt: DateTime
-  createdAt: DateTime!
 }
 
-type NotificationPage {
-  nodes: [Notification!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
+type NoticeEdge {
+  cursor: String!
+  node: Notice!
 }
 
-"Whether you receive a mail for each notification. Notifications are always recorded."
-type MailPreferences {
-  mails: Boolean!
+type NoticePageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type NoticeConnection {
+  edges: [NoticeEdge!]!
+  pageInfo: NoticePageInfo!
+  unreadCount: Int!
+  seenUpTo: DateTime
+}
+
+"A device registered for Web Push."
+type PushDevice {
+  id: ID!
+  endpoint: String!
+}
+
+"Whether this server sends Web Push, and the public key to subscribe with."
+type PushAvailability {
+  available: Boolean!
+  publicKey: String
+  kid: String
+}
+
+type NotificationPreference {
+  "`share`, `role-changed` or `quota`."
+  type: String!
+  channel: NotificationChannel!
+  enabled: Boolean!
+}
+
+type NotificationPreferences {
+  "One row per type and channel."
+  preferences: [NotificationPreference!]!
+  "Whether a push of a sensitive notice (a share, a role change) may show names on a locked screen. Off by default."
+  showPreviews: Boolean!
+  push: PushAvailability!
+}
+
+input NotificationPreferenceInput {
+  type: String! @constraint(maxLength: 50)
+  channel: NotificationChannel!
+  enabled: Boolean!
+}
+
+input PushKeysInput {
+  p256dh: String! @constraint(maxLength: 200)
+  auth: String! @constraint(maxLength: 100)
+}
+
+"A browser's `PushSubscription.toJSON()`."
+input PushSubscriptionInput {
+  "An https URL of a browser's push service."
+  endpoint: String! @constraint(maxLength: 2048)
+  "Milliseconds since the epoch."
+  expirationTime: Float
+  keys: PushKeysInput!
+  userAgent: String @constraint(maxLength: 512)
 }
 
 type Query {
-  "Your notifications, newest first. Needs a session, no workspace header."
-  notifications(
-    first: Int! = 50 @constraint(min: 1, max: 100)
-    after: String @constraint(maxLength: 500)
-    unreadOnly: Boolean! = false
-  ): NotificationPage!
-  "How many of your notifications are unread."
-  unreadNotificationCount: Int!
-  mailPreferences: MailPreferences!
+  "Your notices, newest first; `after` is a notice's cursor. Needs a session, no workspace header."
+  notices(
+    first: Int! = 20 @constraint(min: 1, max: 50)
+    after: String @constraint(maxLength: 200)
+    unread: Boolean! = false
+  ): NoticeConnection!
+  notificationPreferences: NotificationPreferences!
 }
 
 type Mutation {
-  "Marks one notification read (idempotent). 404 `notifications.errors.not-found` when it is not yours."
-  markNotificationRead(id: ID!): Notification!
-  "Marks every unread notification read; answers how many it changed."
-  markAllNotificationsRead: Int!
-  "Turns the mail of your notifications on or off."
-  setMailPreferences(mails: Boolean!): MailPreferences!
+  "Marks the listed notices read, or all of them without `ids` (an empty list marks none); answers how many changed."
+  markNoticesRead(ids: [ID!] @constraint(maxItems: 50)): Int!
+  "Registers this device. 503 `notifications.errors.push-unavailable` without a key pair, 400 `notifications.errors.invalid-subscription` for what is not a push subscription."
+  subscribePush(subscription: PushSubscriptionInput!): PushDevice!
+  "Forgets this device; false when it was not yours."
+  unsubscribePush(endpoint: String! @constraint(maxLength: 2048)): Boolean!
+  "Changes the listed choices and leaves the others."
+  updateNotificationPreferences(
+    preferences: [NotificationPreferenceInput!] @constraint(maxItems: 20)
+    showPreviews: Boolean
+  ): NotificationPreferences!
 }

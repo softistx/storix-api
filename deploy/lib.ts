@@ -9,6 +9,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { $ } from "bun";
+import type { SecretStat } from "./clavix";
+import { pushEnv } from "./push";
 
 export const DEPLOY_DIR = dirname(new URL(import.meta.url).pathname);
 export const API_ROOT = resolve(DEPLOY_DIR, "..");
@@ -165,6 +167,14 @@ export type Stack = {
   ) => ReturnType<typeof $>;
 };
 
+/** The metadata of a secret file, never its content. */
+export function secretStat(path: string): SecretStat | undefined {
+  if (!existsSync(path)) return undefined;
+  const found = statSync(path);
+  const { mode, uid, size } = found;
+  return { isFile: found.isFile(), mode, uid, size };
+}
+
 /**
  * Loads the stack named by `--env` (default deploy/.env) and `--prefix`. The compose process gets the file's values
  * and loses any shell export of the same names, so a stale export in a profile
@@ -180,7 +190,11 @@ export async function loadStack(args: string[]): Promise<Stack> {
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
-  const env = composeEnv(process.env, values, prefix);
+  const env = {
+    ...composeEnv(process.env, values, prefix),
+    // A Web Push key file that is not there yet: mounted as /dev/null.
+    ...pushEnv(values, DEPLOY_DIR, secretStat),
+  };
   const files = ["-f", `${DEPLOY_DIR}/docker-compose.yaml`];
   return {
     envFile,

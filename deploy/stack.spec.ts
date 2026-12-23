@@ -81,6 +81,15 @@ describe("docker-compose.yaml", () => {
     expect(composeText).not.toContain(v("MAIL_URL:?"));
   });
 
+  test("the Web Push key file is optional, mounted read by the api and the worker only", () => {
+    expect(apiEnv["VAPID_KEYS_FILE"]).toBe("/run/secrets/vapid_keys");
+    expect(composeText).toContain(v("VAPID_KEYS_FILE:-/dev/null"));
+    for (const name of ["api", "worker"])
+      expect(compose.services[name]?.secrets, name).toContain("vapid_keys");
+    for (const name of ["jobs", "migrate", "ui"])
+      expect(compose.services[name]?.secrets, name).not.toContain("vapid_keys");
+  });
+
   test("each service mounts its own identity secrets only, and reads them by file", () => {
     const api = ["clavix_machine_secret", "clavix_webhook_secret"];
     const own: Record<string, string[]> = {

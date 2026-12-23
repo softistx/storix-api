@@ -1,52 +1,30 @@
 import { describe, expect, test } from "bun:test";
 import { toObjectId } from "@softistx/mongo";
 import { tenancy } from "@/config/tenancy";
-import type { Account } from "@/core/identity";
 import { workspacesMongo } from "@/core/workspaces";
+import { noticeFixture, storedNotices } from "../../../../test/notices.harness";
 import { roleArea } from "../../../../test/roles.harness";
-import { notificationsMongo } from "../models";
+import { recipientOf } from "../utils";
 import { Notifier } from "./notifier.service";
-import { setMails } from "./preferences.service";
 
 type Area = Awaited<ReturnType<typeof roleArea>>;
 
-// A notifier over fake accounts (their locale chosen per account), a text that
-// shows the language it was asked in, and a sender that keeps the mails.
 function notifierOf(area: Area, locales: Record<string, "en" | "fr"> = {}) {
-  const sent: { to: string; subject: string; id: string }[] = [];
-  const logs: string[] = [];
-  const failing = { on: false };
+  const fixture = noticeFixture({ locales });
   const notifier = new Notifier({
-    accounts: {
-      byIds: async (ids) =>
-        ids.map(
-          (accountId): Account => ({
-            accountId,
-            email: `${accountId}@storix.test`,
-            name: `Name of ${accountId}`,
-            locale: locales[accountId] ?? "en",
-            emailVerified: true,
-          }),
-        ),
-    },
-    send: async (mail, id) => {
-      if (failing.on) throw new Error("queue down");
-      sent.push({ to: mail.to, subject: mail.subject, id });
-    },
-    text: (language, key) => `${language}:${key}`,
-    log: (message) => logs.push(message),
+    centre: fixture.centre,
+    accounts: fixture.accounts,
+    log: (message) => fixture.logs.push(message),
   });
   const scope = {
     tenant: { id: area.workspace.id, name: "Acme" },
     mongo: area.database,
     core: tenancy.core,
   } as never;
-  return { notifier, sent, logs, failing, scope };
+  return { ...fixture, notifier, scope };
 }
 
-const mongo = () => notificationsMongo(tenancy.core);
-const inboxOf = (accountId: string) =>
-  mongo().db.notifications.findMany({ filter: { accountId } });
+const inboxOf = storedNotices;
 
 async function shareEvent(area: Area, guestMemberId: string, actorId?: string) {
   return {
@@ -70,21 +48,19 @@ describe("the notifier", () => {
     const inbox = await inboxOf(guestId);
     expect(inbox).toHaveLength(1);
     expect(inbox[0]).toMatchObject({
-      kind: "SHARED",
-      nodeName: "Shared",
-      role: "EDITOR",
-      readAt: null,
+      type: "share",
+      data: { node: "Shared", role: "EDITOR" },
     });
+    expect(inbox[0]?.readAt ?? null).toBeNull();
     expect(n.sent).toEqual([
       {
         to: `${guestId}@storix.test`,
         subject: "fr:notifications.mail.shared.subject",
-        id: `notification-${inbox[0]?.id}`,
       },
     ]);
   });
 
-  test("a role change is its own kind and mail", async () => {
+  test("a role change is its own type and mail", async () => {
     const a = await roleArea();
     const guest = await a.w.join(a.workspace, "MEMBER");
     const n = notifierOf(a);
@@ -93,7 +69,7 @@ describe("the notifier", () => {
       ...(await shareEvent(a, guest.memberId)),
     });
     const inbox = await inboxOf(guest.user.principal.accountId);
-    expect(inbox.map((x) => x.kind)).toEqual(["ROLE_CHANGED"]);
+    expect(inbox.map((x) => x.type)).toEqual(["role-changed"]);
     expect(n.sent[0]?.subject).toBe(
       "en:notifications.mail.role-changed.subject",
     );
@@ -111,7 +87,7 @@ describe("the notifier", () => {
     expect(n.sent).toEqual([]);
   });
 
-  test("a team grant gives one notification and one mail per member", async () => {
+  test("a team grant gives one notice and one mail per member", async () => {
     const a = await roleArea();
     const one = await a.w.join(a.workspace, "MEMBER");
     const two = await a.w.join(a.workspace, "MEMBER");
@@ -132,11 +108,14 @@ describe("the notifier", () => {
     }
   });
 
-  test("mails off keeps the notification and sends nothing", async () => {
+  test("mails off keeps the notice and sends nothing", async () => {
     const a = await roleArea();
     const guest = await a.w.join(a.workspace, "MEMBER");
-    await setMails(mongo(), guest.user.principal.accountId, false);
     const n = notifierOf(a);
+    await n.centre.preferences.update(
+      recipientOf(guest.user.principal.accountId),
+      { value: { share: { mail: false } } },
+    );
     await n.notifier.shared({
       scope: n.scope,
       ...(await shareEvent(a, guest.memberId)),
@@ -145,7 +124,7 @@ describe("the notifier", () => {
     expect(n.sent).toEqual([]);
   });
 
-  test("a sender that fails is logged and the notification stands", async () => {
+  test("a sender that fails is logged and the notice stands", async () => {
     const a = await roleArea();
     const guest = await a.w.join(a.workspace, "MEMBER");
     const n = notifierOf(a);
@@ -155,7 +134,7 @@ describe("the notifier", () => {
       ...(await shareEvent(a, guest.memberId)),
     });
     expect(await inboxOf(guest.user.principal.accountId)).toHaveLength(1);
-    expect(n.logs.join()).toContain("not sent");
+    expect(n.logs.join()).toContain("not delivered");
   });
 
   test("an event that cannot be notified never throws", async () => {
@@ -195,8 +174,8 @@ describe("the quota alerts", () => {
     expect(n.sent).toHaveLength(2);
     expect(await inboxOf(member.user.principal.accountId)).toEqual([]);
     const adminInbox = await inboxOf(admin.user.principal.accountId);
-    expect(adminInbox.map((x) => [x.kind, x.percent])).toEqual([
-      ["QUOTA_THRESHOLD", 85],
+    expect(adminInbox.map((x) => [x.type, x.data["percent"]])).toEqual([
+      ["quota", 85],
     ]);
 
     await setUsage(a, 95, 100);
@@ -204,8 +183,8 @@ describe("the quota alerts", () => {
     expect(n.sent).toHaveLength(4);
     expect(
       (await inboxOf(admin.user.principal.accountId))
-        .map((x) => x.percent)
-        .sort((x, y) => (x ?? 0) - (y ?? 0)),
+        .map((x) => Number(x.data["percent"]))
+        .sort((x, y) => x - y),
     ).toEqual([85, 95]);
   });
 

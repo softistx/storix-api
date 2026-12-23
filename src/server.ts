@@ -5,6 +5,7 @@ import { boot } from "./config/boot";
 import { connection } from "./config/db";
 import { env } from "./config/env";
 import { startMailer } from "./config/mailer";
+import { serverPush } from "./config/push";
 
 const translations = await boot(connection.client.db(env.MONGO_CORE_DATABASE), {
   autoMigrate: Bun.env["NODE_ENV"] !== "production",
@@ -13,5 +14,6 @@ const translations = await boot(connection.client.db(env.MONGO_CORE_DATABASE), {
   }),
 });
 await startMailer();
-createApp({ translations }).listen({ port: env.PORT });
+const push = await serverPush(env.VAPID_KEYS_FILE);
+createApp({ translations, push }).listen({ port: env.PORT });
 console.log(`storix-api listening on :${env.PORT}`);

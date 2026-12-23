@@ -35,7 +35,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { $ } from "bun";
-import { clavixProblems, type SecretStat } from "./clavix";
+import { clavixProblems } from "./clavix";
 import {
   API_ROOT,
   DEPLOY_DIR,
@@ -45,12 +45,14 @@ import {
   loadStack,
   parseEnv,
   resolvePrefix,
+  secretStat,
   uiContext,
   underHostLock,
 } from "./lib";
 import { mailKeyPath, mailProblems, mailTransportOf } from "./mail";
 import { BACKUP_OFF_LINE, deploySteps, envProblems, renderPlan } from "./plan";
 import { pruneImages } from "./prune";
+import { pushEnv, pushProblems } from "./push";
 import { bunIn, recreateUi, widgetCheckout } from "./widget";
 
 // The bumail service key file, found or not (its content is never read here).
@@ -67,19 +69,12 @@ function mailKeyFile(values: Record<string, string>) {
     : { exists: false, mode: 0 };
 }
 
-// The metadata of a secret file, never its content.
-function secretStat(path: string): SecretStat | undefined {
-  if (!existsSync(path)) return undefined;
-  const found = statSync(path);
-  const { mode, uid, size } = found;
-  return { isFile: found.isFile(), mode, uid, size };
-}
-
 function settingProblems(values: Record<string, string>, backup: boolean) {
   return [
     ...envProblems(values, { backup }),
     ...mailProblems(values, mailKeyFile(values)),
     ...clavixProblems(values, DEPLOY_DIR, secretStat),
+    ...pushProblems(values, DEPLOY_DIR, secretStat),
   ];
 }
 
@@ -173,6 +168,9 @@ if (bumailNetwork.exitCode !== 0)
   fail(
     "the external docker network `bumail-internal` does not exist (bumail's stack creates it)",
   );
+
+if (pushEnv(stack.values, DEPLOY_DIR, secretStat)["VAPID_KEYS_FILE"])
+  step("push", `off: ${stack.values["VAPID_KEYS_FILE"]} is not on the host`);
 
 const widget = options.ui ? widgetCheckout(stack.values, DEPLOY_DIR) : null;
 if (widget && !existsSync(`${widget}/package.json`))

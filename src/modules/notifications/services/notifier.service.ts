@@ -1,34 +1,29 @@
-import type { Account } from "@/core/identity";
 import { membersMongo } from "@/core/members";
 import type { Notify, ShareEvent, UsageEvent } from "@/core/notify";
 import { storageOf, workspacesMongo } from "@/core/workspaces";
-import type { NotificationDoc } from "../models";
 import { notificationsMongo } from "../models";
-import type { MailSender } from "../utils";
-import { levelOf, type MailContent, type MailKind, mailOf } from "../utils";
-import { type NewNotification, recordNotifications } from "./inbox.service";
-import { mailsOff } from "./preferences.service";
+import type { NoticeType } from "../notifications.catalogue";
+import { levelOf, recipientOf } from "../utils";
+import type { NoticeCentre } from "./centre.service";
 import { claimLevel } from "./quota.service";
 import { administratorsOf, recipientsOfGrant } from "./recipients.service";
 
 export interface NotifierDeps {
-  accounts: { byIds(ids: readonly string[]): Promise<Account[]> };
-  send: MailSender;
-  // A text of the translations in a language, the key itself when there is
-  // none (no translations loaded).
-  text: (
-    language: string,
-    key: string,
-    params?: Record<string, string | number>,
-  ) => string;
+  centre: Pick<NoticeCentre, "notify">;
+  accounts: {
+    byIds(
+      ids: readonly string[],
+    ): Promise<readonly { accountId: string; name: string }[]>;
+  };
   log?: (message: string) => void;
 }
 
-// Records the notifications of the events the other modules report
-// (`@/core/notify`) and mails them, unless the recipient turned mails off.
-// Prepared in the request (recipients, language, text), sent in the
-// background (the `MailSender`). It never throws: a notification that fails is
-// logged, and the request that caused it stands.
+type NoticeData = Record<string, string | number>;
+
+// Makes the notices of the events the other modules report (`@/core/notify`);
+// @softistx/notify stores them and delivers them by each recipient's
+// preferences. It never throws: a notice that fails is logged, and the request
+// that caused it stands.
 export class Notifier implements Notify {
   readonly #deps: NotifierDeps;
 
@@ -37,11 +32,11 @@ export class Notifier implements Notify {
   }
 
   shared(event: ShareEvent): Promise<void> {
-    return this.#grant(event, "SHARED", "shared");
+    return this.#grant(event, "share");
   }
 
   roleChanged(event: ShareEvent): Promise<void> {
-    return this.#grant(event, "ROLE_CHANGED", "role-changed");
+    return this.#grant(event, "role-changed");
   }
 
   usage(event: UsageEvent): Promise<void> {
@@ -57,27 +52,15 @@ export class Notifier implements Notify {
         membersMongo(scope.core),
         workspaceId,
       );
-      await this.#deliver(
-        scope.core,
-        admins.map(
-          (accountId): NewNotification => ({
-            accountId,
-            workspaceId,
-            kind: "QUOTA_THRESHOLD",
-            percent: level,
-          }),
-        ),
-        "quota",
-        () => ({ workspace: scope.tenant.name, percent: level }),
-      );
+      await this.#send(admins, "quota", workspaceId, {
+        workspaceId,
+        workspace: scope.tenant.name,
+        percent: level,
+      });
     });
   }
 
-  #grant(
-    event: ShareEvent,
-    kind: "SHARED" | "ROLE_CHANGED",
-    mail: MailKind,
-  ): Promise<void> {
+  #grant(event: ShareEvent, type: NoticeType): Promise<void> {
     return this.#guarded(async () => {
       const { scope } = event;
       const workspaceId = scope.tenant.id;
@@ -89,90 +72,47 @@ export class Notifier implements Notify {
         },
         event,
       );
+      if (recipients.length === 0) return;
       const [actor] = await this.#deps.accounts.byIds([event.actorId]);
-      await this.#deliver(
-        scope.core,
-        recipients.map(
-          (accountId): NewNotification => ({
-            accountId,
-            workspaceId,
-            kind,
-            actorId: event.actorId,
-            nodeId: event.node.id,
-            nodeName: event.node.name,
-            role: event.role,
-          }),
-        ),
-        mail,
-        () => ({
-          actor: actor?.name ?? "",
-          node: event.node.name,
-          role: event.role,
-        }),
-      );
+      await this.#send(recipients, type, event.node.id, {
+        workspaceId,
+        workspace: scope.tenant.name,
+        actorId: event.actorId,
+        actor: actor?.name ?? "",
+        nodeId: event.node.id,
+        node: event.node.name,
+        role: event.role,
+      });
     });
   }
 
-  // Records the rows, then mails each recipient who has not turned mails off,
-  // in their own language.
-  async #deliver(
-    core: unknown,
-    rows: readonly NewNotification[],
-    mail: MailKind,
-    params: () => Record<string, string | number>,
+  // One notice per recipient; one that fails leaves the others.
+  async #send(
+    accountIds: readonly string[],
+    type: NoticeType,
+    ref: string,
+    data: NoticeData,
   ): Promise<void> {
-    if (rows.length === 0) return;
-    const mongo = notificationsMongo(core);
-    const docs = await recordNotifications(mongo, rows);
-    const off = await mailsOff(
-      mongo,
-      docs.map((doc) => doc.accountId),
-    );
-    const wanted = docs.filter((doc) => !off.has(doc.accountId));
-    if (wanted.length === 0) return;
-    const accounts = new Map(
-      (
-        await this.#deps.accounts.byIds([
-          ...new Set(wanted.map((doc) => doc.accountId)),
-        ])
-      ).map((account) => [account.accountId, account]),
-    );
     await Promise.all(
-      wanted.map((doc) =>
-        this.#mail(doc, accounts.get(doc.accountId), mail, params()),
+      accountIds.map((accountId) =>
+        this.#guarded(async () => {
+          await this.#deps.centre.notify(recipientOf(accountId), {
+            type,
+            ref,
+            data,
+          });
+        }),
       ),
     );
-  }
-
-  async #mail(
-    doc: NotificationDoc,
-    account: Account | undefined,
-    kind: MailKind,
-    params: Record<string, string | number>,
-  ): Promise<void> {
-    if (account === undefined) return;
-    const content: MailContent = mailOf(kind, params, (key, values) =>
-      this.#deps.text(account.locale, key, values),
-    );
-    try {
-      await this.#deps.send(
-        { to: account.email, ...content },
-        `notification-${doc.id}`,
-      );
-    } catch (error) {
-      this.#log(`notification mail ${doc.id} not sent: ${String(error)}`);
-    }
   }
 
   async #guarded(run: () => Promise<void>): Promise<void> {
     try {
       await run();
     } catch (error) {
-      this.#log(`notification not made: ${String(error)}`);
+      (this.#deps.log ?? ((text: string) => console.warn(text)))(
+        `notification not made: ${String(error)}`,
+      );
     }
-  }
-
-  #log(message: string): void {
-    (this.#deps.log ?? ((text: string) => console.warn(text)))(message);
   }
 }
