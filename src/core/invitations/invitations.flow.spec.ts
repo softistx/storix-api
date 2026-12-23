@@ -16,7 +16,6 @@ describe("an invitation", () => {
       organization: `Name ${workspace.slug}`,
       role: "ADMIN",
       email,
-      needsPassword: true,
     });
 
     const person = await w.h.account(email);
