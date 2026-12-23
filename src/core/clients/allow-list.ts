@@ -15,6 +15,7 @@ export const clientFields: Readonly<
     folders: "FILES_READ",
     nodePath: "FILES_READ",
     roots: "FILES_READ",
+    usages: "USAGES_WRITE",
     shareLinks: "SHARES_WRITE",
   },
   Mutation: {
@@ -35,6 +36,8 @@ export const clientFields: Readonly<
     revokeShareLink: "SHARES_WRITE",
     mintAccessToken: "TOKENS_MINT",
     revokeAccessToken: "TOKENS_MINT",
+    setFileUsage: "USAGES_WRITE",
+    removeFileUsage: "USAGES_WRITE",
   },
   AccessToken: {
     token: true,
@@ -100,6 +103,8 @@ export const clientFields: Readonly<
     rendition: true,
     versions: true,
     links: "SHARES_WRITE",
+    usages: "USAGES_WRITE",
+    usageCount: "USAGES_WRITE",
   },
   NodePage: {
     nodes: true,
@@ -131,6 +136,22 @@ export const clientFields: Readonly<
     preset: true,
     mimeType: true,
     size: true,
+  },
+  FileUsage: {
+    id: true,
+    fileId: true,
+    appId: true,
+    app: true,
+    refType: true,
+    refId: true,
+    label: true,
+    url: true,
+    createdAt: true,
+    updatedAt: true,
+  },
+  FileUsagePage: {
+    usages: true,
+    pageInfo: true,
   },
   ShareLinkPage: {
     links: true,

@@ -244,8 +244,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   notifications, invitations, grants and client management included. Only `/graphql` and
   `/media` are open to a client.
 - **Client scopes**: `FILES_READ`, `FILES_WRITE`, `SHARES_WRITE` (share links), and
-  `TOKENS_MINT` (scoped tokens), and `USAGES_WRITE`, grantable already and opening nothing
-  until A30. A
+  `TOKENS_MINT` (scoped tokens), and `USAGES_WRITE` (where it uses a file). A
   client reaches its app space only (principal `CLIENT`): anything outside is the same 404 as a
   missing node. No grant gives a client another folder.
 - **Binding a client**: `createClientApp`, `updateClientApp` (name, scopes, origins, enabled),
@@ -338,8 +337,12 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   transaction that changes a ref; a nightly job reconciles it. The UI shows used, quota and the
   split current / versions / trash; warnings at 85 % and 95 % (material's `getUsage` footer),
   a notification to admins at both thresholds.
-- **In use**: trashing a file with `usages` asks for a confirmation in the UI and is refused to
-  a client unless `force: true` (`files.errors.in-use`, ported from `media.in-use`).
+- **In use**: trashing a file that has `usages`, alone or under a folder, is refused to every
+  caller, person or client app, unless `force: true` (`files.errors.in-use`); the UI asks for a
+  confirmation and sends it. Only client apps write usages, under their own reference. A client
+  sees its own; a person who reads the file sees those of every app that is not revoked. A
+  revoked app's usages no longer count; a disabled app's still do. A move keeps them, a copy has
+  none, a purge deletes them.
 
 ### 3.10 Previews, search and the AI pipeline
 

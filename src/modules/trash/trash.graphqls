@@ -19,8 +19,15 @@ extend type Mutation {
   nodes trashed. Needs `nodes:manage`. 404 `nodes.errors.not-found` (also for a
   node already trashed); 409 `nodes.errors.root-locked`, 409
   `nodes.errors.move-too-large` (a folder with more than 5,000 nodes under it).
+
+  A file a client app uses, alone or under a selected folder, refuses the
+  whole call (409 `files.errors.in-use`) unless `force` is true. The records
+  of the use are kept, so a restore brings them back.
   """
-  trashNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): [Node!]!
+  trashNodes(
+    ids: [ID!]! @constraint(minItems: 1, maxItems: 100)
+    force: Boolean! = false
+  ): [Node!]!
 
   """
   Brings trashed nodes back, folders with what went with them. A node returns
@@ -36,7 +43,7 @@ extend type Mutation {
 
   """
   Deletes trashed nodes for good, with everything under them: their versions,
-  stars and recents go, the blobs they held are released (the sweep removes
+  stars, recents and usages go, the blobs they held are released (the sweep removes
   the objects) and the quota is freed. Answers the nodes removed. Needs
   `nodes:manage`. 409 `trash.errors.not-trashed`; 404
   `nodes.errors.not-found`.

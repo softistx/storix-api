@@ -1,0 +1,88 @@
+"""
+Where a client app uses a file: the app's own reference (`refType`, `refId`)
+to the thing that holds it. While an app that is not revoked uses a file,
+`trashNodes` refuses it unless `force` is true.
+"""
+type FileUsage {
+  id: ID!
+  fileId: ID!
+  "The id of the app's binding (`ClientApp.id`)."
+  appId: ID!
+  "The app's name in the workspace."
+  app: String!
+  refType: String!
+  refId: String!
+  "What a person reads: the name of the thing that holds the file."
+  label: String!
+  "Where the app shows that thing."
+  url: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type FileUsagePage {
+  usages: [FileUsage!]!
+  pageInfo: PageInfo!
+}
+
+input SetFileUsageInput {
+  fileId: ID!
+  refType: String! @constraint(minLength: 1, maxLength: 50)
+  refId: String! @constraint(minLength: 1, maxLength: 200)
+  label: String! @constraint(minLength: 1, maxLength: 200)
+  url: String @constraint(maxLength: 2000, pattern: "^https?://")
+}
+
+input RemoveFileUsageInput {
+  fileId: ID!
+  refType: String! @constraint(minLength: 1, maxLength: 50)
+  refId: String! @constraint(minLength: 1, maxLength: 200)
+}
+
+extend type File {
+  """
+  Where the file is used, the newest first, 100 at most (`usageCount` counts
+  them all; `usages` pages them). A client app sees its own references only; a
+  person who reads the file sees those of every app that is not revoked. A
+  client needs `usages:write`.
+  """
+  usages: [FileUsage!]!
+  "How many references `usages` would list."
+  usageCount: Int!
+}
+
+extend type Query {
+  """
+  References to files, newest first. A client app (`usages:write`) gets its own
+  only, all of them or those `fileId`, `refType` and `refId` match. A person
+  must give `fileId` and be able to read that file (`nodes:read`): 400
+  `validation.errors.invalid-input`, 404 `nodes.errors.not-found`. 400
+  `validation.errors.invalid-cursor`.
+  """
+  usages(
+    fileId: ID
+    refType: String @constraint(maxLength: 50)
+    refId: String @constraint(maxLength: 200)
+    first: Int! = 50 @constraint(min: 1, max: 100)
+    after: String @constraint(maxLength: 500)
+  ): FileUsagePage!
+}
+
+extend type Mutation {
+  """
+  Records that the calling client app uses a file it reaches, under its own
+  reference. Idempotent: the same file and reference is one record, whose
+  `label` and `url` are replaced (a `url` left out is removed). Client apps
+  only (`usages:write`): a person is 403 `auth.errors.forbidden`. 404
+  `nodes.errors.not-found` (also for a trashed file), 400
+  `files.errors.not-a-file`.
+  """
+  setFileUsage(input: SetFileUsageInput!): FileUsage!
+
+  """
+  Forgets one of the calling app's references to a file, trashed or not.
+  Answers whether there was one. Client apps only (`usages:write`): a person is
+  403 `auth.errors.forbidden`. 404 `nodes.errors.not-found`.
+  """
+  removeFileUsage(input: RemoveFileUsageInput!): Boolean!
+}

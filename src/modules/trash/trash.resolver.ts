@@ -37,7 +37,7 @@ export const trashResolvers: Resolvers = {
     },
   },
   Mutation: {
-    trashNodes: async (_, { ids }, ctx) => {
+    trashNodes: async (_, { ids, force }, ctx) => {
       const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const trashed = await trashNodes(
         filesMongo(scope.mongo),
@@ -46,6 +46,7 @@ export const trashResolvers: Resolvers = {
           workspaceId: scope.tenant.id,
           accountId: await callerSeat(scope, principal.accountId),
           ids,
+          force,
         },
       );
       const done = doneBy(ctx, scope.tenant.id, principal);

@@ -1,5 +1,4 @@
-// What a machine client may be given (plan §3.7). `TOKENS_MINT` and
-// `USAGES_WRITE` are grantable already and open no operation yet.
+// What a machine client may be given (plan §3.7).
 export const clientScopes = [
   "FILES_READ",
   "FILES_WRITE",

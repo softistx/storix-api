@@ -20,6 +20,16 @@ export async function liveBinding(
   );
 }
 
+// The bindings of a workspace that are not revoked, disabled ones included.
+export function currentBindings(
+  core: unknown,
+  workspaceId: string,
+): Promise<BindingDoc[]> {
+  return clientsMongo(core).db.clientBindings.findMany({
+    filter: { workspaceId, status: { $ne: "REVOKED" } },
+  });
+}
+
 export async function bindingById(
   core: unknown,
   workspaceId: string,

@@ -21,6 +21,7 @@ import { searchModule } from "./search/public";
 import { sharesModule } from "./shares/public";
 import { teamsModule } from "./teams/public";
 import { trashModule } from "./trash/public";
+import { usagesModule } from "./usages/public";
 
 // THE list of modules: adding one is one line here. Dependency order is
 // computed (`resolveModules`), not written. Each module of the plan's §3.2 is
@@ -45,6 +46,7 @@ const registered = [
   searchModule,
   clientAppsModule,
   publicSurfaceModule,
+  usagesModule,
 ] as const;
 
 export const modules: readonly Module[] = resolveModules(registered);

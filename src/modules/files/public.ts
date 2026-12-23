@@ -2,7 +2,7 @@
 // the orphan sweep.
 // Everything else in this folder is private.
 
-export { keyUnknown } from "./files.errors";
+export { inUse, keyUnknown, notAFile } from "./files.errors";
 export type { FilesMongo } from "./models";
 export { filesMongo } from "./models";
 export { filesModule } from "./module";

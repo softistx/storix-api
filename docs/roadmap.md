@@ -9,6 +9,7 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 - **Public surface**: a consumer's page calls storix from its own origin with such a token: it lists, searches and previews the folder, and with an upload token adds files and folders within the token's limits. ([issue](https://github.com/softistx/storix-api/issues/50))
 - **E5 Share links**: a link with an expiry and a password, to read or download, which can be revoked. Members can make and revoke links, and the API now opens them to visitors. A folder can also take a drop link, through which anyone who has it sends files without seeing the folder, within a number of files, a size and types the owner sets; the owner is told once per visit. The screens come next. ([issue](https://github.com/softistx/storix-api/issues/17))
 - **Catch-up December 2026**: sign in through the shared identity provider, notifications in the app, by mail and by Web Push with a choice per type and channel, search that finds words anywhere in a name, and up-to-date dependencies. ([issue](https://github.com/softistx/storix-api/issues/235))
+- **Where a file is used**: a consumer records which of its pages or records holds a file; trashing a used file then asks for a confirmation. ([issue](https://github.com/softistx/storix-api/issues/51))
 - **Search by name and tags**: find any file or folder you can read by parts of its name or of its tags, in any order, accents aside, with filters by kind, tags, folder, owner and date. ([issue](https://github.com/softistx/storix-api/issues/45))
 
 ## Next

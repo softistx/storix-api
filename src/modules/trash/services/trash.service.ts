@@ -12,6 +12,7 @@ import {
   nodesMongo,
   rootLocked,
 } from "@/modules/nodes/public";
+import { assertNotUsed } from "@/modules/usages/public";
 import { topsOf } from "../utils";
 import {
   entryOf,
@@ -32,6 +33,8 @@ interface Trashing {
   workspaceId: string;
   accountId: Who;
   ids: readonly string[];
+  // Trashes a file a client app uses, which is refused otherwise.
+  force?: boolean;
 }
 
 // Moves nodes to the trash, all or nothing. A selected node that sits under
@@ -41,6 +44,7 @@ interface Trashing {
 // that subtree and not what was trashed before it. The bytes the nodes held
 // become the trash's (`trashBytes`) when no live node holds them any more.
 // `nodes.errors.not-found` (also for a trashed node), `root-locked`,
+// `files.errors.in-use` (a file a client app uses, unless `force`),
 // `move-too-large` (a folder with more than `MAX_MOVE_NODES` nodes under it).
 export async function trashNodes(
   mongo: FilesMongo,
@@ -63,6 +67,9 @@ export async function trashNodes(
       for (const top of tops) {
         if (top.type !== "FOLDER") continue;
         await assertMovable(nodes, top);
+      }
+      if (!input.force) {
+        await assertNotUsed(tx, core, input.workspaceId, tops);
       }
       const at = new Date();
       for (const top of tops) await trashTop(tx, core, by, top, at);

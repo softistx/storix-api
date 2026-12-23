@@ -201,7 +201,7 @@ One thing that happened in the workspace. Never holds an address, a code, a pass
 """
 type AuditEvent {
   """
-  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, file.add, file.update, file.focal, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, quota.exceeded, link.create, link.update, link.reissue, link.revoke, access.mint, access.revoke.
+  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, file.add, file.update, file.focal, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, quota.exceeded, link.create, link.update, link.reissue, link.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove.
   """
   action: String!
   actor: AuditActor!
@@ -315,9 +315,7 @@ enum ClientScope {
   SHARES_WRITE
   """Mint and end scoped tokens of folders of its app space."""
   TOKENS_MINT
-  """
-  Reserved for recording where a file is used. No operation asks for it yet.
-  """
+  """Record where it uses a file, and see its own records."""
   USAGES_WRITE
 }
 
@@ -473,6 +471,15 @@ type File implements Node {
   trashedBy: String
   type: NodeType!
   updatedAt: DateTime!
+  """How many references `usages` would list."""
+  usageCount: Int!
+  """
+  Where the file is used, the newest first, 100 at most (`usageCount` counts
+  them all; `usages` pages them). A client app sees its own references only; a
+  person who reads the file sees those of every app that is not revoked. A
+  client needs `usages:write`.
+  """
+  usages: [FileUsage!]!
   version: Int!
   """
   The versions of the file, newest first. A file made before versions existed
@@ -506,6 +513,33 @@ enum FileStatus {
   FAILED
   PROCESSING
   READY
+}
+
+"""
+Where a client app uses a file: the app's own reference (`refType`, `refId`)
+to the thing that holds it. While an app that is not revoked uses a file,
+`trashNodes` refuses it unless `force` is true.
+"""
+type FileUsage {
+  """The app's name in the workspace."""
+  app: String!
+  """The id of the app's binding (`ClientApp.id`)."""
+  appId: ID!
+  createdAt: DateTime!
+  fileId: ID!
+  id: ID!
+  """What a person reads: the name of the thing that holds the file."""
+  label: String!
+  refId: String!
+  refType: String!
+  updatedAt: DateTime!
+  """Where the app shows that thing."""
+  url: String
+}
+
+type FileUsagePage {
+  pageInfo: PageInfo!
+  usages: [FileUsage!]!
 }
 
 """One version of a file: the blob it held from this number on."""
@@ -1060,7 +1094,7 @@ type Mutation {
   openShareLink(password: String, token: String!): LinkGrant!
   """
   Deletes trashed nodes for good, with everything under them: their versions,
-  stars and recents go, the blobs they held are released (the sweep removes
+  stars, recents and usages go, the blobs they held are released (the sweep removes
   the objects) and the quota is freed. Answers the nodes removed. Needs
   `nodes:manage`. 409 `trash.errors.not-trashed`; 404
   `nodes.errors.not-found`.
@@ -1071,6 +1105,12 @@ type Mutation {
   as `updateShareLink` is. Needs `nodes:manage`.
   """
   reissueShareLink(id: ID!): ShareLinkCreated!
+  """
+  Forgets one of the calling app's references to a file, trashed or not.
+  Answers whether there was one. Client apps only (`usages:write`): a person is
+  403 `auth.errors.forbidden`. 404 `nodes.errors.not-found`.
+  """
+  removeFileUsage(input: RemoveFileUsageInput!): Boolean!
   """
   Removes a member from the workspace. Needs `members:manage` AND a fresh
   sign-in (403 `auth.errors.step-up-required`: sign in again); removing an
@@ -1158,6 +1198,15 @@ type Mutation {
   """
   revokeShareLink(id: ID!): ShareLink!
   """
+  Records that the calling client app uses a file it reaches, under its own
+  reference. Idempotent: the same file and reference is one record, whose
+  `label` and `url` are replaced (a `url` left out is removed). Client apps
+  only (`usages:write`): a person is 403 `auth.errors.forbidden`. 404
+  `nodes.errors.not-found` (also for a trashed file), 400
+  `files.errors.not-a-file`.
+  """
+  setFileUsage(input: SetFileUsageInput!): FileUsage!
+  """
   Moves the focal point of a JPEG, PNG or WebP picture (`null` puts it back at
   the centre) and has the worker redo its four crops from the stored original:
   the file's `cropsStatus` is `PROCESSING`, then `READY` (or `FAILED` when
@@ -1208,8 +1257,12 @@ type Mutation {
   nodes trashed. Needs `nodes:manage`. 404 `nodes.errors.not-found` (also for a
   node already trashed); 409 `nodes.errors.root-locked`, 409
   `nodes.errors.move-too-large` (a folder with more than 5,000 nodes under it).
+  
+  A file a client app uses, alone or under a selected folder, refuses the
+  whole call (409 `files.errors.in-use`) unless `force` is true. The records
+  of the use are kept, so a restore brings them back.
   """
-  trashNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): [Node!]!
+  trashNodes(force: Boolean! = false, ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): [Node!]!
   """
   Ends a grant: the principal's next read of the node is a 404. Needs
   `nodes:manage` and the same standing as `shareNode`. 404
@@ -1721,6 +1774,14 @@ type Query {
   `validation.errors.invalid-cursor`.
   """
   trash(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
+  """
+  References to files, newest first. A client app (`usages:write`) gets its own
+  only, all of them or those `fileId`, `refType` and `refId` match. A person
+  must give `fileId` and be able to read that file (`nodes:read`): 400
+  `validation.errors.invalid-input`, 404 `nodes.errors.not-found`. 400
+  `validation.errors.invalid-cursor`.
+  """
+  usages(after: String @constraint(maxLength: 500), fileId: ID, first: Int! = 50 @constraint(min: 1, max: 100), refId: String @constraint(maxLength: 200), refType: String @constraint(maxLength: 50)): FileUsagePage!
   version: String!
   """The caller, or null when anonymous."""
   viewer: Viewer
@@ -1750,6 +1811,12 @@ type RecentEntry {
 type RecentPage {
   entries: [RecentEntry!]!
   pageInfo: PageInfo!
+}
+
+input RemoveFileUsageInput {
+  fileId: ID!
+  refId: String! @constraint(minLength: 1, maxLength: 200)
+  refType: String! @constraint(minLength: 1, maxLength: 50)
 }
 
 """A size of a file that is stored and served."""
@@ -1852,6 +1919,14 @@ type SearchPage {
 
 """A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
 scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")
+
+input SetFileUsageInput {
+  fileId: ID!
+  label: String! @constraint(minLength: 1, maxLength: 200)
+  refId: String! @constraint(minLength: 1, maxLength: 200)
+  refType: String! @constraint(minLength: 1, maxLength: 50)
+  url: String @constraint(maxLength: 2000, pattern: "^https?://")
+}
 
 """
 A link that opens a folder or a file to whoever holds its token. The token is
