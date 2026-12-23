@@ -1,6 +1,7 @@
 import type { MediaBucket } from "@softistx/alxia-media";
 import { toObjectId } from "@softistx/mongo";
 import type { Auditor } from "@/core/audit";
+import { isClientOwner } from "@/core/clients/owner";
 import { membersMongo, seatOf } from "@/core/members";
 import type { Notify } from "@/core/notify";
 import { sniffable } from "@/core/storage";
@@ -157,6 +158,8 @@ async function tellOwner(
     await deps.notify.usage({
       scope: { core, tenant: { id: workspaceId, name: workspace } },
     });
+    // A client app has no inbox.
+    if (isClientOwner(ownerId)) return;
     const mark = `drop-notice:${held.grantHash}`;
     await deps.gate.countOnce(mark, async () => {
       await deps.notify.dropped({

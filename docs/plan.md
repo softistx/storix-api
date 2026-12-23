@@ -26,7 +26,7 @@ links, searchable, versioned, and embeddable in other softistx products through 
 - Share links: expiry, password, read-only or upload (drop), revocable.
 - Search: full text, plus AI tags and OCR.
 - Storage quota per workspace.
-- Consumers: an API key per workspace (janus's built-in keys, tied to a workspace by a thin storix module); scoped short-lived tokens; the widget in two forms.
+- Consumers: a consumer's server is a machine client of the identity provider (Clavix), bound to a workspace by storix (no secret stored here); scoped short-lived tokens; the widget in two forms.
 
 **Out of v1**: desktop sync client, billing, offline mode, collaborative editing. Also not in v1,
 by this plan: office-document conversion, server-side video posters and transcoding, files larger
@@ -67,7 +67,7 @@ than one request (see Q1), realtime updates, custom rendition presets, a platfor
 ```
 browser (storix-ui pages) ──► storix-ui BFF ──► storix-api /graphql, /media   (session Bearer, proxy secret)
 visitor of a share link   ──► storix-ui BFF ──► storix-api /graphql, /media   (link grant, proxy secret)
-consumer server ───────────────────────────────► storix-api /graphql, /media   (workspace API key: a janus key)
+consumer server ───────────────────────────────► storix-api /graphql, /media   (machine token of the identity provider, DPoP)
 widget in a consumer page ─────────────────────► storix-api /public/graphql, /public/media (scoped token, CORS)
 storix-api ──► MongoDB (core db + one db per workspace), Redis (limits, queues, tokens), S3 (one private bucket)
 storix-worker (dist/worker.js) ──► the same three: renditions, extraction, AI, retention, sweeps, mails
@@ -107,7 +107,7 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `quotas` | modules | usage counters, the quota check, the storage breakdown |
 | `notifications` | modules | the notices of sharing and quota events, their preferences and Web Push |
 | `usages` | modules | where a consumer uses a file (ported from a media library's `media.usage`) |
-| `api-keys` | modules | a thin module over janus's keys: ties each key to a storix workspace, its scopes, origins and app space (§3.7); the key store, secret, hash, expiry and revocation stay janus's |
+| `client-apps` | modules | the admin operations that bind a machine client of the identity provider to a workspace, its scopes, origins and app space (§3.7); the binding and the access rules are `src/core/clients` |
 | `tokens` | modules | scoped tokens for the widget (Redis) |
 | `public` | modules | `/public/graphql` (persisted operations) and `/public/media`, CORS, origins |
 
@@ -125,7 +125,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 | `workspaces` | `slug`, `name`, `quotaBytes`, `usage {bytes, files, versionBytes, trashBytes}`, `settings {trashDays, versionsMax, versionsDays, linkMaxDays, linkPasswordRequired, ai {enabled, monthlyBudget}}`, `version` | `slug` unique |
 | `members` | `workspaceId`, `accountId`, `role`, `removedAt` | `{workspaceId, accountId}` unique; `{accountId}` |
 | `invitations` | `workspaceId`, `email`, `role`, `tokenHash`, `expiresAt` | `tokenHash` unique; `{workspaceId, email}` |
-| `apiKeyBindings` | `apiKeyId` (janus's key id), `workspaceId`, `label`, `scopes[]`, `rootFolderId`, `allowedOrigins[]`, `active`, `createdBy` (account) | `apiKeyId` unique; `{workspaceId, apiKeyId}`; `{allowedOrigins}`. Secret hash, prefix, expiry, revocation and last use are janus's (`createMongoApiKeys`), never copied |
+| `clientBindings` (core database) | `workspaceId`, `clientId`, `name`, `scopes[]`, `rootFolderId`, `allowedOrigins[]`, `status` (`ACTIVE`, `DISABLED`, `REVOKED`), `slot`, `grantedBy`, `grantedAt`, `revokedBy`, `revokedAt`, `lastUsedAt` | `{workspaceId, clientId}` and `{workspaceId, slot}` unique while not revoked; `{workspaceId, _id}`. No secret |
 | `linkIndex` | `tokenHash`, `workspaceId`, `linkId` | `tokenHash` unique (a link is found before its workspace is known) |
 | `translations` | code, language, text (written by data migrations) | `{code, language}` unique |
 
@@ -133,7 +133,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 
 | Collection | Key fields | Key indexes |
 | --- | --- | --- |
-| `nodes` | `type` (`FOLDER`, `FILE`), `name`, `parentId` (null = a root), `ancestors[]` (root first), `ownerId` (account) or `spaceId` (an API key's app space), files: `currentVersionId`, `blobKey`, `mimeType`, `size`, `family`, `width`, `height`, `durationMs`, `tags[]`, `meta{}`, `focalPoint`, `renditions[]`, `status` (`READY`, `PROCESSING`, `FAILED`), `trashedAt`, `trashedBy`, `trashRootId`, `treeRev`, `version`; soft delete, optimistic lock | `{parentId, name}` unique, collation `en` strength 2, partial on live and not trashed; `{parentId, type, name, _id}`; `{parentId, updatedAt, _id}`; `{parentId, size, _id}`; `{ancestors}`; `{ownerId, parentId}`; `{tags}`; `{trashedAt}` partial; `{blobKey}` |
+| `nodes` | `type` (`FOLDER`, `FILE`), `name`, `parentId` (null = a root), `ancestors[]` (root first), `ownerId` (account) or `spaceId` (a client's app space), files: `currentVersionId`, `blobKey`, `mimeType`, `size`, `family`, `width`, `height`, `durationMs`, `tags[]`, `meta{}`, `focalPoint`, `renditions[]`, `status` (`READY`, `PROCESSING`, `FAILED`), `trashedAt`, `trashedBy`, `trashRootId`, `treeRev`, `version`; soft delete, optimistic lock | `{parentId, name}` unique, collation `en` strength 2, partial on live and not trashed; `{parentId, type, name, _id}`; `{parentId, updatedAt, _id}`; `{parentId, size, _id}`; `{ancestors}`; `{ownerId, parentId}`; `{tags}`; `{trashedAt}` partial; `{blobKey}` |
 | `versions` | `fileId`, `number`, `blobKey`, `size`, `mimeType`, `createdBy`, `note`, `restoredFrom` | `{fileId, number}` unique; `{blobKey}`; `{createdAt}` |
 | `blobs` | `key` (the media key), `size`, `mimeType`, `refs` (count of nodes, versions and copies holding it), `releasedAt` | `key` unique; `{refs, releasedAt}` |
 | `grants` | `nodeId`, `principal {type: MEMBER or TEAM, id}`, `role` (`VIEWER`, `EDITOR`), `grantedBy` | `{nodeId, principal.type, principal.id}` unique; `{principal.type, principal.id}` |
@@ -144,7 +144,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 | `usages` | `fileId`, `app`, `refType`, `refId`, `label`, `url` | `{fileId}`; `{app, refType, refId, fileId}` unique |
 | extracted text (A25, its own collection) | `nodeId`, `text` (extracted, at most 200 KB), `aiTags[]`, `language`, `extraction {state, at, source}` | `nodeId` unique; names, tags and the tree stay on `nodes`, which search reads directly |
 | `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | owned by `@softistx/notify-mongo`; the recipient is `(issuer, account)` | the package's own |
-| `auditEvents` | `at`, `actor {type: MEMBER, API_KEY, TOKEN, LINK; id; label}`, `action`, `target {type, id, name}`, `ipHash`, `meta` | `{at, _id}`; `{target.id, at}`; `{actor.id, at}`; TTL 365 days |
+| `auditEvents` | `at`, `actor {type: MEMBER, CLIENT, TOKEN, LINK; id; label}` (`API_KEY` is deprecated and never written), `action`, `target {type, id, name}`, `ipHash`, `meta` | `{at, _id}`; `{target.id, at}`; `{actor.id, at}`; TTL 365 days |
 
 Rules that follow from the model:
 
@@ -201,13 +201,13 @@ and asks `access` for the caller's effective role; a refusal and a missing objec
 404. A download with a name is the page's `<a download="<name>">` on its own origin.
 
 **Rate limits** (`@softistx/redis` `defineRateLimit`, behind the Throttle port): uploads per
-account and workspace 30 a minute with a burst of 60; per API key 600 a minute; per
+account and workspace 30 a minute with a burst of 60; per machine client 600 a minute (`RATE_LIMIT_CLIENT_REQUEST`); per
 scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis does not answer.
 
 ### 3.6 Access model
 
 - **Workspace roles**: `OWNER` (everything, deletes the workspace), `ADMIN` (members, teams,
-  settings, API keys, audit, storage), `MEMBER` (own files and what is shared with them).
+  settings, client apps, audit, storage), `MEMBER` (own files and what is shared with them).
 - **Ownership (Q2)**: each member has a private root ("My files"). A node belongs to the owner
   of its root. Nothing is visible to another member until shared. An admin does not browse
   private files; removing a member transfers their root to an admin they choose.
@@ -216,8 +216,9 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   subtree. The effective role is the highest of: owner, direct grant, a grant on any ancestor,
   a team's grant. Only the owner and editors share further; only the owner or an admin deletes
   for good.
-- **App spaces**: an API key owns a root folder (`spaceId`) that no member's root contains.
-  Admins see app spaces under Settings › API keys ("Open folder"), read-only by default.
+- **App spaces**: a client app owns a root folder (`spaceId`) that no member's root contains.
+  Workspace admins may read it, not write in it. What it holds counts in the workspace quota, in
+  nobody's own.
 - **Guards first** in every resolver; `access.roleOn(caller, nodeId)` is the one function the
   node, version, link, media and search code asks. Lists never leak a name the caller cannot
   read: counts, breadcrumbs and search results are filtered by the same function.
@@ -227,42 +228,48 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
 | Credential | Who holds it | Format and storage | Lifetime | Opens |
 | --- | --- | --- | --- | --- |
 | Session token | storix-ui's cookie | janus session | janus's | `/graphql`, `/media` as the member |
-| Workspace API key | a consumer's server only | a janus API key (`createMongoApiKeys` from `@softistx/janus-mongo`; janus's format, hash and shown-once secret); its `apiKeyBindings` row gives the workspace | janus's expiry; revocable; `active` switch on the binding | `/graphql` and `/media` within its scopes and its app space |
-| Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; `sha256` → Redis hash `{workspaceId, keyId, folderId, mode, subject, origin, limits}` with a TTL; `tokens:<keyId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
+| Machine token | a consumer's server only | an access token of the identity provider (client credentials), scope `storix:integration`, DPoP-bound; the `clientBindings` row of the client and the workspace says what it may do | the provider's; storix refuses it from the next request once the binding is disabled or revoked | `/graphql` and `/media` within the binding's scopes and app space |
+| Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; `sha256` → Redis hash `{workspaceId, bindingId, folderId, mode, subject, origin, limits}` with a TTL; `tokens:<bindingId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
 | Link grant | a visitor's httpOnly cookie on the storix host, path `/s/<token>` | random 256 bit; Redis, 30 min sliding, at most 12 h | until expiry, link revocation or password change | that one link |
 
-- **How a key is recognised (Q4)**: the viewer resolver calls
-  `auth.accounts.authenticate(request, { apiKey: true })`; a key-shaped bearer authenticates as
-  the key's owner with `via: "apiKey"`, and the storix viewer carries `apiKeyId`. The role is
-  read on each request. A key request is never treated as its owner acting as a member: the
-  `api-keys` module loads the binding by `apiKeyId` (missing, inactive, or its workspace not the
-  request's → 401) and the access layer sees principal `API_KEY` with the binding's scopes and
-  space. A middleware lists the only paths a key reaches, `/graphql`, `/media`, `/health`,
-  `/ready`, and answers every other path (`/public/*`, account routes, any route added later)
-  with 401 `auth.errors.api-key-not-accepted`.
-  Inside `/graphql`, operations a key may not call (members, teams, settings, audit, key
-  management, account operations) answer `api-keys.errors.scope-denied`.
-- **API key scopes**: `files:read`, `files:write`, `shares:write`, `tokens:mint`, `usages:write`.
-  A key reaches only its app space unless an admin grants it another folder (a grant to the key,
-  same `grants` collection, principal `API_KEY`). A key never creates a key, never manages
-  members, never reads the audit log. Creating or revoking one needs a fresh session (step-up); the
-  mutations call janus (`auth.accounts.apiKeys` create, revoke) and write or flip the binding.
-  A key's owner is the admin who created it; removing that admin from the workspace disables
-  the keys they created, and their transfer to another admin is an explicit action.
-- **Minting** (`mintAccessToken`, API key with `tokens:mint`): input `folderId` (inside what the
-  key reaches), `mode` `READ` or `UPLOAD`, `ttlSeconds` (60 to 3600), `origin` (one of the key's
+- **How a machine request is checked (Q4)**: the request names its workspace as a person's does
+  (`x-storix-workspace`, and `x-storix-client` on `/graphql`). In order: the token (identity
+  provider, DPoP), the `storix:integration` scope, the per-client rate limit, the live binding of
+  this client and workspace, the allow-list and the binding's scope, then the folder. No binding,
+  a disabled or revoked one and an unknown workspace are one same refusal
+  (`client-apps.errors.not-bound`). A machine token without DPoP is 401. A person's token is
+  unchanged: it carries `storix:api`, and `storix:integration` alone never signs a person in.
+- **Default deny**: `src/core/clients/allow-list.ts` lists the root fields, the fields of the
+  types they answer and the media kinds a client may use, each with its scope. Anything else is
+  403 `client-apps.errors.forbidden`: the viewer, members, teams, settings, audit,
+  notifications, invitations, grants and client management included. Only `/graphql` and
+  `/media` are open to a client.
+- **Client scopes**: `FILES_READ`, `FILES_WRITE`, `SHARES_WRITE` (share links), and
+  `TOKENS_MINT`, `USAGES_WRITE`, grantable already and opening nothing until A28 and A30. A
+  client reaches its app space only (principal `CLIENT`): anything outside is the same 404 as a
+  missing node. No grant gives a client another folder.
+- **Binding a client**: `createClientApp`, `updateClientApp` (name, scopes, origins, enabled),
+  `revokeClientApp` and the `clientApps` list, for OWNER and ADMIN, every write behind a fresh
+  session (step-up). One live binding per workspace and client, 20 per workspace. Revoking is
+  final, leaves the files in place, and the client can be bound again (a new app space). The
+  bindings are the workspace's: an admin who leaves ends none. The client itself is registered
+  at the provider ([deployment.md](deployment.md#machine-clients-of-consumers)); its client id is
+  public and storix holds no secret of it.
+- **Minting** (`mintAccessToken`, a client with `TOKENS_MINT`): input `folderId` (inside its app
+  space), `mode` `READ` or `UPLOAD`, `ttlSeconds` (60 to 3600), `origin` (one of the binding's
   `allowedOrigins`), `subject` (the consumer's opaque user id, at most 100 characters, kept for
+  the audit log), optional `accept[]`, `maxBytes`, `maxFiles`. Answer: `{ token, expiresAt }`.
   the audit log), optional `accept[]`, `maxBytes`, `maxFiles`. Answer: `{ token, expiresAt }`.
 - **`READ`** lists, searches, previews and downloads inside the folder. **`UPLOAD`** adds
   uploading and creating folders there; it never renames, moves, trashes or shares. Files a
-  token uploads are owned by the key's app space, with `subject` in the audit event.
+  token uploads are owned by the client's app space, with `subject` in the audit event.
 - **Checks on every `/public` request**: the token exists in Redis; the `Origin` header equals
-  the token's origin; the target node has the token's folder in its `ancestors`; the key is
-  still active and unrevoked (read with the token, cached 30 s).
-- **Revocation**: `revokeAccessToken(token)`; revoking or disabling a key deletes every token
-  of `tokens:<keyId>`; a Redis outage refuses every scoped token (fail closed).
-- **The browser never sees the API key.** The widget takes `getToken()`, a function the host
-  page implements by calling its own server, which calls `mintAccessToken` with the key.
+  the token's origin; the target node has the token's folder in its `ancestors`; the binding is
+  still active (read with the token, cached 30 s).
+- **Revocation**: `revokeAccessToken(token)`; revoking or disabling a client app deletes every token
+  of `tokens:<bindingId>`; a Redis outage refuses every scoped token (fail closed).
+- **The browser never sees the machine token.** The widget takes `getToken()`, a function the host
+  page implements by calling its own server, which calls `mintAccessToken`.
 
 ### 3.8 Share-link security
 
@@ -315,7 +322,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   split current / versions / trash; warnings at 85 % and 95 % (material's `getUsage` footer),
   a notification to admins at both thresholds.
 - **In use**: trashing a file with `usages` asks for a confirmation in the UI and is refused to
-  an API key unless `force: true` (`files.errors.in-use`, ported from `media.in-use`).
+  a client unless `force: true` (`files.errors.in-use`, ported from `media.in-use`).
 
 ### 3.10 Previews, search and the AI pipeline
 
@@ -408,9 +415,9 @@ notificationPreferences / updateNotificationPreferences
 File.usages / File.usageCount     setFileUsage(input) / removeFileUsage(input)
 auditEvents(filter, first, after): AuditPage!        # admins
 # consumers
-apiKeys: [ApiKey!]!   createApiKey(input): ApiKeyCreated!   updateApiKey / revokeApiKey
-#   (binding: workspace, scopes, space, origins; the secret is janus's, shown once, in ApiKeyCreated)
-mintAccessToken(input): AccessToken!   revokeAccessToken(token)    # API key only
+clientApps: [ClientApp!]!   createClientApp(input): ClientApp!   updateClientApp / revokeClientApp    # admins
+#   (binding: client id, scopes, app space, origins; no secret)
+mintAccessToken(input): AccessToken!   revokeAccessToken(token)    # clients only
 # catalogue
 errorCatalogue(language): ErrorCatalogue!
 ```
@@ -434,7 +441,7 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 
 | Module | Slugs |
 | --- | --- |
-| `auth` | `unauthenticated`, `forbidden`, `step-up-required`, `second-factor-required`, `rate-limited`, `api-key-not-accepted` (401, a key on a path it may not reach) |
+| `auth` | `unauthenticated`, `forbidden`, `step-up-required`, `second-factor-required`, `rate-limited` |
 | `validation` | `invalid-input`, `invalid`, `out-of-range`, `invalid-cursor`, `invalid-filter` |
 | `identity` | `invalid-credentials`, `email-taken`, `email-unverified`, `token-invalid`, `second-factor-invalid` |
 | `workspaces` | `not-found`, `slug-taken`, `conflict`, `last-owner` |
@@ -451,7 +458,7 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 | `search` | `query-too-short` |
 | `quotas` | `exceeded` |
 | `ai` | `disabled`, `budget-exceeded` |
-| `api-keys` | `not-found`, `limit`, `scope-denied`, `origin-required`, `binding-missing` |
+| `client-apps` | `not-bound`, `forbidden`, `not-found`, `conflict`, `already-bound`, `limit`, `origin` |
 | `tokens` | `invalid`, `expired`, `origin-not-allowed`, `out-of-scope`, `mode-denied` |
 | `public` | `persisted-only`, `unsupported-media` |
 
@@ -492,12 +499,12 @@ are edited in place; peer sections are tabs (pill bar, `?tab=`, short labels wit
 | S12 | `/w/:slug/trash` | **Trash**: list with deleted by, deleted on, days left; Restore, Delete for good, Empty trash | retention note; restore conflict; confirm for permanent delete |
 | S13 | `/w/:slug/search?q=` and the command palette | **Search**: results with path, match source (name, tag, AI tag, content) and snippet; filters (kind, tags, owner, folder, date) | no result; query too short; AI off note for admins |
 | S14 | `/w/:slug/inbox` | Notifications | unread and all; mark read |
-| S15 | `/w/:slug/settings` | **Settings** | tabs: General · Members (n) · Teams (n) · Storage · Retention · API keys (n) · Audit; each a read-only card with in-place editing; non-admins see General (read-only) and their own membership only |
+| S15 | `/w/:slug/settings` | **Settings** | tabs: General · Members (n) · Teams (n) · Storage · Retention · Client apps (n) · Audit; each a read-only card with in-place editing; non-admins see General (read-only) and their own membership only |
 | S15a | Settings › Members | members with roles, invitations pending, invite dialog, remove with transfer | last owner refused; step-up on role change |
 | S15b | Settings › Teams | teams, members of a team | name taken |
 | S15c | Settings › Storage | used, quota, split current / versions / trash, largest files | almost full, full |
 | S15d | Settings › Retention | trash days, versions kept, link policy (max days, password required), AI opt-in and budget | saved, refused |
-| S15e | Settings › API keys | keys with scopes, origins, last used, app space ("Open folder"); create (secret shown once, snippet for the widget and for `mintAccessToken`); disable, revoke; built on `@softistx/alxia-react-router/api-keys` (0.68: list newest first, one-time secret, step-up replay) | step-up; key limit |
+| S15e | Settings › Client apps | bound clients with scopes, origins, last used, app space ("Open folder"); add by client id (no secret to show), edit, disable, revoke | step-up; limit of 20; client already bound |
 | S15f | Settings › Audit | filterable log (actor, action, target, date), export CSV | empty, large range |
 | S16 | `/account/security` | Password, second factor, sessions | read-only with in-place edit |
 | S17 | `/s/:token` | **Public link**: password form; a file (preview, Download); a folder (read-only browser); a drop zone (`DROP`) with a per-file list and a "sent" confirmation | one identical "link not available" page for unknown, expired, revoked; locked with wait; no app chrome, no session, `noindex` |
@@ -510,7 +517,7 @@ dark, are scored on the 12-criteria grid at every round and sent to the owner.
 ## 5. The widget's two forms
 
 One package, `@softistx/storix-widget`, two entries. Both talk only to `/public/*` with a
-scoped token; neither ever holds an API key. Invariants (loader at most
+scoped token; neither ever holds a machine token. Invariants (loader at most
 5 KB gzipped, one global, no `rem` in the built CSS, nothing outside the shadow root,
 `credentials: "omit"`, no runtime dependency, shipped `.d.ts`).
 
@@ -537,7 +544,7 @@ const source = createStorixSource({
   `{ fileId, versionId, key, name, mimeType, size }`, what the host sends to its server.
 - Types only from `@softistx/material-core/files` (an optional peer); no React in this entry.
 - A consumer whose pages are served by its own BFF may instead proxy through its server with
-  the API key; this entry is for the direct, token-based path.
+  its machine token; this entry is for the direct, token-based path.
 
 ### 5.2 The script: `loader.js` and `<storix-widget>`
 
@@ -568,7 +575,7 @@ const source = createStorixSource({
   storix-ui serves the widget's `dist` from `WIDGET_DIST_DIR` (`loader.js` `max-age=300`,
   hashed bundles `immutable`).
 - **For the integrator**: `script-src` and `connect-src` for the storix host; the origin must
-  be in the API key's allowed origins. The README documents both, and the token endpoint.
+  be in the client app's allowed origins. The README documents both, and the token endpoint.
 
 ## 6. Upstream package changes
 
@@ -629,7 +636,7 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 
 | # | Slice | Delivers | Acceptance | Depends on |
 | --- | --- | --- | --- | --- |
-| A2 | `feat(identity): accounts behind the identity port` | the `Identity` port and the janus adapter; sign-up, sign-in, sign-out, reset, e-mail verification, TOTP, step-up; `viewer` (with `apiKeyId`); janus's key store wired (`createMongoApiKeys`) and `authenticate(request, { apiKey: true })`; the key-paths middleware (401 `auth.errors.api-key-not-accepted` off `/graphql`, `/media`, `/health`, `/ready`); the mails through `@softistx/janus-mail` | specs for each flow and its refusals; the dependency check refuses a janus import outside the seam; a key-shaped bearer on any other path is the 401 code | A1 |
+| A2 | `feat(identity): accounts behind the identity port` | the `Identity` port and the janus adapter; sign-up, sign-in, sign-out, reset, e-mail verification, TOTP, step-up; `viewer`; the mails through `@softistx/janus-mail` | specs for each flow and its refusals; the dependency check refuses a janus import outside the seam | A1 |
 | A3 | `feat(workspaces): workspaces, members and roles` | `workspaces`, a database per workspace, `members`, roles and permissions, guards, the tenant header, `createWorkspace`, role changes behind step-up, last-owner rule | isolation spec: a member of one workspace reads nothing of another; role matrix spec | A2 |
 | A4 | `feat(invitations): invite members by e-mail` | invitations with a hashed token, accept, revoke, throttled mail | invite to accept to member; expired and reused tokens refused | A3 |
 | A5 | `feat(teams): teams of members` | `teams` CRUD and membership | name unique ignoring case; a removed member leaves their teams | A3 |
@@ -702,11 +709,11 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 
 | # | Slice | Delivers | Acceptance | Depends on |
 | --- | --- | --- | --- | --- |
-| A27 | `feat(api-keys): bind janus API keys to workspaces` | the thin `api-keys` module: `apiKeyBindings`, create (janus key + binding, behind step-up), update, disable, revoke, the `API_KEY` principal from `viewer.apiKeyId`, scopes on operations, the app-space root, the owner-leaves rule; no home-made key store | scope matrix spec; a key outside its space is a 404; a key without a binding or of another workspace is 401; the secret is in one answer only and in no store of storix; a key on `/public` is `auth.errors.api-key-not-accepted` | A2, A18 |
-| A28 | `feat(tokens): scoped tokens` | `mintAccessToken`, `revokeAccessToken`, the Redis store, the key cascade, fail closed | a token outside its folder, mode, origin or lifetime is refused with its own code; revoking the key ends its tokens | A27 |
-| A29 | `feat(public): the public surface for the widget` | `/public/graphql` (persisted operations only), `/public/media`, CORS for the key's origins, the preflight, per-token limits | a foreign origin gets no CORS header; an ad-hoc query is `public.errors.persisted-only`; `UPLOAD` uploads and `READ` cannot | A28, A24 |
+| A27 | `feat(client-apps): bind machine clients to workspaces` | `src/core/clients` and the `client-apps` module: `clientBindings`, the admin operations behind step-up, the `CLIENT` principal, the scope allow-list over GraphQL and `/media`, the app-space root, the audit actor | scope matrix over every root field; a client outside its space is a 404; no binding, another workspace, disabled and revoked are one refusal; a machine token without DPoP is refused; no secret in storix | A2, A18 |
+| A28 | `feat(tokens): scoped tokens` | `mintAccessToken`, `revokeAccessToken`, the Redis store, the binding cascade, fail closed | a token outside its folder, mode, origin or lifetime is refused with its own code; revoking the client app ends its tokens | A27 |
+| A29 | `feat(public): the public surface for the widget` | `/public/graphql` (persisted operations only), `/public/media`, CORS for the client app's origins, the preflight, per-token limits | a foreign origin gets no CORS header; an ad-hoc query is `public.errors.persisted-only`; `UPLOAD` uploads and `READ` cannot | A28, A24 |
 | A30 | `feat(usages): where a file is used` | `usages`, `setFileUsage`, `removeFileUsage`, `File.usages`, `usageCount`, the in-use rule on trash | ported `media.usage.spec.ts` cases; `force` trashes a used file | A27 |
-| U21 | `feat(api-keys): the API keys tab` | S15e with the snippets, "Open folder" on an app space; the routes on `@softistx/alxia-react-router/api-keys` (0.68) | captures; the token is shown once; step-up | U5, A27 |
+| U21 | `feat(client-apps): the client apps tab` | S15e, "Open folder" on an app space | captures; step-up; no secret field | U5, A27 |
 | U22 | `feat(audit): the audit tab` | S15f | captures; filters in the URL; CSV export | U5, A6 |
 | U23 | `feat(widget): serve the widget files` | `/widget/v1/*` from `WIDGET_DIST_DIR` | traversal specs; cache headers; 404 when unset in production | U0, W0 |
 | W1 | `feat(source): the storix file source` | `createStorixSource` (§5.1), token refresh, blob-URL cache, `storixRef` | unit tests against a stub of `/public`; an expired token is renewed once, then surfaces `tokens.errors.expired` | W0, A29 |
@@ -741,7 +748,7 @@ effort starts and lands in `develop`.
   earlier versions of a file and get deleted files back for 30 days. *Sharing*: share a file or
   a folder with people and teams as viewer or editor, and be notified. *Share links*: a link
   with an expiry and a password, to download or to receive files. *Search*: find a file by its
-  name, its content, its tags, or what an AI reads in it. *For integrators*: an API key per
+  name, its content, its tags, or what an AI reads in it. *For integrators*: a machine client per
   workspace, short-lived scoped tokens, and where each file is used.
 - Later: files larger than one request (resumable upload); office documents previewed as PDF;
   video posters; custom crop presets; webhooks; live updates; moving very large folders.
@@ -753,7 +760,7 @@ effort starts and lands in `develop`.
 - Next: *My files* (browse, upload, preview PDF, video, audio, images and code); *file page*
   with versions, sharing, usage and activity; *trash*; *shared with me and by me*; *public
   link pages* to download or drop files; *search* and a command palette; *settings* for
-  members, teams, storage, retention, API keys and the audit log; help on every screen.
+  members, teams, storage, retention, client apps and the audit log; help on every screen.
 - Later: resumable uploads with pause and resume; office previews; bulk download as a zip;
   installable app (PWA).
 - Not planned: offline mode, collaborative editing.
@@ -790,15 +797,12 @@ The owner's answers, 2026-11-13 (about 13:10 EST). All followed the recommendati
 - **Q1. Largest file in v1**: 95 MiB per file; resumable upload (UP-3, UP-4) is the first effort
   after v1. The two upstream issues are filed now, labelled not blocking v1.
 - **Q2. Who sees what by default**: a private root per member plus explicit sharing; app spaces
-  for API keys.
+  for client apps.
 - **Q3. AI tags and OCR**: off by default, opt-in per workspace by an admin with the provider
   named, a monthly budget, Ollama for a self-hosted stack.
-- **Q4. Workspace API keys (differs from the recommendation)**: no
-  home-made key store. janus's built-in keys (`createMongoApiKeys` from `@softistx/janus-mongo`,
-  `auth.accounts.authenticate(request, { apiKey: true })`, the viewer carries `apiKeyId`), plus a
-  thin storix `api-keys` GraphQL module that ties each key to a storix workspace and its
-  scopes, and a 401 `auth.errors.api-key-not-accepted` on every path a key may not reach (§3.7).
-  The UI tab uses `@softistx/alxia-react-router/api-keys` (0.68).
+- **Q4. Consumers' credentials**: storix issues and stores no key. A consumer's server is a
+  machine client of the identity provider (client credentials, DPoP), and storix binds its client
+  id to a workspace with its scopes, origins and app space (§3.7).
 - **Q5. Registry of `@softistx/storix-widget`**: GitHub Packages, restricted, published locally
   after the green bar.
 - **Q6. Share-link expiry**: required, 7 days by default, at most 365, with a workspace policy
@@ -815,7 +819,7 @@ The owner's answers, 2026-11-13 (about 13:10 EST). All followed the recommendati
   that only the BFF reaches. `/graphql` and `/media` are also reached by keys, so the viewer,
   not the secret, decides there; A0 checks whether the account routes or any other path are
   BFF-only before wiring it.
-- `@softistx/alxia-react-router` 0.68 adds `/api-keys` (U21) and the link-redirect helpers `handOver`,
+- `@softistx/alxia-react-router` 0.68 adds the link-redirect helpers `handOver`,
   `handingOver`, `postLinkRequest`, `postLinkArgs` on `/session`. They fit the e-mailed links
   of U3 (reset, verification) and the invitation accept of U5, not share links, which are
   storix's own `/s/<token>` pages.
@@ -830,13 +834,13 @@ with its own issues and roadmap entries; nothing here is a v1 slice. Outline:
    (`usages` with the consumer's `app` name), storage figures, the upload rate limit, streamed reads.
    Gaps found become storix issues first.
 2. **Provisioning**: one storix workspace per consumer workspace (or one app space per consumer
-   workspace inside a shared storix workspace: a decision of that effort), an API key with
-   `files:read`, `files:write`, `tokens:mint`, `usages:write`, kept in the consumer API's env.
+   workspace inside a shared storix workspace: a decision of that effort), its server bound as a client app with
+   `FILES_READ`, `FILES_WRITE`, `TOKENS_MINT`, `USAGES_WRITE`.
 3. **The consumer's API**: the `media` module becomes a thin client of storix (`/graphql` and `/media`
-   with the API key); `Media.key` keeps its meaning for content snapshots; `usedBy` writes
+   with its machine token); `Media.key` keeps its meaning for content snapshots; `usedBy` writes
    `setFileUsage`; the module's storage, renditions and sweep code is deleted.
 4. **The consumer's UI**: `app/modules/media/file-source.ts` is replaced by `createStorixSource`
-   (tokens minted by the consumer's API) or by its BFF proxying with the key; the focal point dialog
+   (tokens minted by the consumer's API) or by its BFF proxying with its machine token; the focal point dialog
    and the library screens stay on material.
 5. **Data migration**: a script that walks each consumer workspace, streams every object to
    storix (`PUT` then `addFile`, keeping names, folders, tags, focal points and dates),

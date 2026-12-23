@@ -2,9 +2,16 @@ import { defineCollection, id } from "@softistx/mongo";
 import { z } from "zod";
 
 // Who did it. `MEMBER` is a signed-in account; `API_KEY`, `TOKEN` and `LINK`
-// are the callers of the files epics (E1 records members only). `label` is the
+// are the callers of the files epics, `CLIENT` a client app (`API_KEY` is never
+// written). `label` is the
 // name the actor had at the time, so the log reads after the account is gone.
-export const auditActorTypes = ["MEMBER", "API_KEY", "TOKEN", "LINK"] as const;
+export const auditActorTypes = [
+  "MEMBER",
+  "API_KEY",
+  "TOKEN",
+  "LINK",
+  "CLIENT",
+] as const;
 
 // What `meta` may hold: short scalars, never a structure that could carry a
 // secret by accident.

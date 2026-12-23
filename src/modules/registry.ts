@@ -10,6 +10,7 @@ import { system } from "../core/system/module";
 import { translationsModule } from "../core/translations/module";
 import { workspacesModule } from "../core/workspaces";
 import type { Context } from "../http/context";
+import { clientAppsModule } from "./client-apps/public";
 import { filesModule } from "./files/public";
 import { linksModule } from "./links/public";
 import { nodesModule } from "./nodes/public";
@@ -41,6 +42,7 @@ const registered = [
   quotasModule,
   storageModule,
   searchModule,
+  clientAppsModule,
 ] as const;
 
 export const modules: readonly Module[] = resolveModules(registered);

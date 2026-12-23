@@ -10,6 +10,7 @@ import {
   redisWebhookDedupeStore,
 } from "@softistx/alxia-redis";
 import type { RedisClient } from "bun";
+import { INTEGRATION_SCOPE } from "@/core/clients";
 import {
   memoryProfileStore,
   redisProfileStore,
@@ -60,8 +61,9 @@ export function createClavixResource<Viewer>({
     issuer: settings.issuer,
     audience: settings.audience,
     origin: settings.origin,
-    // Every scope the API accepts; a token needs one of them.
-    scope: [settings.scope],
+    // Every scope the API accepts; a token needs one of them. Which one a
+    // person or a machine must carry is checked by the viewer.
+    scope: [settings.scope, INTEGRATION_SCOPE],
     replay,
     requireDpop: true,
     viewerOf,

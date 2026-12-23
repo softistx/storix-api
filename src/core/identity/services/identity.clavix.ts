@@ -1,6 +1,7 @@
 import { alxia } from "@softistx/alxia";
 import type { ClavixPrincipal, ClavixResource } from "@softistx/alxia-clavix";
 import type { Clock } from "@softistx/janus";
+import type { ClientCaller } from "@/core/clients";
 import { fail, unauthenticated } from "@/i18n/fail";
 import { challenged } from "../identity.errors";
 import type { Identity, Principal } from "../identity.port";
@@ -17,15 +18,18 @@ import { assertFresh } from "./janus/janus.step-up";
 // passwords, sessions and second factors are its own pages.
 export type ProviderIdentity = Pick<
   Identity,
-  "authenticate" | "accounts" | "assertFresh" | "settled"
+  "authenticate" | "client" | "accounts" | "assertFresh" | "settled"
 >;
+
+// What a verified token is: a person, a machine client, or a refusal.
+type Answer = Principal | ClientCaller | Refused;
 
 export type ClavixIdentityOptions = ViewerPorts & {
   // The API as a resource server (src/config/clavix.ts), which verifies the
   // token and its DPoP proof before `viewerOf` is asked.
   resource: (
-    viewerOf: (token: ClavixPrincipal) => Promise<Principal | Refused | null>,
-  ) => ClavixResource<Principal | Refused>;
+    viewerOf: (token: ClavixPrincipal) => Promise<Answer | null>,
+  ) => ClavixResource<Answer>;
   clock: Clock;
 };
 
@@ -34,8 +38,11 @@ export function createClavixIdentity(
 ): ProviderIdentity {
   const { accounts, clock } = options;
   const resource = options.resource(clavixViewer(options));
-  const found = new WeakMap<Request, Principal | Refused>();
-  const asked = new WeakMap<Request, Promise<Principal | null>>();
+  const found = new WeakMap<Request, Answer>();
+  const asked = new WeakMap<
+    Request,
+    Promise<Principal | ClientCaller | null>
+  >();
   // The guard is a middleware and a DPoP proof is verified only there, so the
   // request is run through it. The body is never read.
   const guard = alxia()
@@ -56,19 +63,39 @@ export function createClavixIdentity(
     }
     if (status >= 400) throw challenged(unauthenticated(), headers);
     const answer = found.get(request) ?? null;
-    if (answer && "refused" in answer) {
-      throw fail("identity.errors.account-conflict", { status: 403 });
+    if (answer && "refused" in answer) throw refusalOf(answer);
+    return answer;
+  }
+
+  function refusalOf({ refused }: Refused) {
+    if (refused === "account-conflict") {
+      return fail("identity.errors.account-conflict", { status: 403 });
     }
+    const challenge = `DPoP error="insufficient_scope", scope="${options.apiScope}"`;
+    return challenged(
+      fail("identity.errors.scope-missing", { status: 403 }),
+      new Headers({ "www-authenticate": challenge }),
+    );
+  }
+
+  // A proof is used once, so a request is read once.
+  function verified(request: Request) {
+    const answer = asked.get(request) ?? read(request);
+    asked.set(request, answer);
     return answer;
   }
 
   return {
-    // A proof is used once, so a request is read once. API keys do not exist
-    // here.
-    authenticate(request) {
-      const answer = asked.get(request) ?? read(request);
-      asked.set(request, answer);
+    // A machine client is nobody here: it is answered by `client`.
+    async authenticate(request) {
+      const answer = await verified(request);
+      if (answer && "kind" in answer) throw unauthenticated();
       return answer;
+    },
+
+    async client(request) {
+      const answer = await verified(request);
+      return answer && "kind" in answer ? answer : null;
     },
 
     accounts: {
@@ -93,9 +120,9 @@ export function createClavixIdentity(
 // Without the CLAVIX_* settings (development, specs; production refuses to
 // start) nobody can be verified: a guest stays a guest, and a request that
 // presents a credential is 503.
-export const unconfiguredAuthenticate: Identity["authenticate"] = async (
-  request,
-) => {
+export const unconfiguredAuthenticate = async (
+  request: Request,
+): Promise<null> => {
   if (request.headers.has("authorization")) throw unavailable();
   return null;
 };

@@ -4,10 +4,15 @@ enum AuditActorType {
   MEMBER
   "A workspace API key."
   API_KEY
+    @deprecated(
+      reason: "Never written: a server acts as a client app (CLIENT)."
+    )
   "A scoped access token."
   TOKEN
   "A share link."
   LINK
+  "A client app: the id and name of its binding to the workspace."
+  CLIENT
 }
 
 type AuditActor {

@@ -150,6 +150,7 @@ describe("throttling", () => {
     workspaceCreate: async () => undefined,
     invitationSend: async () => undefined,
     invitationCode: async () => undefined,
+    clientRequest: async () => undefined,
     ...over,
   });
 
@@ -193,6 +194,7 @@ describe("throttling", () => {
         invitationCode: async () => {
           if (++calls > 1) throw rateLimited(60);
         },
+        clientRequest: async () => undefined,
       }),
     });
     const guess = "a".repeat(43);

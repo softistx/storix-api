@@ -55,7 +55,11 @@ export type User = Awaited<ReturnType<World["h"]["account"]>>;
 // a short backoff; a queue passed instead is handed to the app as it is, and no
 // worker runs.
 export function filesWorld(
-  options: { renditions?: true | RenditionsQueue } = {},
+  options: {
+    renditions?: true | RenditionsQueue;
+    client?: NonNullable<Parameters<typeof world>[0]>["client"];
+    limits?: NonNullable<Parameters<typeof world>[0]>["limits"];
+  } = {},
 ) {
   const ctx = {} as {
     appRedis: Awaited<ReturnType<typeof openRenditions>> | undefined;
@@ -79,6 +83,8 @@ export function filesWorld(
     });
     if (options.renditions === true) ctx.appRedis = await openRenditions(ctx);
     ctx.w = await world({
+      ...(options.client && { client: options.client }),
+      ...(options.limits && { limits: options.limits }),
       ...(options.renditions && {
         renditions:
           options.renditions === true

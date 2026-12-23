@@ -4,6 +4,7 @@
 // coverage spec requires a message for each in every shipped language and a row
 // in CONTEXT.md, and that every registered module's `codes` are in it. A slice
 // that adds a module with codes adds its `codes` here, beside the manifest's.
+import { clientApps } from "@/core/clients/clients.errors";
 import { identity } from "@/core/identity/identity.errors";
 import { invitations } from "@/core/invitations/invitations.errors";
 import { members } from "@/core/members/members.errors";
@@ -38,6 +39,7 @@ export const errorCodes = [
   ...quotas,
   ...storage,
   ...search,
+  ...clientApps,
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

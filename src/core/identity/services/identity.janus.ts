@@ -94,12 +94,12 @@ function assemble(options: IdentityOptions) {
 // `src/config/auth.ts`, the only place that imports it (`deps:check`).
 export function createJanusDirectory(options: IdentityOptions): {
   accounts: Accounts;
-  identity: Omit<Identity, "authenticate">;
+  identity: Omit<Identity, "authenticate" | "client">;
 } {
   const { accounts, mail, runner, hasher, clock, invitationStore } =
     assemble(options);
 
-  const identity: Omit<Identity, "authenticate"> = {
+  const identity: Omit<Identity, "authenticate" | "client"> = {
     accounts: {
       byIds: (ids) =>
         authCall(async () =>

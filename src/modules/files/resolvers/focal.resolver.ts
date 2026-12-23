@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess } from "@/core/access";
 import { memberActor } from "@/core/audit";
 import { callerSeat } from "@/core/members";
 import type { Resolvers } from "@/generated/graphql/resolvers";
@@ -20,10 +20,7 @@ export const fileRenditionResolvers: NonNullable<Resolvers["File"]> = {
 export const setFocalPoint: NonNullable<
   NonNullable<Resolvers["Mutation"]>["setFocalPoint"]
 > = async (_, { id, focalPoint }, ctx) => {
-  const { principal, scope } = await requireWorkspacePermission(
-    ctx,
-    "nodes:manage",
-  );
+  const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
   const mongo = filesMongo(scope.mongo);
   const { node } = await moveFocalPoint(mongo, ctx.renditions, {
     id,

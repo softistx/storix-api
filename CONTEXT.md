@@ -47,6 +47,8 @@ product (French is offered). Terms join this table slice by slice; the full mode
 | `Principal` | Who a request is from, as the `Identity` port (`src/core/identity`) gives it. The rest of the API stores an `accountId` as an opaque string and never imports janus. |
 | `Identity` | The port (`src/core/identity`) behind which accounts live. The identity provider authenticates; janus is the directory and the invitation store, and is imported nowhere else (`bun run deps:check`). |
 | `Viewer` | The `Principal` of the request as the GraphQL type `Viewer` (null for a guest, that is a request with no credential). |
+| `Client app` | A machine client of the identity provider bound to one workspace (`src/core/clients`, `src/modules/client-apps`), with scopes, allowed origins and an app space. storix holds no secret of it. Disabled or revoked, it is refused on its next request; revoking is final and keeps its files. |
+| `App space` | The root folder a client app reaches, with everything below it. It belongs to the client (`spaceId`), no member's root contains it, workspace admins may read it, and it counts in the workspace quota. |
 | `Step-up` | A fresh proof of identity for sensitive operations: a sign-in at the provider less than 10 minutes old (the token's `auth_time`). |
 
 ## Error codes
@@ -96,6 +98,13 @@ when a code lacks a message in English or French.
 | `links.errors.drop-limit` | The upload would pass the drop link's caps, or is of a type it does not take (409, no figure). |
 | `links.errors.drop-closed` | The drop link's folder cannot take files, the workspace being full (409, no figure). |
 | `links.errors.unavailable` | A share link's limits or grants cannot be checked (Redis down or not configured), so it does not open (503). |
+| `client-apps.errors.not-bound` | No live binding lets this client act in the named workspace: never bound, disabled, revoked, or no such workspace (403). |
+| `client-apps.errors.forbidden` | The operation, field or route is not open to the client, or its scopes do not give it (403, `params.field` for a field). |
+| `client-apps.errors.not-found` | The workspace has no such client app; a revoked one cannot be changed (404). |
+| `client-apps.errors.conflict` | The client app changed since the `version` given (409). |
+| `client-apps.errors.already-bound` | The client id is already bound to the workspace (409, field `clientId`). |
+| `client-apps.errors.limit` | The workspace holds its 20 client apps (409, `params.max`). |
+| `client-apps.errors.origin` | An allowed origin is not an exact https origin, http being accepted for localhost only (400). |
 | `notifications.errors.push-unavailable` | This server has no Web Push key pair (503). |
 | `notifications.errors.invalid-subscription` | What `subscribePush` was given is not a push subscription of a browser's push service: not https, an unknown host, or malformed keys (400, field `subscription`). |
 | `nodes.errors.not-found` | No node with this id in the caller's tree: unknown, malformed, of another workspace or another member's are never told apart (404). |

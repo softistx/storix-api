@@ -177,7 +177,9 @@ type AuditActor {
 """Who did it."""
 enum AuditActorType {
   """A workspace API key."""
-  API_KEY
+  API_KEY @deprecated(reason: "Never written: a server acts as a client app (CLIENT).")
+  """A client app: the id and name of its binding to the workspace."""
+  CLIENT
   """A share link."""
   LINK
   """A signed-in account."""
@@ -254,8 +256,74 @@ scalar CIDRv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4632")
 """An IPv6 block in CIDR notation, such as 2001:db8::/32."""
 scalar CIDRv6 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc4291")
 
+"""
+A machine client of the identity provider bound to the workspace. It signs its
+own requests with a client-credentials token: the workspace stores no secret.
+"""
+type ClientApp {
+  """The exact web origins the app's pages are served from."""
+  allowedOrigins: [String!]!
+  """The client id at the identity provider. It is not a secret."""
+  clientId: String!
+  grantedAt: DateTime!
+  """The account id of the admin who bound it."""
+  grantedBy: String!
+  id: ID!
+  """When it last made a request, to the minute. Null when it never has."""
+  lastUsedAt: DateTime
+  name: String!
+  revokedAt: DateTime
+  revokedBy: String
+  """
+  The folder of its app space: it reaches this folder and what is under it.
+  """
+  rootFolderId: ID!
+  scopes: [ClientScope!]!
+  status: ClientAppStatus!
+  """Given back to `updateClientApp`."""
+  version: Int!
+}
+
+enum ClientAppStatus {
+  ACTIVE
+  """Refused until it is enabled again."""
+  DISABLED
+  """Ended for good. Its files are kept."""
+  REVOKED
+}
+
+"""
+What a client app may do, inside its own app space. An operation or a route no
+scope names is refused to every client.
+"""
+enum ClientScope {
+  """Read the folders and files of its app space, and fetch their contents."""
+  FILES_READ
+  """
+  Create, upload, rename, move, copy, edit and trash inside its app space.
+  """
+  FILES_WRITE
+  """Make and manage share links on the nodes of its app space."""
+  SHARES_WRITE
+  """Reserved for scoped tokens. No operation asks for it yet."""
+  TOKENS_MINT
+  """
+  Reserved for recording where a file is used. No operation asks for it yet.
+  """
+  USAGES_WRITE
+}
+
 """An ISO 3166-1 alpha-2 country code, such as FR."""
 scalar CountryCode @specifiedBy(url: "https://www.iso.org/iso-3166-country-codes.html")
+
+input CreateClientAppInput {
+  """Exact `https` origins (`http` for localhost), at most 10."""
+  allowedOrigins: [String!] @constraint(maxItems: 10)
+  clientId: String! @constraint(minLength: 1, maxLength: 200)
+  """Also the name of its folder."""
+  name: String! @constraint(minLength: 1, maxLength: 100)
+  scopes: [ClientScope!]! @constraint(minItems: 1, maxItems: 5)
+}
 
 input CreateShareLinkInput {
   accept: [String!] @constraint(maxItems: 20)
@@ -858,6 +926,14 @@ type Mutation {
   """
   copyNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100), parentId: ID!): [Node!]!
   """
+  Binds a client and creates its folder. Needs `clients:manage` and a fresh
+  sign-in (403 `auth.errors.step-up-required`). 409
+  `client-apps.errors.already-bound` (field `clientId`) while a binding of this
+  client is not revoked; 409 `client-apps.errors.limit` past 20 apps; 400
+  `client-apps.errors.origin` (field `allowedOrigins.<i>`).
+  """
+  createClientApp(input: CreateClientAppInput!): ClientApp!
+  """
   Creates a folder under a folder of the caller's tree. Needs `nodes:manage`.
   The name is trimmed; it may not be blank, hold `/`, `\` or a control
   character, or be `.` or `..` (400 `validation.errors.invalid-input`).
@@ -1021,6 +1097,12 @@ type Mutation {
   """
   restoreNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): [Node!]!
   """
+  Ends a client app for good: it is refused from its next request and its files
+  stay. Needs `clients:manage` and a fresh sign-in. 404
+  `client-apps.errors.not-found`.
+  """
+  revokeClientApp(id: ID!): ClientApp!
+  """
   Takes a pending invitation back. NOT_FOUND as `resendInvitation`,
   INVITATION_NOT_PENDING (409) when it is accepted or already revoked.
   """
@@ -1094,6 +1176,12 @@ type Mutation {
   unshareNode(grantId: ID!, id: ID!): Grant!
   """Forgets this device; false when it was not yours."""
   unsubscribePush(endpoint: String! @constraint(maxLength: 2048)): Boolean!
+  """
+  Changes a client app. Needs `clients:manage` and a fresh sign-in. 404
+  `client-apps.errors.not-found` (also for a revoked one); 409
+  `client-apps.errors.conflict` when it changed since `version`.
+  """
+  updateClientApp(id: ID!, input: UpdateClientAppInput!): ClientApp!
   """
   Sets the tags and the metadata of a file; one left out stays as it is. Tags
   are trimmed and lower case, without repeats, at most 20 of at most 50
@@ -1419,6 +1507,11 @@ type Query {
   400 `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`.
   """
   auditEvents(after: String @constraint(maxLength: 500), filter: AuditEventFilter, first: Int! = 50 @constraint(min: 1, max: 100)): AuditPage!
+  """
+  The request's workspace's client apps: those not revoked, then the last 100
+  revoked, newest first. Needs `clients:manage` (OWNER, ADMIN).
+  """
+  clientApps: [ClientApp!]!
   """
   The API's error messages in one language, for a client that words refusals
   itself. A refusal carries `extensions.code` and `extensions.params`; the
@@ -1871,6 +1964,18 @@ scalar UUIDv4 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
 
 """A version 7 (time-ordered) UUID."""
 scalar UUIDv7 @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc9562")
+
+"""The changes of `updateClientApp`: a field left out (or null) is kept."""
+input UpdateClientAppInput {
+  """The new list (an empty list removes every origin)."""
+  allowedOrigins: [String!] @constraint(maxItems: 10)
+  """False disables the app, true enables it again."""
+  enabled: Boolean
+  name: String @constraint(minLength: 1, maxLength: 100)
+  scopes: [ClientScope!] @constraint(minItems: 1, maxItems: 5)
+  """The `version` that was read."""
+  version: Int!
+}
 
 input UpdateFileInput {
   """

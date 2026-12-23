@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess } from "@/core/access";
 import { callerSeat } from "@/core/members";
 import type { Context } from "@/http/context";
 import {
@@ -28,10 +28,7 @@ export function rolesLoadersOf(ctx: Context): Promise<RoleLoaders> {
   const found = loaders.get(ctx);
   if (found) return found;
   const built = (async (): Promise<RoleLoaders> => {
-    const { principal, scope } = await requireWorkspacePermission(
-      ctx,
-      "nodes:read",
-    );
+    const { principal, scope } = await requireNodeAccess(ctx, "nodes:read");
     const seat = await callerSeat(scope, principal.accountId);
     return {
       roles: new DataLoader<RoleNodeInput, Role | null, string>(

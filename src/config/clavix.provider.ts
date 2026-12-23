@@ -21,6 +21,8 @@ import { redis } from "./redis";
 
 export interface ClavixProvider {
   authenticate: Identity["authenticate"];
+  // The machine client a request is from, if it is one.
+  client: Identity["client"];
   // POST /webhooks/clavix; undefined while the settings are absent.
   webhooks: ClavixWebhooks | undefined;
 }
@@ -32,14 +34,19 @@ export function environmentClavixProvider(
   machine: ClavixMachine | undefined,
 ): ClavixProvider {
   if (!clavix || !machine) {
-    return { authenticate: unconfiguredAuthenticate, webhooks: undefined };
+    return {
+      authenticate: unconfiguredAuthenticate,
+      client: unconfiguredAuthenticate,
+      webhooks: undefined,
+    };
   }
   const settings = clavix;
   const profiles = clavixProfiles({
     machine,
     store: clavixProfileStore(redis),
   });
-  const { authenticate } = createClavixIdentity({
+  const { authenticate, client } = createClavixIdentity({
+    apiScope: settings.scope,
     resource: (viewerOf) =>
       createClavixResource({
         settings,
@@ -53,6 +60,7 @@ export function environmentClavixProvider(
   });
   return {
     authenticate,
+    client,
     webhooks: clavixProfileWebhooks({
       secretFile: settings.webhookSecretFile,
       dedupe: clavixDedupeStore(redis),

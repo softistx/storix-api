@@ -74,6 +74,7 @@ export async function insertFile(
     parentId: parent._id,
     ancestors: [...parent.ancestors, parent._id],
     ownerId: parent.ownerId,
+    spaceId: parent.spaceId,
     blobKey: input.blobKey,
     mimeType: input.mimeType,
     size: input.size,

@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess, requireWorkspacePermission } from "@/core/access";
 import { memberActor } from "@/core/audit";
 import { callerSeat } from "@/core/members";
 import { workspacesMongo } from "@/core/workspaces";
@@ -104,10 +104,7 @@ export const filesResolvers: Resolvers = {
       return view;
     },
     addFile: async (_, { input }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const checked = checkName(input.name);
       if ("issue" in checked) {
         throw invalidInput([
@@ -167,10 +164,7 @@ export const filesResolvers: Resolvers = {
       return view;
     },
     copyNodes: async (_, { ids, parentId }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const copies = await copyNodes(
         filesMongo(scope.mongo),
         workspacesMongo(ctx.tenancy.core),
@@ -194,10 +188,7 @@ export const filesResolvers: Resolvers = {
       return copies.map(({ node }) => nodeView(node));
     },
     updateFile: async (_, { id, input }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const issues = [];
       let tags: string[] | undefined;
       if (input.tags) {

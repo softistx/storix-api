@@ -35,6 +35,7 @@ const provider = environmentClavixProvider(directory.accounts, machine);
 export const identity = {
   ...directory.identity,
   authenticate: provider.authenticate,
+  client: provider.client,
 };
 
 export const webhooks = provider.webhooks;

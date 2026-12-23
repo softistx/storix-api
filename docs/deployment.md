@@ -116,6 +116,16 @@ Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at al
 
 **Changing `CLAVIX_ISSUER` later needs a link migration first.** Links are looked up per issuer, so under a new value no account has one, and accounts would be matched by verified address again. Copy the `clavixLinks` rows to the new issuer before the API runs with it.
 
+## Machine clients of consumers
+
+A consumer's server calls this API as a machine client of the identity provider. At the provider (the same tenant as `CLAVIX_ISSUER`):
+
+1. define the scope `storix:integration` on the resource whose audience is `CLAVIX_AUDIENCE`;
+2. register a confidential client for the consumer, grant `client_credentials`, DPoP required, with `storix:integration` as its only scope on that resource;
+3. hand the consumer its client id and secret. storix never receives the secret.
+
+Then an OWNER or ADMIN of the workspace binds the client id with `createClientApp`. The consumer asks for a token for `CLAVIX_AUDIENCE` with that scope and sends, on each request, the token and a DPoP proof whose URL starts with `CLAVIX_API_ORIGIN`, with `x-storix-workspace` and, on `/graphql`, `x-storix-client`. `RATE_LIMIT_CLIENT_REQUEST` (`600/60` by default) counts per client. No new `CLAVIX_*` setting is needed.
+
 ## Mail
 
 `MAIL_TRANSPORT` picks how mail leaves, from the `api` and the `worker` (the worker sends every notice mail):

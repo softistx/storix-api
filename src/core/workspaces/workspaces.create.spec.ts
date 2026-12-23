@@ -109,6 +109,7 @@ describe("createWorkspace", () => {
       limits: {
         invitationSend: async () => undefined,
         invitationCode: async () => undefined,
+        clientRequest: async () => undefined,
         workspaceCreate: async (ip) => {
           calls.push(ip);
         },

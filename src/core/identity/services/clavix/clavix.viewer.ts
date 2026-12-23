@@ -1,4 +1,5 @@
 import type { ClavixPrincipal } from "@softistx/alxia-clavix";
+import { type ClientCaller, INTEGRATION_SCOPE } from "@/core/clients";
 import type { Principal } from "../../identity.port";
 import type { Accounts } from "../janus/janus.accounts";
 import { janusDirectory } from "../janus/janus.directory";
@@ -14,16 +15,20 @@ export type ViewerPorts = {
   accounts: Accounts;
   links: ClavixLinks;
   profiles: ClavixProfiles;
+  // The scope a person's token must carry.
+  apiScope: string;
 };
 
 // A person the API refuses with a reason they are told.
-export type Refused = { refused: "account-conflict" };
+export type Refused = { refused: "account-conflict" | "scope-missing" };
 
-// Who a verified access token is in this API, or null: a machine token, a
-// person the provider does not know or has disabled, a refused link and a
-// deactivated account are all nobody. A link alone proves nothing about the
+// Who a verified access token is in this API, or null: a machine token without
+// the integration scope, a person the provider does not know or has disabled,
+// a refused link and a deactivated account are all nobody. A machine token with
+// it is a client, which acts only where a binding lets it. A link alone proves nothing about the
 // account, so the account is read on every request.
-export function clavixViewer({ accounts, links, profiles }: ViewerPorts) {
+export function clavixViewer(ports: ViewerPorts) {
+  const { accounts, links, profiles, apiScope } = ports;
   const directory = janusDirectory(accounts);
   const accountFor = clavixAccounts({
     links,
@@ -42,9 +47,14 @@ export function clavixViewer({ accounts, links, profiles }: ViewerPorts) {
 
   return async (
     token: ClavixPrincipal,
-  ): Promise<Principal | Refused | null> => {
+  ): Promise<Principal | ClientCaller | Refused | null> => {
     const person = personOf(token);
-    if (person === null) return null;
+    if (person === null) {
+      return token.scopes.includes(INTEGRATION_SCOPE)
+        ? { kind: "client", clientId: token.clientId }
+        : null;
+    }
+    if (!token.scopes.includes(apiScope)) return { refused: "scope-missing" };
     const profile = await profiles.user(person.subject);
     if (profile === null || !profile.active) return null;
     const resolved = await accountFor(person);

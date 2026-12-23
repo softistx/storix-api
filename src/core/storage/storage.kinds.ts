@@ -99,7 +99,7 @@ export function mediaKinds(options: {
       name: "avatars",
       accept: ["image/jpeg", "image/png", "image/webp"],
       maxBytes: AVATARS_MAX_BYTES,
-      authorizeWrite: write,
+      authorizeWrite: read,
       authorizeRead: read,
       throttle,
       cacheControl: "private, no-cache",

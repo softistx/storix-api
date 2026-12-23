@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess } from "@/core/access";
 import { memberActor } from "@/core/audit";
 import { callerSeat } from "@/core/members";
 import type { Resolvers } from "@/generated/graphql/resolvers";
@@ -30,10 +30,7 @@ export const nodesResolvers: Resolvers = {
   Query: {
     ...sharedQueries,
     roots: async (_, __, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:read",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:read");
       const roots = await rootsOf(
         nodesMongo(scope.mongo),
         await callerSeat(scope, principal.accountId),
@@ -41,10 +38,7 @@ export const nodesResolvers: Resolvers = {
       return roots.map(nodeView);
     },
     folders: async (_, { parentId }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:read",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:read");
       const folders = await foldersOf(
         nodesMongo(scope.mongo),
         parentId,
@@ -53,10 +47,7 @@ export const nodesResolvers: Resolvers = {
       return folders.map(nodeView);
     },
     nodePath: async (_, { id }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:read",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:read");
       const path = await pathTo(
         nodesMongo(scope.mongo),
         id,
@@ -65,10 +56,7 @@ export const nodesResolvers: Resolvers = {
       return path.map(nodeView);
     },
     node: async (_, { id }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:read",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:read");
       return nodeView(
         await nodeFor(
           nodesMongo(scope.mongo),
@@ -79,10 +67,7 @@ export const nodesResolvers: Resolvers = {
       );
     },
     nodes: async (_, { parentId, filter, sort, first, after }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:read",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:read");
       const page = await listNodes(nodesMongo(scope.mongo), {
         parentId,
         accountId: await callerSeat(scope, principal.accountId),
@@ -96,10 +81,7 @@ export const nodesResolvers: Resolvers = {
   },
   Mutation: {
     createFolder: async (_, { parentId, name }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const node = await createFolder(nodesMongo(scope.mongo), {
         parentId,
         name: nameOf(name),
@@ -117,10 +99,7 @@ export const nodesResolvers: Resolvers = {
       return nodeView(node);
     },
     renameNode: async (_, { id, name, version }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const { node, before } = await renameNode(nodesMongo(scope.mongo), {
         id,
         name: nameOf(name),
@@ -140,10 +119,7 @@ export const nodesResolvers: Resolvers = {
       return nodeView(node);
     },
     moveNodes: async (_, { ids, parentId }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const moved = await moveNodes(nodesMongo(scope.mongo), {
         ids,
         parentId,

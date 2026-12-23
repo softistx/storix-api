@@ -81,6 +81,36 @@ describe("the principal of a request", () => {
     await expect(signIn({ sub: "nobody-knows" })).rejects.toEqual(refused);
   });
 
+  test("a machine token with the integration scope is a client, never a person", async () => {
+    const machine = {
+      sub: "shop",
+      client_id: "shop",
+      scope: "storix:integration",
+    };
+    const request = await clavix.request(machine);
+
+    expect(await clavix.identity.client(request)).toEqual({
+      kind: "client",
+      clientId: "shop",
+    });
+    await expect(clavix.identity.authenticate(request)).rejects.toBeDefined();
+  });
+
+  test("the integration scope alone signs no person in", async () => {
+    const ada = person();
+    const claims = { ...ada.claims, scope: "storix:integration" };
+
+    await expect(signIn(claims)).rejects.toMatchObject({
+      extensions: { code: "identity.errors.scope-missing" },
+    });
+    const both = { ...ada.claims, scope: "storix:api storix:integration" };
+    const request = await clavix.request(both);
+    expect(await clavix.identity.client(request)).toBeNull();
+    expect(await clavix.identity.authenticate(request)).toMatchObject({
+      email: ada.email,
+    });
+  });
+
   test("an account deactivated here is refused although its link stands", async () => {
     const ada = person();
     const principal = await signIn(ada.claims);

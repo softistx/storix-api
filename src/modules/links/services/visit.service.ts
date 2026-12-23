@@ -1,4 +1,5 @@
 import { toObjectId, tryObjectId } from "@softistx/mongo";
+import { bindingById, bindingOfOwner, isClientOwner } from "@/core/clients";
 import { membersMongo, seatOf } from "@/core/members";
 import { activeWorkspaceName } from "@/core/workspaces";
 import { type NodeDoc, nodesMongo } from "@/modules/nodes/public";
@@ -29,12 +30,34 @@ export interface HeldGrant extends Visit {
   record: GrantRecord;
 }
 
+// Whether a client app that made a link still may: its binding is live, it
+// keeps the sharing scope and the node is in its app space.
+async function clientMayShare(
+  deps: VisitDeps,
+  visit: Omit<Visit, "link">,
+  owner: string,
+): Promise<boolean> {
+  const binding = await bindingById(
+    deps.core,
+    visit.workspaceId,
+    bindingOfOwner(owner),
+  );
+  return (
+    binding?.status === "ACTIVE" &&
+    binding.scopes.includes("SHARES_WRITE") &&
+    visit.node.ownerId === owner
+  );
+}
+
 // Whether the account still is a member who owns or edits the node.
 async function mayShare(
   deps: VisitDeps,
   visit: Omit<Visit, "link">,
   accountId: string,
 ): Promise<boolean> {
+  if (isClientOwner(accountId)) {
+    return clientMayShare(deps, visit, accountId);
+  }
   const members = membersMongo(deps.core);
   const seat = await seatOf(members, visit.workspaceId, accountId);
   if (!seat) return false;

@@ -1,5 +1,6 @@
 import type { CollectionsOf, ModuleHandle } from "@softistx/alxia-modules";
 import type { Mongo } from "@softistx/mongo";
+import { bindingOfOwner, isClientOwner } from "@/core/clients/owner";
 import type { auditActorTypes } from "../audit.collection";
 import { hashAddress } from "../utils/ip-hash.utils";
 
@@ -29,15 +30,19 @@ export interface AuditEventInput {
   meta?: AuditMeta;
 }
 
-// The actor of an event done by a signed-in account.
+// The actor of an event done by a signed-in account, or by a client app (its
+// binding's id and name).
 export const memberActor = (principal: {
   accountId: string;
   name: string;
-}): AuditActor => ({
-  type: "MEMBER",
-  id: principal.accountId,
-  label: principal.name,
-});
+}): AuditActor =>
+  isClientOwner(principal.accountId)
+    ? {
+        type: "CLIENT",
+        id: bindingOfOwner(principal.accountId),
+        label: principal.name,
+      }
+    : { type: "MEMBER", id: principal.accountId, label: principal.name };
 
 // Where events go and what hashes the address: handed in by the server's
 // wiring (src/config/wiring.ts), because the kernel cannot reach the
