@@ -35,4 +35,5 @@ export {
   sweepAll,
   sweepWorkspace,
 } from "./services";
+export { heldByKey } from "./services/access.service";
 export { fileOf, isQuotaExceeded, recordFileAdd } from "./utils";

@@ -31,8 +31,8 @@ export interface PresentedToken {
   origin: string;
   // What the request wants to do.
   mode: TokenMode;
-  // The node it wants to do it on.
-  nodeId: string;
+  // The node it wants to do it on; the token's folder when left out.
+  nodeId?: string | undefined;
 }
 
 const refusals = {
@@ -97,7 +97,11 @@ export async function resolveToken(
 ) {
   const record = await heldToken(deps, presented, now);
   if (!modeAllows(record.mode, presented.mode)) throw tokenWrongMode();
-  const node = await targetNode(deps, record, presented.nodeId);
+  const node = await targetNode(
+    deps,
+    record,
+    presented.nodeId ?? record.folderId,
+  );
   return { ...record, node };
 }
 

@@ -11,6 +11,7 @@
       "!!**/dist",
       "!!**/generated",
       "!!schema.graphql",
+      "!!schema.public.graphql",
       "!**/*.md"
     ]
   },

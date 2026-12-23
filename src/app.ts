@@ -47,6 +47,11 @@ import type { TokenStore } from "./modules/client-apps/public";
 import { fileReader, type RenditionsQueue } from "./modules/files/public";
 import { type LinkGate, linkMediaRoutes } from "./modules/links/public";
 import { Notifier } from "./modules/notifications/public";
+import {
+  publicCors,
+  publicGraphqlRoute,
+  publicMediaRoutes,
+} from "./modules/public-surface/public";
 import type { TeamsWiring } from "./modules/teams/public";
 
 // The largest body /graphql reads.
@@ -111,12 +116,24 @@ export function createApp(
   const links = options.links ?? serverLinkGate;
   const members = options.members ?? serverMembers;
   const tokens = options.tokens ?? serverTokenStore;
+  const uploadLimit = options.media?.limit ?? serverUploadLimit;
+  const publicOptions = {
+    bucket,
+    renditions,
+    databaseOf: members.databaseOf,
+    tokens,
+    auditor: options.audit ?? serverAuditor,
+    notify,
+  };
   return (
     createBase(identity, options.limits ?? serverLimits)
       .plugin(probes(options.mongo ?? mongoAnswers))
       // A body past 100 KiB is refused (413) before it is read: a query is a few
       // kilobytes (alxia's production guide, "Cap the body").
       .bodyLimit(BODY_LIMIT)
+      // Before every route, so that each answer under /public carries its CORS
+      // headers, the refusals too.
+      .use(publicCors())
       .plugin(providerWebhooks(options.webhooks ?? serverWebhooks))
       .plugin((app) =>
         graphql(app, {
@@ -143,7 +160,7 @@ export function createApp(
       .plugin(
         storageRoutes({
           bucket,
-          limit: options.media?.limit ?? serverUploadLimit,
+          limit: uploadLimit,
           fileReader: options.media?.fileReader ?? fileReader,
         }),
       )
@@ -155,6 +172,9 @@ export function createApp(
           gate: links,
         }),
       )
+      // The surface a consumer's page calls with a scoped token.
+      .plugin(publicGraphqlRoute(publicOptions))
+      .plugin(publicMediaRoutes({ ...publicOptions, uploadLimit }))
       .onStop(async () => {
         await closeDatabases();
         await closeQueues();

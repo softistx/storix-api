@@ -41,6 +41,8 @@ export const limits = createLimits(redis, {
   invitationSend: env.RATE_LIMIT_INVITATION_SEND,
   invitationCode: env.RATE_LIMIT_INVITATION_CODE,
   clientRequest: env.RATE_LIMIT_CLIENT_REQUEST,
+  publicAddress: env.RATE_LIMIT_PUBLIC_ADDRESS,
+  publicToken: env.RATE_LIMIT_PUBLIC_TOKEN,
 });
 
 // The share links' visitor limits and grants; without Redis no link opens.

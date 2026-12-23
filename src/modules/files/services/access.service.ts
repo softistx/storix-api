@@ -3,6 +3,22 @@ import { membersMongo, type Seat, seatOf } from "@/core/members";
 import { grantedNodeIds } from "@/modules/shares/public";
 import type { FilesMongo } from "../models";
 
+// The live nodes that hold a `files` key: in their content, in a kept version or
+// as the crops of either. A reader narrows it to what they may see.
+export async function heldByKey(mongo: FilesMongo, key: string) {
+  // A crops key (a focal point's crops) reads as the blob it belongs to.
+  const cropsOf = await mongo.db.blobs.raw.findOne(
+    { $or: [{ key }, { crops: key }] },
+    { projection: { key: 1 } },
+  );
+  const blobKey = cropsOf?.key ?? key;
+  const fileIds = await mongo.db.versions.raw.distinct("fileId", { blobKey });
+  return {
+    trashedAt: null,
+    $or: [{ blobKey }, { _id: { $in: fileIds } }],
+  };
+}
+
 // Whether the account may read a `files` object: a live node holds the key, as
 // its blob or as one of its versions', and the caller reaches it as a viewer at
 // least (their own tree, a share on it or a folder above it, or a client app's
@@ -18,19 +34,7 @@ export async function mayRead(
     read.accountId,
   );
   const who = seat ?? read.accountId;
-  // A crops key (a focal point's crops) reads as the blob it belongs to.
-  const cropsOf = await mongo.db.blobs.raw.findOne(
-    { $or: [{ key: read.key }, { crops: read.key }] },
-    { projection: { key: 1 } },
-  );
-  const key = cropsOf?.key ?? read.key;
-  const fileIds = await mongo.db.versions.raw.distinct("fileId", {
-    blobKey: key,
-  });
-  const held = {
-    trashedAt: null,
-    $or: [{ blobKey: key }, { _id: { $in: fileIds } }],
-  };
+  const held = await heldByKey(mongo, read.key);
   if (await mongo.db.nodes.findFirst({ ...held, ownerId: read.accountId })) {
     return true;
   }

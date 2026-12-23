@@ -245,6 +245,41 @@ figure. Uploads are limited to 30 an hour per address and link, and fail closed 
 The owner gets one `drop` notification per grant, not one per file. The audit actor of each `file.add` is `LINK`. An
 upload never recorded is removed by the [orphan sweep](#orphan-sweep-storagesweep) like any other.
 
+## Public surface (`/public`)
+
+What a consumer's page calls from its own origin with a scoped token (`mintAccessToken`), as
+`Authorization: Bearer stxt_…`. No cookie or session is read, and a scoped token opens nothing on `/graphql`,
+`/media` or `/link-media`. Every request resolves the token again (binding, origin, mode, folder).
+
+**`POST /public/graphql`** runs registered operations only: the body is `{ "id": "<name>", "variables": {…} }`, the
+files of `operations/public/`. A `query`, or an unknown id, is 400 `public.errors.persisted-only`. The schema is
+[`schema.public.graphql`](../schema.public.graphql) (`bun run schema:public:print`). A change to an operation's
+arguments or selection keeps the old id working, or takes a new one: pages already loaded still send it.
+
+| Id | Variables | Mode |
+| --- | --- | --- |
+| `widgetSession` | none | READ |
+| `publicNodes` | `folderId?`, `sort?`, `first?` (50), `after?` | READ |
+| `publicFolders` | `folderId?`, `first?` (50), `after?` | READ |
+| `publicNodePath` | `nodeId?` | READ |
+| `publicSearch` | `query`, `folderId?`, `first?` (20), `after?` | READ |
+| `publicStorage` | none | READ |
+| `publicAddFile` | `key`, `name`, `parentId?` | UPLOAD |
+| `publicCreateFolder` | `name`, `parentId?` | UPLOAD |
+
+**`/public/media/files`**: `GET /public/media/files/<key>[/<size>]`, with ranges, for a file of the token's folder
+(404 otherwise); `PUT /public/media/files` (UPLOAD) with the raw body, `content-type` and `content-length` answers
+`{ key, contentType, size }`, which `publicAddFile` records, once, with the same token.
+
+**Limits.** The token's `accept`, `maxFiles` and `maxBytes` are checked at upload and claimed by one conditional
+write in the transaction that records the file, so concurrent uploads cannot pass them and a failed record releases
+them. `publicStorage` shows this usage only, never the workspace's quota. Requests are limited per client address and
+per token (429, `retry-after`); without Redis every request is refused (503).
+
+**CORS.** An allowed origin gets `Access-Control-Allow-Origin` with that origin and `Vary: Origin`, never `*` and no
+credentials, on answers and refusals alike. A preflight carries no token, so it is answered for an origin listed by
+an enabled client app (cached 10 s); the request itself is then checked against its own token's origin.
+
 ## Audit log
 
 `src/core/audit` keeps an append-only log of the workspace's writes in the workspace's own database (`auditEvents`). The kernel's `Auditor` port (`ctx.audit.record(event)`, handed down by `createApp` from `src/config/wiring.ts`) is called by a resolver after the write committed; a failure to record is logged (`console.error`) and never undoes the write. Modules reach it through `@/core/audit` and declare `dependsOn: ["audit"]`.

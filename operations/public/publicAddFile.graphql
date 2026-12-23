@@ -1,0 +1,16 @@
+mutation publicAddFile($key: String!, $name: String!, $parentId: ID) {
+  publicAddFile(key: $key, name: $name, parentId: $parentId) {
+    __typename
+    id
+    name
+    parentId
+    createdAt
+    updatedAt
+    key
+    mimeType
+    size
+    family
+    status
+    hasPreviews
+  }
+}

@@ -23,7 +23,7 @@ Every container is capped (`deploy.resources.limits`: mongo and api 1 cpu / 1G, 
 
 ## Routing and the client address
 
-One public hostname, `UI_HOSTNAME` (`storix.softistx.com`). Traffic comes visitor, Cloudflare (tunnel), cloudflared, Traefik, app. The proxied `*.softistx.com` wildcard already covers the name: **never add a DNS record**. The API's router takes `Host(UI_HOSTNAME) && PathPrefix(/public/)` (priority 100: the public share links); the UI's router takes the rest. `/graphql` and `/media` have no router: the UI's server calls them by container name.
+One public hostname, `UI_HOSTNAME` (`storix.softistx.com`). Traffic comes visitor, Cloudflare (tunnel), cloudflared, Traefik, app. The proxied `*.softistx.com` wildcard already covers the name: **never add a DNS record**. The API's router takes `Host(UI_HOSTNAME) && PathPrefix(/public/)` (priority 100: the public surface consumers' pages call with a scoped token); the UI's router takes the rest. `/graphql` and `/media` have no router: the UI's server calls them by container name.
 
 `TRUSTED_PROXIES=172.16.0.0/12` (the docker range) makes the API read the client address from `X-Forwarded-For` past Traefik only. It is required in production (the API refuses to start without it). A range or addresses only: a hop count stops the API at startup. Never the `cloudflare` keyword, `X-Real-Ip` or `CF-Connecting-IP`.
 
@@ -126,7 +126,7 @@ A consumer's server calls this API as a machine client of the identity provider.
 
 Then an OWNER or ADMIN of the workspace binds the client id with `createClientApp`. The consumer asks for a token for `CLAVIX_AUDIENCE` with that scope and sends, on each request, the token and a DPoP proof whose URL starts with `CLAVIX_API_ORIGIN`, with `x-storix-workspace` and, on `/graphql`, `x-storix-client`. `RATE_LIMIT_CLIENT_REQUEST` (`600/60` by default) counts per client. No new `CLAVIX_*` setting is needed.
 
-Scoped tokens (a binding with `TOKENS_MINT`) live in the Redis of `REDIS_URL`; no other setting is needed. While Redis is down, tokens cannot be minted or used (503 `tokens.errors.unavailable`), and disabling or revoking a client app still ends its tokens.
+Scoped tokens (a binding with `TOKENS_MINT`) live in the Redis of `REDIS_URL`; no other setting is needed. While Redis is down, tokens cannot be minted or used (503 `tokens.errors.unavailable`), and disabling or revoking a client app still ends its tokens. A consumer's page calls `/public/graphql` and `/public/media` with the token (see [development.md](development.md#public-surface-public)); `RATE_LIMIT_PUBLIC_ADDRESS` (`600/60`) counts per client address, `RATE_LIMIT_PUBLIC_TOKEN` (`300/60`) per token.
 
 ## Mail
 

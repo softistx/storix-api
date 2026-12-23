@@ -62,5 +62,7 @@ export const clientBindings = defineCollection({
       name: "client_bindings_slot_unique",
     },
     { key: { workspaceId: 1, _id: 1 }, name: "client_bindings_workspace" },
+    // The CORS preflight of /public, which carries no token, looks an origin up.
+    { key: { allowedOrigins: 1, status: 1 }, name: "client_bindings_origins" },
   ],
 });

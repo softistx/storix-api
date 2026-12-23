@@ -1,0 +1,15 @@
+query publicFolders($folderId: ID, $first: Int! = 50, $after: String) {
+  publicFolders(folderId: $folderId, first: $first, after: $after) {
+    nodes {
+      id
+      name
+      parentId
+      createdAt
+      updatedAt
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}

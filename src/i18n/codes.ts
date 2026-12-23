@@ -16,6 +16,7 @@ import { files, versions } from "@/modules/files/files.errors";
 import { links } from "@/modules/links/links.errors";
 import { nodes } from "@/modules/nodes/nodes.errors";
 import { notifications } from "@/modules/notifications/notifications.errors";
+import { publicSurface } from "@/modules/public-surface/public-surface.errors";
 import { quotas } from "@/modules/quotas/quotas.errors";
 import { search } from "@/modules/search/search.errors";
 import { shares } from "@/modules/shares/shares.errors";
@@ -42,6 +43,7 @@ export const errorCodes = [
   ...search,
   ...clientApps,
   ...scopedTokens,
+  ...publicSurface,
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

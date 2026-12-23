@@ -37,6 +37,8 @@ const config: LimitsConfig = {
   workspaceCreate: window,
   invitationSend: window,
   clientRequest: window,
+  publicAddress: window,
+  publicToken: window,
   invitationCode: window,
 };
 const refusalOf = async (promise: Promise<unknown>) => {
@@ -85,6 +87,29 @@ describe("createLimits", () => {
     const limits = createLimits(dead, config);
     await limits.invitationCode("203.0.113.1");
     expect(log).toHaveBeenCalled();
+    log.mockRestore();
+    dead.close();
+  });
+  test("the public surface is refused 429 past its window", async () => {
+    const limits = createLimits(client, config);
+    await limits.publicToken("hash");
+    await limits.publicToken("hash");
+    const refused = await refusalOf(limits.publicToken("hash"));
+    expect(refused?.extensions["http"]).toEqual({ status: 429 });
+    expect(Number(refused?.extensions["retryAfter"])).toBeGreaterThan(0);
+  });
+
+  test("the public surface is refused 503 when Redis cannot answer", async () => {
+    const log = spyOn(console, "error").mockImplementation(() => undefined);
+    const dead = new RedisClient("redis://127.0.0.1:1", {
+      connectionTimeout: 200,
+      autoReconnect: false,
+    });
+    const limits = createLimits(dead, config);
+    for (const check of [limits.publicAddress, limits.publicToken]) {
+      const refused = await refusalOf(check("203.0.113.9"));
+      expect(refused?.extensions["code"]).toBe("tokens.errors.unavailable");
+    }
     log.mockRestore();
     dead.close();
   });
@@ -154,6 +179,8 @@ const atAddress = (inner: Limits, ip = "203.0.113.50"): Limits => ({
   workspaceCreate: () => inner.workspaceCreate(ip),
   invitationSend: () => inner.invitationSend(ip),
   clientRequest: (clientId) => inner.clientRequest(clientId),
+  publicAddress: (ip) => inner.publicAddress(ip),
+  publicToken: (hash) => inner.publicToken(hash),
   invitationCode: () => inner.invitationCode(ip),
 });
 

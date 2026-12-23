@@ -1,6 +1,7 @@
 import { bindRateLimit, defineRateLimit } from "@softistx/redis";
 import type { RedisClient } from "bun";
 import { GraphQLError } from "graphql";
+import { tokensUnavailable } from "@/core/clients";
 import { rateLimited } from "../i18n/fail";
 
 // The longest a check may take before the request goes through unchecked.
@@ -17,6 +18,8 @@ export interface LimitsConfig {
   invitationSend: Window;
   invitationCode: Window;
   clientRequest: Window;
+  publicAddress: Window;
+  publicToken: Window;
 }
 
 // The per-address limits of the operations anyone may call. Each takes the
@@ -32,6 +35,10 @@ export interface Limits {
   // Per machine client (its client id): the requests it makes, in every
   // workspace together.
   clientRequest(clientId: string): Promise<void>;
+  // The public surface, per client address and per scoped token (its hash).
+  // Unlike the others, a counter that cannot be read refuses the request (503).
+  publicAddress(ip: string | undefined): Promise<void>;
+  publicToken(tokenHash: string): Promise<void>;
 }
 
 const unlimited: Limits = {
@@ -39,6 +46,8 @@ const unlimited: Limits = {
   invitationSend: async () => undefined,
   invitationCode: async () => undefined,
   clientRequest: async () => undefined,
+  publicAddress: async () => undefined,
+  publicToken: async () => undefined,
 };
 
 // The limits over Redis (`@softistx/redis`, one bucket per address and
@@ -53,7 +62,8 @@ export function createLimits(
 ): Limits {
   if (!client) return unlimited;
   let noAddressLogged = false;
-  const guard = (name: string, window: Window) => {
+  // `closed` refuses when the counter cannot be read, instead of letting by.
+  const guard = (name: string, window: Window, closed = false) => {
     const bound = bindRateLimit(
       client,
       defineRateLimit({
@@ -91,6 +101,7 @@ export function createLimits(
         console.error(
           `storix-api: the ${name} rate limit could not be checked: ${error instanceof Error ? error.message : error}`,
         );
+        if (closed) throw tokensUnavailable();
       } finally {
         clearTimeout(timer);
       }
@@ -101,5 +112,7 @@ export function createLimits(
     invitationSend: guard("invitation-send", config.invitationSend),
     invitationCode: guard("invitation-code", config.invitationCode),
     clientRequest: guard("client-request", config.clientRequest),
+    publicAddress: guard("public-address", config.publicAddress, true),
+    publicToken: guard("public-token", config.publicToken, true),
   };
 }

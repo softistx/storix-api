@@ -1,0 +1,8 @@
+query publicNodePath($nodeId: ID) {
+  publicNodePath(nodeId: $nodeId) {
+    __typename
+    id
+    name
+    parentId
+  }
+}

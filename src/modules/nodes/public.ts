@@ -27,17 +27,20 @@ export {
 export type { NewFile, OnConflict } from "./services";
 export {
   assertMovable,
+  createFolder,
   ensureRoot,
   folderFor,
   freeName,
   insertFile,
   listChildren,
+  listNodes,
   lockTree,
   lockTreesOf,
   moveOne,
   nodeFor,
   ownedFolder,
   ownedNode,
+  pathTo,
   sameNameSibling,
 } from "./services";
 export {
@@ -46,7 +49,9 @@ export {
   type FileNode,
   type FolderNode,
   fileView,
+  nameOf,
   nodeView,
+  recordFolderCreate,
   roleNodeOf,
   sessionOf,
 } from "./utils";

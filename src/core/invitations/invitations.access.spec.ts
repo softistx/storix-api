@@ -151,6 +151,8 @@ describe("throttling", () => {
     invitationSend: async () => undefined,
     invitationCode: async () => undefined,
     clientRequest: async () => undefined,
+    publicAddress: async () => undefined,
+    publicToken: async () => undefined,
     ...over,
   });
 
@@ -195,6 +197,8 @@ describe("throttling", () => {
           if (++calls > 1) throw rateLimited(60);
         },
         clientRequest: async () => undefined,
+        publicAddress: async () => undefined,
+        publicToken: async () => undefined,
       }),
     });
     const guess = "a".repeat(43);
