@@ -5,11 +5,12 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 ## Now
 
 - **Catch-up December 2026**: sign in through the shared identity provider, notifications in the app, by mail and by Web Push with a choice per type and channel, search that finds words anywhere in a name, and up-to-date dependencies. ([issue](https://github.com/softistx/storix-api/issues/235))
+- **Search by name and tags**: find any file or folder you can read by parts of its name or of its tags, in any order, accents aside, with filters by kind, tags, folder, owner and date. ([issue](https://github.com/softistx/storix-api/issues/45))
 
 ## Next
 
 - **The rest of v1**, in this order: sharing screens, versions and trash screens, then E6, E7, E5 and E8.
-- **E6 Search**: find a file by its name, its content, its tags, or what an AI reads in it (AI is opt-in per workspace). ([issue](https://github.com/softistx/storix-api/issues/18))
+- **E6 Search, the rest**: find a file by its content or by what an AI reads in it (AI is opt-in per workspace). ([issue](https://github.com/softistx/storix-api/issues/18))
 - **E7 For integrators**: machine clients of the identity provider bound to a workspace, short-lived scoped tokens for the widget, and where each file is used. ([issue](https://github.com/softistx/storix-api/issues/19))
 - **E5 Share links**: a link with an expiry and a password, to read or download, which can be revoked. ([issue](https://github.com/softistx/storix-api/issues/17))
 - **E8 Release**: a deploy stack, an end-to-end run on the real stack, and v1. ([issue](https://github.com/softistx/storix-api/issues/20))
