@@ -12,7 +12,7 @@ The staging stack of storix-api, after pulsarix-api's `deploy/`. Everything live
 | `seaweedfs`, `s3-init` | SeaweedFS and `mc`, by digest | the S3 store of the files: master, volume server and S3 gateway in one process; `s3-init` creates the private bucket                                      |
 | `api`                  | root `Dockerfile`             | the GraphQL API and the `/media` routes, port 3000, on the stack network and on `proxy`                                                                   |
 | `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews), the notices and their mails                                                                      |
-| `jobs`                 | the API's image               | `deploy/jobs/jobs-loop`: storage sweep and retention hourly, quota reconcile nightly (none of them is scheduled by the worker yet)                        |
+| `jobs`                 | the API's image               | `deploy/jobs/jobs-loop`: storage sweep, retention and unfinished workspaces hourly, quota reconcile nightly (not scheduled by the worker)                  |
 | `migrate`              | the API's image               | profile `ops`, one-shot run by `deploy.ts` before the api and the worker roll: `db:sync`, then `db:migrate`                                               |
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
 | `ui`                   | `../../storix-ui`             | profile `ui`, started with `--ui`; serves the widget's `dist` (see "The widget bundle")                                                                   |
@@ -31,7 +31,7 @@ One public hostname, `UI_HOSTNAME` (`storix.softistx.com`). Traffic comes visito
 
 ## The API image
 
-Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
+Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`, `provisioning-finish.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
 
 ## Migrations
 
@@ -39,13 +39,14 @@ Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The
 
 ## Scheduled scripts
 
-The worker runs the renditions and mails queues; nothing in-process schedules the three maintenance scripts, so the `jobs` service does (`deploy/jobs/jobs-loop`, mounted read only into the API's image):
+The worker runs the renditions and mails queues; nothing in-process schedules the four maintenance scripts, so the `jobs` service does (`deploy/jobs/jobs-loop`, mounted read only into the API's image):
 
 - `storage-sweep`, every `JOBS_SWEEP_EVERY` seconds (3600): removes the blobs nothing references and the objects of an unrecorded upload;
 - `retention`, every `JOBS_RETENTION_EVERY` (3600): purges the trash and the file versions past their limits;
-- `quota-reconcile`, every `JOBS_RECONCILE_EVERY` (86400): recounts each workspace's usage.
+- `quota-reconcile`, every `JOBS_RECONCILE_EVERY` (86400): recounts each workspace's usage;
+- `provisioning-finish`, every `JOBS_PROVISIONING_EVERY` (3600): opens the workspaces a crash left in `provisioning` for more than an hour (database synced, then marked `active`). It removes nothing.
 
-One job at a time, and each new `jobs` container runs all three once at start (the quota reconcile is idempotent). Keep one `jobs` container per stack. A job that fails is logged and tried again at its next due time; the others still run. The sweep also holds its own per-workspace lock. The loop stamps `/tmp/jobs-alive` every tick and the healthcheck turns unhealthy after ten minutes without one. When the worker takes these schedules over, the `jobs` service is removed.
+One job at a time, and each new `jobs` container runs all four once at start (the quota reconcile is idempotent). Keep one `jobs` container per stack. A job that fails is logged and tried again at its next due time; the others still run. The sweep also holds its own per-workspace lock. The loop stamps `/tmp/jobs-alive` every tick and the healthcheck turns unhealthy after ten minutes without one. When the worker takes these schedules over, the `jobs` service is removed.
 
 ## The widget bundle
 

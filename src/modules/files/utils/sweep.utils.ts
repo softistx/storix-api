@@ -122,3 +122,8 @@ export function cannotAfford(run: Sweep, n: number): boolean {
   run.report.capped = true;
   return true;
 }
+
+// One renditions job per blob and focal point: copies at other points need
+// their own.
+export const jobKeyOf = (key: string, point: { x: number; y: number } | null) =>
+  `${key}:${point ? `${point.x}:${point.y}` : ""}`;

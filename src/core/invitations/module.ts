@@ -2,7 +2,7 @@ import { defineModule } from "@softistx/alxia-modules";
 import { invitationTypeDefs } from "../identity";
 import { invitations as codes } from "./invitations.errors";
 import typeDefs from "./invitations.graphqls" with { type: "text" };
-import { invitationsResolvers } from "./invitations.resolver";
+import { invitationsResolvers } from "./resolvers";
 
 // Invitations to a workspace: an admin invites an address with a role, the
 // invitee accepts with the code of the mail (7 days, one use) and becomes a

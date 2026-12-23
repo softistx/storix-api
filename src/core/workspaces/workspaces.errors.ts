@@ -1,5 +1,5 @@
 import { defineCodes } from "@softistx/alxia-i18n";
-import { fail } from "@/i18n/fail";
+import { fail, invalidInput } from "@/i18n/fail";
 
 // The workspaces (src/core/workspaces). `not-found` is also the answer for a
 // workspace the caller is not a member of, so none is told from an unknown one.
@@ -18,3 +18,12 @@ export const slugTaken = () =>
 
 export const notFound = () =>
   fail("workspaces.errors.not-found", { status: 404 });
+
+export const blankName = () =>
+  invalidInput([
+    { path: "name", code: "validation.errors.too-short", params: { min: 1 } },
+  ]);
+
+// A slug shaped like an id would be read as one.
+export const idLikeSlug = () =>
+  invalidInput([{ path: "slug", code: "validation.errors.invalid-format" }]);

@@ -1,6 +1,8 @@
 import { toObjectId, tryObjectId } from "@softistx/mongo";
+import { activeMemberIds } from "@/core/members";
 import { NAME_COLLATION, type TeamDoc, type TeamsMongo } from "../models";
-import { named, teamNotFound } from "../teams.errors";
+import { memberUnknown, named, teamNotFound } from "../teams.errors";
+import { coreDb, type Scope, teamView } from "../utils";
 
 // The team with this id in this workspace's database, or undefined: a
 // malformed id and an id of another workspace's team are the same answer, and
@@ -120,4 +122,33 @@ export async function teamIdsOfMember(
     filter: { memberIds: toObjectId(memberId) },
   });
   return teams.map((team) => team._id);
+}
+
+// The ids without repeats; refuses (`member-unknown`) an id of a member who
+// left, of another workspace or malformed.
+export async function knownMembers(
+  scope: Scope,
+  memberIds: readonly string[],
+): Promise<string[]> {
+  const wanted = [...new Set(memberIds)];
+  const known = await activeMemberIds(coreDb(scope), scope.tenant.id, wanted);
+  if (wanted.some((memberId) => !known.has(memberId))) throw memberUnknown();
+  return wanted;
+}
+
+// Teams as the API says them. The members come from the workspace's current
+// members: an id left behind by a member who has since gone (a clean-up that
+// failed) is never shown or counted.
+export async function views(scope: Scope, teams: readonly TeamDoc[]) {
+  const current = await activeMemberIds(
+    coreDb(scope),
+    scope.tenant.id,
+    teams.flatMap((team) => team.memberIds.map((id) => id.toHexString())),
+  );
+  return teams.map((team) => teamView(team, current));
+}
+
+export async function view(scope: Scope, team: TeamDoc) {
+  const [one] = await views(scope, [team]);
+  return one as NonNullable<typeof one>;
 }
