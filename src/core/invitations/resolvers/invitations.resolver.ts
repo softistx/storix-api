@@ -1,10 +1,10 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
-import { requireSession } from "../identity";
-import { membershipOf, membersMongo } from "../members";
-import { invalidInvitation } from "./invitations.errors";
-import { invitationHooks } from "./invitations.hooks";
-import { recordInvitationAccept } from "./services";
-import { audited, codeLimit, type Field, field, preview } from "./utils";
+import { requireSession } from "../../identity";
+import { membershipOf, membersMongo } from "../../members";
+import { invalidInvitation } from "../invitations.errors";
+import { invitationHooks } from "../invitations.hooks";
+import { recordInvitationAccept } from "../services";
+import { audited, codeLimit, type Field, field, preview } from "./support";
 
 export const invitationsResolvers = {
   Query: {

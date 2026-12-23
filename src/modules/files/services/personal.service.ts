@@ -1,8 +1,8 @@
-import { ObjectId } from "mongodb";
-import { fail } from "@/i18n/fail";
+import type { ObjectId } from "mongodb";
 import type { NodeDoc } from "@/modules/nodes/public";
-import { decodeCursor, encodeCursor } from "@/modules/nodes/public";
+import { encodeCursor } from "@/modules/nodes/public";
 import type { FilesMongo } from "../models";
+import { type Position, positionOf } from "../utils";
 
 // What a member's personal lists (favourites, recents) have in common: a row
 // points at a node and sits at a position `[date, _id]`, newest first. A row
@@ -37,38 +37,40 @@ export const MAX_READS = 20;
 
 // The newest-first rows of an account after a position (`null` is the start),
 // at most `limit`.
-export type Fetch = (
-  after: { date: Date; _id: ObjectId } | null,
-  limit: number,
-) => Promise<Row[]>;
+export type Fetch = (after: Position | null, limit: number) => Promise<Row[]>;
+
+interface PageInput {
+  // Binds the cursor to its list and account.
+  scope: string;
+  accountId: string;
+  first: number;
+  after: string | null | undefined;
+  fetch: Fetch;
+  // Recents are files only; favourites are any node.
+  filesOnly: boolean;
+}
 
 export async function personalPage(
   mongo: FilesMongo,
-  input: {
-    // Binds the cursor to its list and account.
-    scope: string;
-    accountId: string;
-    first: number;
-    after: string | null | undefined;
-    fetch: Fetch;
-    // Recents are files only; favourites are any node.
-    filesOnly: boolean;
-  },
+  input: PageInput,
 ): Promise<PersonalPage> {
-  let position: { date: Date; _id: ObjectId } | null = null;
-  if (input.after) {
-    const [date, id] = decodeCursor(input.scope, input.after, 2);
-    if (!(date instanceof Date) || !(id instanceof ObjectId)) {
-      throw fail("validation.errors.invalid-cursor", {
-        status: 400,
-        field: "after",
-      });
-    }
-    position = { date, _id: id };
-  }
+  const { items, resume } = await scan(mongo, input);
+  const page = items.slice(0, input.first);
+  const tail = page.at(-1);
+  const next = items.length > input.first ? tail?.row : resume;
+  return {
+    items: page.map(({ node }) => node),
+    dates: page.map(({ row }) => row.date),
+    endCursor: next ? encodeCursor(input.scope, [next.date, next._id]) : null,
+  };
+}
+
+// The rows that still count, one more than a page holds when there are more.
+// `resume` is set when the scan stopped on its cap with rows maybe left.
+async function scan(mongo: FilesMongo, input: PageInput) {
+  let position = positionOf(input.scope, input.after);
   const items: { node: NodeDoc; row: Row }[] = [];
-  // Set when the scan stopped on its cap with rows maybe left.
-  let resume: { date: Date; _id: ObjectId } | null = null;
+  let resume: Position | null = null;
   for (let reads = 0; ; reads++) {
     if (reads === MAX_READS) {
       resume = position;
@@ -94,16 +96,5 @@ export async function personalPage(
     if (items.length > input.first || rows.length < BATCH || !last) break;
     position = { date: last.date, _id: last._id };
   }
-  const page = items.slice(0, input.first);
-  const tail = page.at(-1);
-  return {
-    items: page.map(({ node }) => node),
-    dates: page.map(({ row }) => row.date),
-    endCursor:
-      items.length > input.first && tail
-        ? encodeCursor(input.scope, [tail.row.date, tail.row._id])
-        : resume && items.length <= input.first
-          ? encodeCursor(input.scope, [resume.date, resume._id])
-          : null,
-  };
+  return { items, resume };
 }

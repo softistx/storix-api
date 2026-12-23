@@ -244,21 +244,8 @@ export function renditionsHandler(
         made,
       );
     } catch (error) {
-      const permanent =
-        error instanceof ImageError || error instanceof OriginalMissing;
-      // A crops job gives up the nodes at its own point only.
-      if (permanent || attempt >= attempts)
-        await setStatus(mongo, key, "FAILED", {
-          scope,
-          ...(scope === "crops" && { rendered: { focal: focal ?? null } }),
-        });
-      if (permanent) {
-        throw new JobError(
-          error instanceof Error ? error.message : "unrenderable",
-          { retry: false },
-        );
-      }
-      throw error;
+      const last = attempt >= attempts;
+      throw await giveUp(mongo, { key, scope, focal, error, last });
     }
     await setStatus(mongo, key, "READY", {
       scope,
@@ -269,4 +256,31 @@ export function renditionsHandler(
       console.warn(`renditions ${key}: crops not pruned: ${error}`),
     );
   };
+}
+
+// A job that failed: on a permanent error or its last attempt the nodes are
+// `FAILED`. Answers what the handler throws (no retry for a permanent one).
+async function giveUp(
+  mongo: FilesMongo,
+  job: {
+    key: string;
+    scope: "file" | "crops";
+    focal: Focal | null | undefined;
+    error: unknown;
+    last: boolean;
+  },
+): Promise<unknown> {
+  const { key, scope, focal, error, last } = job;
+  const permanent =
+    error instanceof ImageError || error instanceof OriginalMissing;
+  // A crops job gives up the nodes at its own point only.
+  if (permanent || last)
+    await setStatus(mongo, key, "FAILED", {
+      scope,
+      ...(scope === "crops" && { rendered: { focal: focal ?? null } }),
+    });
+  if (!permanent) return error;
+  return new JobError(error instanceof Error ? error.message : "unrenderable", {
+    retry: false,
+  });
 }

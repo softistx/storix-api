@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { isMediaKey } from "@softistx/alxia-media";
-import { cropsKeyOf, isFocal, roundFocal, sameFocal } from "./focal.rules";
+import {
+  cropsKeyOf,
+  focalChange,
+  isFocal,
+  roundFocal,
+  sameFocal,
+} from "./focal.rules";
 
 describe("isFocal", () => {
   test("takes coordinates from 0 to 1, bounds included", () => {
@@ -56,5 +62,28 @@ describe("cropsKeyOf", () => {
 
   test("roundFocal keeps a thousandth", () => {
     expect(roundFocal({ x: 0.12345, y: 1 })).toEqual({ x: 0.123, y: 1 });
+  });
+});
+
+describe("focalChange", () => {
+  const point = { x: 0.2, y: 0.4 };
+  const at = new Date();
+
+  test("records the point alone without a queue", () => {
+    expect(focalChange(point, null)).toEqual({ focalPoint: point });
+  });
+
+  test("asks for the crops of a ready file, else the full job", () => {
+    const queued = { renditionRequeues: 0, renditionsAt: at };
+    expect(focalChange(point, { cropsOnly: true, at })).toEqual({
+      focalPoint: point,
+      cropsStatus: "PROCESSING",
+      ...queued,
+    });
+    expect(focalChange(null, { cropsOnly: false, at })).toEqual({
+      focalPoint: null,
+      status: "PROCESSING",
+      ...queued,
+    });
   });
 });

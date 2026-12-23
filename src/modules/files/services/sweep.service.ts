@@ -10,6 +10,7 @@ import {
 } from "../rules";
 import {
   cannotAfford,
+  jobKeyOf,
   oldKeysOf,
   removeObjects,
   type StuckReport,
@@ -113,29 +114,14 @@ async function requeueScope(
   const max = options.maxRequeues ?? MAX_REQUEUES;
   const log = options.log ?? ((message) => console.warn(message));
   const report: StuckReport = { requeued: 0, failed: 0 };
-  const nodes = mongo.db.nodes.raw;
-  const stuck = await nodes
-    .find({
-      [field]: "PROCESSING",
-      // `null` also matches a node with no `renditionsAt`: an older build
-      // (rolling deploy, rollback) writes `PROCESSING` without it, and it is
-      // then judged by `updatedAt`.
-      $or: [
-        { renditionsAt: { $lt: cutoff } },
-        { renditionsAt: null, updatedAt: { $lt: cutoff } },
-      ],
-      blobKey: { $type: "string" },
-    })
-    .sort({ renditionsAt: 1 })
-    .limit(options.batch ?? STUCK_BATCH)
-    .toArray();
+  const batch = options.batch ?? STUCK_BATCH;
+  const stuck = await stuckNodes(mongo, field, cutoff, batch);
   const seen = new Set<string>();
   const step = { queue, workspaceId, scope, field, now, max, log };
   for (const [index, node] of stuck.entries()) {
     const key = node["blobKey"] as string;
     const point = (node["focalPoint"] as Focal | null | undefined) ?? null;
-    // One job per blob and focal point: copies at other points need their own.
-    const once = `${key}:${point ? `${point.x}:${point.y}` : ""}`;
+    const once = jobKeyOf(key, point);
     if (seen.has(once)) continue;
     seen.add(once);
     const tries = (node["renditionRequeues"] as number | undefined) ?? 0;
@@ -149,6 +135,30 @@ async function requeueScope(
     if (outcome !== "skipped") report[outcome] += 1;
   }
   return report;
+}
+
+// The nodes still `PROCESSING` since before `cutoff`, the oldest first.
+function stuckNodes(
+  mongo: FilesMongo,
+  field: RequeueStep["field"],
+  cutoff: Date,
+  batch: number,
+) {
+  return mongo.db.nodes.raw
+    .find({
+      [field]: "PROCESSING",
+      // `null` also matches a node with no `renditionsAt`: an older build
+      // (rolling deploy, rollback) writes `PROCESSING` without it, and it is
+      // then judged by `updatedAt`.
+      $or: [
+        { renditionsAt: { $lt: cutoff } },
+        { renditionsAt: null, updatedAt: { $lt: cutoff } },
+      ],
+      blobKey: { $type: "string" },
+    })
+    .sort({ renditionsAt: 1 })
+    .limit(batch)
+    .toArray();
 }
 
 // Reserves a key nobody records: a blob with `refs` 0 under it, released now
