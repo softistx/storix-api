@@ -31,6 +31,7 @@ export {
   folderFor,
   freeName,
   insertFile,
+  listChildren,
   lockTree,
   lockTreesOf,
   moveOne,
