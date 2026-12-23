@@ -13,11 +13,12 @@ import {
   workspacePrefix,
 } from "@/core/storage";
 import type { Context } from "@/http/context";
-import { linkNotFound } from "./links.errors";
+import { dropClosed, dropLimit, linkNotFound } from "./links.errors";
+import { dropUploaded, dropUploadHooks } from "./links.upload";
 import { LINK_GRANT_HEADER } from "./links.visitor.support";
 import { grantWorkspace, type LinkGate, mayReadByGrant } from "./services";
 
-type LinkMediaRequires = Pick<Context, "tenancy">;
+type LinkMediaRequires = Pick<Context, "tenancy" | "ip">;
 
 interface Options {
   bucket: MediaBucket | undefined;
@@ -37,17 +38,24 @@ function refusal(refused: MediaRefusal, ctx: BaseContext) {
   for (const [name, value] of Object.entries(privacy)) {
     ctx.set.headers.set(name, value);
   }
-  if (refused.status !== 404) return refusalReply(refused, ctx);
-  const { message, extensions } = linkNotFound();
+  const code: string = refused.code;
+  const drop =
+    code === "drop_limit"
+      ? dropLimit()
+      : code === "drop_closed"
+        ? dropClosed()
+        : null;
+  if (!drop && refused.status !== 404) return refusalReply(refused, ctx);
+  const { message, extensions } = drop ?? linkNotFound();
   const { http: _http, ...shown } = extensions;
-  return ctx.reply(404 as StatusCode, {
+  return ctx.reply((drop ? 409 : 404) as StatusCode, {
     errors: [{ message, extensions: shown }],
   });
 }
 
-// `GET /link-media/files/<key>[/<size>]`: /media's `files`, with its ranges and
-// headers, for the grant in `x-storix-link-grant` alone. Nothing is written
-// here.
+// `/link-media/files`: /media's `files`, for the grant in `x-storix-link-grant`
+// alone. `GET <key>[/<size>]` reads through a `VIEW` grant, with its ranges and
+// headers; `PUT` uploads through a `DROP` grant (links.upload.ts).
 export function linkMediaRoutes(options: Options) {
   // The routes name a key's prefix before `authorizeRead` runs, so it comes
   // from the grant itself; `authorizeRead` checks that same grant, and answers
@@ -67,7 +75,7 @@ export function linkMediaRoutes(options: Options) {
     sizes: FILES_SIZES,
     maxBytes: FILES_MAX_BYTES,
     cacheControl: "no-store",
-    authorizeWrite: () => false,
+    ...dropUploadHooks(options),
     authorizeRead: async (ctx, key) => {
       if (!options.bucket) return { code: "unavailable" };
       try {
@@ -102,5 +110,6 @@ export function linkMediaRoutes(options: Options) {
     keyPrefix: async (ctx) =>
       workspacePrefix(await prefixOf((ctx as unknown as BaseContext).request)),
     refusal,
+    uploaded: dropUploaded(options),
   });
 }

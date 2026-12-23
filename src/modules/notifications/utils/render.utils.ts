@@ -12,6 +12,7 @@ const textOfType: Record<string, string> = {
   share: "shared",
   "role-changed": "role-changed",
   quota: "quota",
+  drop: "drop",
 };
 
 // The values a text interpolates, from the notice's data. A role is worded in

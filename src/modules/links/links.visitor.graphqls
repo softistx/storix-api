@@ -17,6 +17,25 @@ type LinkNode {
   updatedAt: DateTime!
 }
 
+"""
+What a drop link's upload form needs. `accept` is empty for any type; `image/*`
+takes the image types whose content is checked.
+"""
+type LinkDrop {
+  maxFiles: Int
+  maxBytes: Float
+  accept: [String!]!
+  "The most bytes of one file."
+  maxFileBytes: Float!
+}
+
+"A file a visitor added to a drop link, as they sent it."
+type DroppedFile {
+  name: String!
+  size: Float!
+  mimeType: String!
+}
+
 "A share link as its holder first sees it."
 type PublicLink {
   passwordRequired: Boolean!
@@ -24,6 +43,9 @@ type PublicLink {
   retryAfter: Int
   "The linked file or folder; null until the password is passed."
   node: LinkNode
+  mode: ShareLinkMode!
+  "Null for a `VIEW` link, and until this link's grant is held."
+  drop: LinkDrop
 }
 
 """
@@ -61,4 +83,16 @@ extend type Query {
 extend type Mutation {
   "Passes the link's password (none for a link without one). Anonymous."
   openShareLink(token: String!, password: String): LinkGrant!
+
+  """
+  Registers a file this grant uploaded to `PUT /link-media/files` into a drop
+  link's folder, once. Needs the link grant. Anonymous.
+  `links.errors.drop-limit` past the link's caps or types,
+  `links.errors.drop-closed` when the folder cannot take files.
+  """
+  addDroppedFile(
+    token: String!
+    key: String! @constraint(minLength: 1, maxLength: 100)
+    name: String! @constraint(minLength: 1, maxLength: 255)
+  ): DroppedFile!
 }

@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { catalogue, noticeTypes } from "./notifications.catalogue";
 
 describe("the notice catalogue", () => {
-  test("holds the three events, each mailed by default", () => {
-    expect(noticeTypes).toEqual(["share", "role-changed", "quota"]);
+  test("holds the four events, each mailed by default", () => {
+    expect(noticeTypes).toEqual(["share", "role-changed", "quota", "drop"]);
     for (const type of noticeTypes) {
       expect(catalogue.types[type].defaults?.mail).toBe(true);
     }

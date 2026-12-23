@@ -22,7 +22,15 @@ const resolvers: Resolvers = {
 // visitor side: links.visitor.*). Only a token's hash is stored.
 export const linksModule = defineModule({
   name: "links",
-  dependsOn: ["members", "workspaces", "audit", "storage", "shares", "nodes"],
+  dependsOn: [
+    "members",
+    "workspaces",
+    "audit",
+    "storage",
+    "shares",
+    "nodes",
+    "files",
+  ],
   collections: { links },
   coreCollections: { linkIndex },
   codes,

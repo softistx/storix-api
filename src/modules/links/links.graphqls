@@ -1,6 +1,16 @@
-"What a share link lets its holder do: `VIEW`, to preview and download."
+"""
+What a share link lets its holder do: `VIEW`, to preview and download; `DROP`,
+to upload into a folder without reading anything of it.
+"""
 enum ShareLinkMode {
   VIEW
+  DROP
+}
+
+"What a drop link has received, all visits together."
+type ShareLinkReceived {
+  files: Int!
+  bytes: Float!
 }
 
 "`REVOKED` is final; an `EXPIRED` link opens again when its expiry is moved."
@@ -34,6 +44,14 @@ type ShareLink {
   "The account id of whoever made it."
   createdBy: String!
   createdAt: DateTime!
+  "A `DROP` link's most files, null when it sets none."
+  maxFiles: Int
+  "A `DROP` link's most bytes in all, null when it sets none."
+  maxBytes: Float
+  "The types a `DROP` link takes (`image/*`, `application/pdf`); empty for any."
+  accept: [String!]!
+  "Null for a `VIEW` link."
+  received: ShareLinkReceived
 }
 
 "A link and its token. No other answer carries a token."
@@ -57,17 +75,25 @@ input CreateShareLinkInput {
   password: String @constraint(minLength: 8, maxLength: 200)
   maxDownloads: Int @constraint(min: 1, max: 1000000)
   label: String @constraint(maxLength: 100)
+  "`DROP` only, as `maxBytes` and `accept`."
+  maxFiles: Int @constraint(min: 1, max: 10000)
+  maxBytes: Float @constraint(min: 1)
+  accept: [String!] @constraint(maxItems: 20)
 }
 
 """
 What to change; a field left out keeps its value. `password`, `maxDownloads`
-and `label` are removed by `null`; `expiresAt` cannot be `null`.
+`label`, `maxFiles`, `maxBytes` and `accept` are removed by `null`; `expiresAt`
+cannot be `null`. The mode cannot change.
 """
 input UpdateShareLinkInput {
   expiresAt: DateTime
   password: String @constraint(minLength: 8, maxLength: 200)
   maxDownloads: Int @constraint(min: 1, max: 1000000)
   label: String @constraint(maxLength: 100)
+  maxFiles: Int @constraint(min: 1, max: 10000)
+  maxBytes: Float @constraint(min: 1)
+  accept: [String!] @constraint(maxItems: 20)
 }
 
 extend interface Node {
@@ -112,7 +138,8 @@ extend type Mutation {
   Makes a share link of a node the caller owns or edits. Needs `nodes:manage`.
   404 `shares.errors.not-found`; 403 `shares.errors.owner-only`; 400
   `links.errors.policy` (field `expiresAt` or `password`); 400
-  `validation.errors.invalid-input` for an expiry that is not ahead.
+  `validation.errors.invalid-input` for an expiry that is not ahead, a `DROP`
+  link of a file or with `maxDownloads`, or a cap on a `VIEW` link.
   """
   createShareLink(input: CreateShareLinkInput!): ShareLinkCreated!
   """

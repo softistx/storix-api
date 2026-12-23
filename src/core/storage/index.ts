@@ -4,7 +4,11 @@ export { storageModule } from "./module";
 export { workspacePrefix } from "./storage.access";
 export { openBucket } from "./storage.bucket";
 export type { FileRead, FileReader } from "./storage.keys";
-export { FILES_MAX_BYTES, FILES_SIZES } from "./storage.kinds";
+export {
+  FILES_MAX_BYTES,
+  FILES_SIZES,
+  sniffable,
+} from "./storage.kinds";
 export {
   createUploadLimit,
   type UploadLimit,

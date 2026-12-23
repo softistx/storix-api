@@ -3,7 +3,13 @@ import { rateLimited } from "@/i18n/fail";
 import { listChildren, nodesMongo } from "@/modules/nodes/public";
 import { linkLocked, linkNotFound, wrongPassword } from "../links.errors";
 import { exhausted, grantEnd, grantTtl } from "../rules";
-import { hashToken, linkNodeView, newToken, stampOf } from "../utils";
+import {
+  dropLimitsView,
+  hashToken,
+  linkNodeView,
+  newToken,
+  stampOf,
+} from "../utils";
 import { heldGrant, markUsed, type VisitDeps, visitOf } from "./visit.service";
 
 export const PASSWORD_MAX = 200;
@@ -34,7 +40,9 @@ async function resolved(deps: VisitDeps, visitor: Visitor) {
 export async function publicLink(deps: VisitDeps, visitor: Visitor) {
   const visit = await resolved(deps, visitor);
   const passwordRequired = visit.link.passwordHash !== null;
-  const held = passwordRequired ? await heldGrant(deps, visitor.grant) : null;
+  const drop = visit.link.mode === "DROP";
+  const held =
+    passwordRequired || drop ? await heldGrant(deps, visitor.grant) : null;
   const open =
     !passwordRequired || held?.record.tokenHash === visit.link.tokenHash;
   const locked = open
@@ -45,6 +53,12 @@ export async function publicLink(deps: VisitDeps, visitor: Visitor) {
     passwordRequired,
     retryAfter: locked > 0 ? locked : null,
     node: open ? linkNodeView(visit.node) : null,
+    mode: visit.link.mode,
+    // What a form needs, to the holder of this link's grant alone.
+    drop:
+      drop && held?.record.tokenHash === visit.link.tokenHash
+        ? dropLimitsView(visit.link)
+        : null,
   };
 }
 
@@ -103,7 +117,8 @@ export async function browseLink(
   if (!held || held.record.tokenHash !== hashToken(input.token)) {
     throw linkNotFound();
   }
-  if (exhausted(held.link)) throw linkNotFound();
+  // A drop link lists nothing.
+  if (held.link.mode === "DROP" || exhausted(held.link)) throw linkNotFound();
   const nodes = nodesMongo(held.database);
   let parent = held.node;
   if (input.parentId) {

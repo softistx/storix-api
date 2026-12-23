@@ -21,6 +21,8 @@ export interface LinkLimits {
   lockedFor(linkId: string, ip: string): Promise<number>;
   // Counts one password attempt, before the password is verified.
   attempt(linkId: string, ip: string): Promise<Attempt>;
+  // Counts one upload to a drop link: 0, or the seconds to wait.
+  dropUpload(linkId: string, ip: string): Promise<number>;
 }
 
 const seconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
@@ -30,9 +32,14 @@ export function createLinkLimits(client: RedisClient | undefined): LinkLimits {
     const closed = async (): Promise<never> => {
       throw linkUnavailable();
     };
-    return { resolve: closed, lockedFor: closed, attempt: closed };
+    return {
+      resolve: closed,
+      lockedFor: closed,
+      attempt: closed,
+      dropUpload: closed,
+    };
   }
-  const { resolves, pairs, totals, locks } = bindLinkLimits(client);
+  const { resolves, uploads, pairs, totals, locks } = bindLinkLimits(client);
   const lockedFor = (linkId: string, ip: string) =>
     failClosed(async () => {
       const until = await locks.get(linkId);
@@ -47,6 +54,11 @@ export function createLinkLimits(client: RedisClient | undefined): LinkLimits {
         return result.allowed ? 0 : seconds(result.retryAfter);
       }),
     lockedFor,
+    dropUpload: (linkId, ip) =>
+      failClosed(async () => {
+        const result = await uploads.consume({ linkId, ip });
+        return result.allowed ? 0 : seconds(result.retryAfter);
+      }),
     attempt: async (linkId, ip) => {
       const wait = await lockedFor(linkId, ip);
       if (wait > 0) return { allowed: false, retryAfter: wait };

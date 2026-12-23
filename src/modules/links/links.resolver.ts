@@ -70,6 +70,7 @@ export const linksResolvers: Resolvers = {
         ...input,
         mode: input.mode ?? "VIEW",
         nodeId: node._id.toHexString(),
+        nodeType: node.type,
         accountId: who.accountId,
       });
       await recordLink(who.done, "link.create", node, link);
