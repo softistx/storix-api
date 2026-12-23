@@ -137,6 +137,7 @@ export async function harness(
     hasher: scryptHasher({ cost: 10 }),
     mail: { throttle: false },
     onAcceptedInvitation: async () => undefined,
+    onUnjoinedInvitation: async () => false,
     ...identityOptions,
   });
   const { authenticate, ...people } = specProvider(directory.accounts, clock);

@@ -13,6 +13,8 @@ const SIGN_IN_TYPES = new Set([
   "InvitationSignIn",
   "InvitationAcceptResult",
 ]);
+// `needsPassword` is the preview's: nobody sets a password here.
+const SIGN_IN_FIELDS = new Set(["acceptInvitation", "needsPassword"]);
 
 // The SDL of janus-graphql's invitation fields without the sign-in ones.
 // codegen.ts reads it too.
@@ -25,7 +27,7 @@ export const invitationFieldTypeDefs: string = print(
       if (named && SIGN_IN_TYPES.has(node.name.value)) return null;
       const signsIn =
         node.kind === Kind.FIELD_DEFINITION &&
-        node.name.value === "acceptInvitation";
+        SIGN_IN_FIELDS.has(node.name.value);
       return signsIn ? null : undefined;
     },
   }),

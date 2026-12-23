@@ -15,7 +15,7 @@ export const ACCEPT = `mutation($code: String!) {
   acceptInvitation(code: $code) { scope role }
 }`;
 export const PREVIEW = `query($code: String!) {
-  invitationPreview(code: $code) { organization role email needsPassword }
+  invitationPreview(code: $code) { organization role email }
 }`;
 
 export async function setup(options: Parameters<typeof world>[0] = {}) {

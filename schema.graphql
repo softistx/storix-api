@@ -633,12 +633,6 @@ type JanusInvitationPreview {
   locale: String
   name: String!
   """
-  Whether the page should ask for a password: false for a user type with no
-  password, or somebody who already has an account with a proved e-mail and a
-  password.
-  """
-  needsPassword: Boolean!
-  """
   The name of the scope's organization (school, clinic, workspace), from the
   application's describeScope option; null when it names none or is not
   given.

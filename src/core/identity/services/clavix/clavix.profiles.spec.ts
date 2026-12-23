@@ -59,6 +59,25 @@ describe("the provider's profiles", () => {
     expect(asked).toHaveLength(3);
   });
 
+  test("a read that a forget overtook is not kept", async () => {
+    const answers: ((user: ClavixTenantUser) => void)[] = [];
+    const store = memoryProfileStore();
+    const profiles = clavixProfiles({
+      machine: {
+        user: () => new Promise((resolve) => answers.push(resolve)),
+      },
+      store,
+    });
+
+    const read = profiles.user(ada.id);
+    await Bun.sleep(0);
+    await profiles.forget(ada.id);
+    answers[0]?.(ada);
+
+    expect(await read).toEqual(ada);
+    expect(await store.get(ada.id)).toBeUndefined();
+  });
+
   test("a person the provider does not know is asked for again", async () => {
     const { profiles, asked } = counted();
 

@@ -50,8 +50,11 @@ export interface IdentityOptions {
   mail?: MailConfig;
   background?: Background;
   // Adds an account that accepted an invitation to its scope (a workspace).
-  // Runs inside janus's accept, after the account exists: a throw refuses it.
+  // Runs after the invitation is claimed: a throw gives the claim back.
   onAcceptedInvitation: (accepted: Accepted) => Promise<void>;
+  // The same for a claim whose join never happened. Adds only an account that
+  // never belonged to the scope; false when it did.
+  onUnjoinedInvitation: (accepted: Accepted) => Promise<boolean>;
   // Makes sure an invitee exists at the identity provider (src/config/auth.ts
   // passes it while the CLAVIX_* settings are set).
   provisionInvitee?: (email: string) => Promise<void>;
@@ -125,6 +128,7 @@ export function createJanusDirectory(options: IdentityOptions): {
         store: invitationStore,
         clock,
         onAccepted: options.onAcceptedInvitation,
+        onUnjoined: options.onUnjoinedInvitation,
       }),
       provisionInvitee: async (email) => options.provisionInvitee?.(email),
       pendingAddresses: pendingAddresses(invitationStore, clock),

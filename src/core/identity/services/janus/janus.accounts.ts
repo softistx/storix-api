@@ -23,8 +23,7 @@ const Account = z.object({
   locale: z.enum(["en", "fr"]).optional(),
 });
 
-// The shortest password janus accepts, set once so that completing a sign-up
-// checks it before it spends a token.
+// The shortest password janus accepts. Nobody sets one through this API now.
 export const PASSWORD_MIN_LENGTH = 8;
 
 // How long an invitation's code is good for, and how many one workspace may
@@ -82,9 +81,8 @@ export function createAccounts(options: {
     }),
     events: options.events,
     // Invitations into a scope (a workspace id): one pending per scope and
-    // address, a 43-character code of which only the sha256 is stored. The
-    // invitee has no account yet: it is made (e-mail proved by the code) and
-    // signed in; one who has an account is added the same way.
+    // address, a 43-character code of which only the sha256 is stored. It is
+    // accepted by a viewer the identity provider signed in under that address.
     invitations: {
       store: options.invitations.store,
       type: "user",

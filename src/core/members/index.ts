@@ -15,6 +15,7 @@ export {
   activeMemberOf,
   addMember,
   callerSeat,
+  everMember,
   type HandoverListener,
   handOver,
   type JoinListener,

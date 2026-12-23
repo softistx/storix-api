@@ -67,8 +67,10 @@ serves once. Every request to `POST /graphql` also carries an `x-storix-client` 
 client's name); without it the refusal is 403 `auth.errors.client-header-required`.
 
 - A request with no `Authorization` header is a guest.
-- A credential that is presented and refused (bad, expired or unbound token, missing or reused proof, missing scope, an
-  account that is disabled or cannot be matched) is 401 `auth.errors.unauthenticated`, never a guest.
+- A credential that is presented and refused (bad, expired or unbound token, missing or reused proof, an account that
+  is disabled) is 401 `auth.errors.unauthenticated`, never a guest.
+- A token without the API's scope is 403 `identity.errors.scope-missing`. A verified address that belongs to an account
+  linked to another user of the provider is 403 `identity.errors.account-conflict`.
 - The provider, its key set or the replay store being down is 503 `identity.errors.unavailable`.
 
 ```graphql
