@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess } from "@/core/access";
 import { callerSeat } from "@/core/members";
 import type { Context } from "@/http/context";
 import { filesMongo } from "../models";
@@ -23,7 +23,7 @@ export function versionsOf(
     loader = new DataLoader<string, VersionsOfFile>(
       async (ids) => {
         try {
-          const { principal, scope } = await requireWorkspacePermission(
+          const { principal, scope } = await requireNodeAccess(
             ctx,
             "nodes:read",
           );

@@ -1,3 +1,5 @@
+import type { ClientCaller } from "@/core/clients";
+
 // The identity port (plan §3.11): the only thing the rest of the API knows of
 // who is signed in. The shared identity provider answers who a request is
 // (`services/identity.clavix.ts`); janus still keeps the account directory and
@@ -74,6 +76,9 @@ export interface Identity {
   // credential that is refused rejects 401 `auth.errors.unauthenticated`, never
   // null; a provider or a store that cannot answer rejects 503.
   authenticate(request: Request): Promise<Principal | null>;
+  // The machine client behind a request, or null when a person or nobody is.
+  // It rejects as `authenticate` does.
+  client(request: Request): Promise<ClientCaller | null>;
 
   accounts: {
     // The accounts of these ids, those found only (a DataLoader source).

@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess } from "@/core/access";
 import type { Context } from "@/http/context";
 import { nodesMongo } from "@/modules/nodes/public";
 import type { LinkDoc } from "../models";
@@ -27,7 +27,7 @@ export function linkLoadersOf(ctx: Context): Promise<LinkLoaders> {
   const found = loaders.get(ctx);
   if (found) return found;
   const built = (async (): Promise<LinkLoaders> => {
-    const { scope } = await requireWorkspacePermission(ctx, "nodes:read");
+    const { scope } = await requireNodeAccess(ctx, "nodes:read");
     return {
       onNode: new DataLoader((ids) => linksOnNodes(scope.mongo, ids)),
       node: new DataLoader(async (ids) => {

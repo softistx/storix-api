@@ -28,8 +28,8 @@ export const fileStatuses = ["READY", "PROCESSING", "FAILED"] as const;
 // collection (plan §3.3). `parentId` is null for a root; `ancestors` lists the
 // ids from the root down to the parent, so "everything under this folder" is
 // one index read. `ownerId` is the account that owns the root the node sits
-// under (plan §3.6); `spaceId`, for an API key's app space, is null until the
-// api-keys slice. `treeRev` is raised by every write that changes the shape of
+// under (plan §3.6); `spaceId` is the binding's id in a client app's space and
+// null elsewhere. `treeRev` is raised by every write that changes the shape of
 // the tree under a folder; `version` is the optimistic lock a rename carries.
 // A file (the `files` module records it) also holds the key of its blob, its
 // content type and size as the storage reported them, its family, its tags and

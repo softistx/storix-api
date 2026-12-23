@@ -1,10 +1,12 @@
+import { clientOwner } from "@/core/clients/owner";
 import { membersMongo, type Seat, seatOf } from "@/core/members";
 import { grantedNodeIds } from "@/modules/shares/public";
 import type { FilesMongo } from "../models";
 
 // Whether the account may read a `files` object: a live node holds the key, as
 // its blob or as one of its versions', and the caller reaches it as a viewer at
-// least (their own tree, or a share on it or a folder above it). A revoked
+// least (their own tree, a share on it or a folder above it, or a client app's
+// tree for an admin). A revoked
 // grant ends the access on the next read.
 export async function mayRead(
   mongo: FilesMongo,
@@ -31,6 +33,13 @@ export async function mayRead(
   };
   if (await mongo.db.nodes.findFirst({ ...held, ownerId: read.accountId })) {
     return true;
+  }
+  // An admin of the workspace also views what a client app owns.
+  if (seat?.admin === true) {
+    const ofClient = await mongo.db.nodes.findFirst({
+      $and: [held, { ownerId: { $regex: `^${clientOwner("")}` } }],
+    });
+    if (ofClient) return true;
   }
   const granted = await grantedNodeIds(mongo, who);
   if (granted.length === 0) return false;

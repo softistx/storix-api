@@ -1,4 +1,5 @@
 import { toObjectId } from "@softistx/mongo";
+import { isClientOwner } from "@/core/clients/owner";
 import { accountOf, memberOf, type Who } from "@/core/members";
 import { teamIdsOfMember, teamsMongo } from "@/modules/teams/public";
 import { sharesMongo } from "../models";
@@ -13,7 +14,8 @@ import {
 // that owns the tree, otherwise the highest of the grants on the node or on any
 // folder above it that name the caller's member or one of the caller's teams.
 // Null is no access at all, which every read answers as a missing node. A bare
-// account id (no member) holds no grant, so it reaches only what it owns.
+// account id (no member) holds no grant, so it reaches only what it owns. An
+// admin of the workspace also views what a client app owns.
 // The teams of the caller are read once and the grants of every node and every
 // ancestor with ONE `$in`, however many nodes ask. Answers one role per node, in
 // order. `database` is the workspace's database or a transaction on it.
@@ -23,6 +25,7 @@ export async function rolesOn(
   nodes: readonly RoleNodeInput[],
 ): Promise<(Role | null)[]> {
   const account = accountOf(who);
+  const admin = typeof who !== "string" && who.admin === true;
   const memberId = memberOf(who);
   const asks = nodes.map((node) =>
     node.ownerId !== null && node.ownerId === account
@@ -59,11 +62,13 @@ export async function rolesOn(
   return asks.map((ask) => {
     if (ask === "OWNER") return "OWNER";
     if (ask === null) return null;
-    return strongest(
+    const granted = strongest(
       [...ask.ancestors, ask._id].flatMap(
         (id) => rolesAt.get(id.toHexString()) ?? [],
       ),
     );
+    if (granted !== null || !admin || !ask.ownerId) return granted;
+    return isClientOwner(ask.ownerId) ? "VIEWER" : null;
   });
 }
 

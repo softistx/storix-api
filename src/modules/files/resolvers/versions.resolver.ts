@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess, requireWorkspacePermission } from "@/core/access";
 import { callerSeat } from "@/core/members";
 import { workspacesMongo } from "@/core/workspaces";
 import type { Resolvers } from "@/generated/graphql/resolvers";
@@ -39,10 +39,7 @@ export const versionMutations: Pick<
   "addFileVersion" | "restoreFileVersion" | "deleteFileVersion"
 > = {
   addFileVersion: async (_, { fileId, key, note }, ctx) => {
-    const { principal, scope } = await requireWorkspacePermission(
-      ctx,
-      "nodes:manage",
-    );
+    const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
     const mongo = filesMongo(scope.mongo);
     const { node, number } = await addVersion(
       mongo,
@@ -71,10 +68,7 @@ export const versionMutations: Pick<
     return fileOf(node);
   },
   restoreFileVersion: async (_, { fileId, versionId, note }, ctx) => {
-    const { principal, scope } = await requireWorkspacePermission(
-      ctx,
-      "nodes:manage",
-    );
+    const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
     const { node, from, number } = await restoreVersion(
       filesMongo(scope.mongo),
       workspacesMongo(ctx.tenancy.core),

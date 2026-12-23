@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess, runsWorkspace } from "@/core/access";
 import { memberActor } from "@/core/audit";
 import { callerSeat, type Who } from "@/core/members";
 import type { Context } from "@/http/context";
@@ -19,10 +19,7 @@ export async function linkCaller(
   ctx: Context,
   permission: "nodes:read" | "nodes:manage",
 ) {
-  const { principal: who, scope } = await requireWorkspacePermission(
-    ctx,
-    permission,
-  );
+  const { principal: who, scope } = await requireNodeAccess(ctx, permission);
   const seat = await callerSeat(scope, who.accountId);
   const stores: LinkStores = {
     database: scope.mongo,
@@ -34,7 +31,7 @@ export async function linkCaller(
     seat,
     stores,
     accountId: who.accountId,
-    admin: ctx.access.roleCan(scope.member, "workspace:manage"),
+    admin: await runsWorkspace(ctx, permission),
     done: {
       workspaceId: scope.tenant.id,
       actor: memberActor(who),

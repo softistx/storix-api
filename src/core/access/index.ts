@@ -3,9 +3,13 @@
 
 export {
   type Guarded,
+  type NodeCaller,
+  type NodeGuarded,
   requireAccountSession,
+  requireNodeAccess,
   requireWorkspaceMember,
   requireWorkspacePermission,
+  runsWorkspace,
 } from "./guards";
 export type { TenancyPort, WorkspaceScope } from "./ports";
 export { apiRefusal } from "./refusals";

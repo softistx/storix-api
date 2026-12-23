@@ -36,6 +36,7 @@ const window = { limit: 2, per: 60_000 };
 const config: LimitsConfig = {
   workspaceCreate: window,
   invitationSend: window,
+  clientRequest: window,
   invitationCode: window,
 };
 const refusalOf = async (promise: Promise<unknown>) => {
@@ -152,6 +153,7 @@ describe("a request without an address", () => {
 const atAddress = (inner: Limits, ip = "203.0.113.50"): Limits => ({
   workspaceCreate: () => inner.workspaceCreate(ip),
   invitationSend: () => inner.invitationSend(ip),
+  clientRequest: (clientId) => inner.clientRequest(clientId),
   invitationCode: () => inner.invitationCode(ip),
 });
 

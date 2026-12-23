@@ -64,6 +64,7 @@ describe("the core migrations", () => {
     "2026-12-30-workspaces-link-policy",
     "2026-12-31-links-visitor-errors",
     "2027-01-01-links-drop",
+    "2027-01-02-client-apps-errors",
   ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",

@@ -187,6 +187,7 @@ async function makeCopy(
     parentId: parent._id,
     ancestors: [...parent.ancestors, parent._id],
     ownerId: parent.ownerId,
+    spaceId: parent.spaceId,
     ...(node.type === "FILE" && {
       blobKey: node.blobKey,
       mimeType: node.mimeType,

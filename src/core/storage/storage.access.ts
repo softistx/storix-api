@@ -2,11 +2,13 @@ import { requireMember } from "@softistx/alxia-access";
 import type { MediaDenial } from "@softistx/alxia-media";
 import { GraphQLError } from "graphql";
 import { apiRefusal } from "@/core/access/refusals";
+import { clientMediaKinds } from "@/core/clients";
 import type { MediaRequires } from "./storage.context";
 import type { FileReader } from "./storage.keys";
 
 // Who may touch /media: a member of the request's workspace (the
-// `x-storix-workspace` header), signed in. The refusals are denials the
+// `x-storix-workspace` header), signed in, or a client app bound to it, whose
+// scopes decide the kind it reaches (src/core/clients). The refusals are denials the
 // routes' `refusal` hook words as catalogue codes (storage.refusal.ts).
 export type Access =
   | {
@@ -19,6 +21,15 @@ export type Access =
   | { ok: false; denial: MediaDenial };
 
 export async function accessOf(ctx: MediaRequires): Promise<Access> {
+  // The request's middleware already checked the client's binding.
+  if (ctx.client) {
+    return {
+      ok: true,
+      workspaceId: ctx.client.scope.tenant.id,
+      accountId: ctx.client.accountId,
+      scope: ctx.client.scope,
+    };
+  }
   const viewer = ctx.viewer;
   if (!viewer) return { ok: false, denial: { code: "unauthenticated" } };
   try {
@@ -41,16 +52,25 @@ export async function accessOf(ctx: MediaRequires): Promise<Access> {
   }
 }
 
-// Writes: any member may upload; what may be recorded is `addFile`'s to check.
+const lacks = (ctx: MediaRequires, use: "read" | "write") =>
+  ctx.client !== null &&
+  !ctx.client.scopes.includes(clientMediaKinds.files[use]);
+
+const noScope = { code: "forbidden", status: 403 };
+
+// Uploads of `files`: any member, or a client with the write scope; what may be
+// recorded is `addFile`'s to check.
 export async function authorizeWrite(ctx: MediaRequires) {
+  if (lacks(ctx, "write")) return noScope;
   const access = await accessOf(ctx);
   return access.ok ? true : access.denial;
 }
 
 // Reads of a kind that is not recorded as files (avatars): a member of the
 // workspace; the key's own workspace is the prefix, so another workspace's key
-// is a missing object.
+// is a missing object. No client app reaches them.
 export async function authorizeRead(ctx: MediaRequires) {
+  if (ctx.client) return noScope;
   const access = await accessOf(ctx);
   return access.ok ? true : access.denial;
 }
@@ -63,6 +83,7 @@ export async function authorizeFileRead(
   key: string,
   fileReader: FileReader,
 ) {
+  if (lacks(ctx, "read")) return noScope;
   const access = await accessOf(ctx);
   if (!access.ok) return access.denial;
   const allowed = await fileReader(access.scope.mongo, {

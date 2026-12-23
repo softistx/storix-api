@@ -154,6 +154,7 @@ export async function createFolder(
         parentId: parent._id,
         ancestors: [...parent.ancestors, parent._id],
         ownerId: parent.ownerId,
+        spaceId: parent.spaceId,
       });
     }),
   );

@@ -16,6 +16,7 @@ export interface LimitsConfig {
   workspaceCreate: Window;
   invitationSend: Window;
   invitationCode: Window;
+  clientRequest: Window;
 }
 
 // The per-address limits of the operations anyone may call. Each takes the
@@ -28,12 +29,16 @@ export interface Limits {
   // Per client address: the previews and accepts of an invitation code, open
   // to whoever holds one.
   invitationCode(ip: string | undefined): Promise<void>;
+  // Per machine client (its client id): the requests it makes, in every
+  // workspace together.
+  clientRequest(clientId: string): Promise<void>;
 }
 
 const unlimited: Limits = {
   workspaceCreate: async () => undefined,
   invitationSend: async () => undefined,
   invitationCode: async () => undefined,
+  clientRequest: async () => undefined,
 };
 
 // The limits over Redis (`@softistx/redis`, one bucket per address and
@@ -95,5 +100,6 @@ export function createLimits(
     workspaceCreate: guard("workspace-create", config.workspaceCreate),
     invitationSend: guard("invitation-send", config.invitationSend),
     invitationCode: guard("invitation-code", config.invitationCode),
+    clientRequest: guard("client-request", config.clientRequest),
   };
 }

@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess, runsWorkspace } from "@/core/access";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { invalidInput } from "@/i18n/fail";
 import {
@@ -24,10 +24,10 @@ export const linksResolvers: Resolvers = {
   File: { links: linksOf },
   ShareLink: {
     nodeName: async (link, _, ctx) => {
-      const { scope } = await requireWorkspacePermission(ctx, "nodes:read");
+      await requireNodeAccess(ctx, "nodes:read");
       const node = await (await linkLoadersOf(ctx)).node.load(link.nodeId);
       if (!node) return null;
-      if (ctx.access.roleCan(scope.member, "workspace:manage")) {
+      if (await runsWorkspace(ctx, "nodes:read")) {
         return node.name;
       }
       const roles = await rolesLoadersOf(ctx);

@@ -45,6 +45,41 @@ export const requireWorkspacePermission = (
 export const requireWorkspaceMember = (ctx: Context): Promise<Guarded> =>
   guarded(ctx, () => requireMember(ctx.guard));
 
+// Who acts on files: a signed-in person, or a machine client with a binding.
+export interface NodeCaller {
+  accountId: string;
+  name: string;
+}
+
+export interface NodeGuarded {
+  principal: NodeCaller;
+  scope: Omit<WorkspaceScope, "member">;
+}
+
+// The guard of the operations a client may also call (src/core/clients): a
+// client's binding stands for the membership and the permission, and its scope
+// was checked against the operation before any resolver ran. Every other
+// operation keeps the person's guards, which refuse a client 401.
+export async function requireNodeAccess(
+  ctx: Context,
+  permission: Permission,
+): Promise<NodeGuarded> {
+  if (!ctx.client) return requireWorkspacePermission(ctx, permission);
+  const { accountId, name, scope } = ctx.client;
+  return { principal: { accountId, name }, scope };
+}
+
+// Whether the request is from a member who runs the workspace. A client app
+// never does.
+export async function runsWorkspace(
+  ctx: Context,
+  permission: Permission,
+): Promise<boolean> {
+  if (ctx.client) return false;
+  const { scope } = await requireWorkspacePermission(ctx, permission);
+  return ctx.access.roleCan(scope.member, "workspace:manage");
+}
+
 // The session of an operation that needs no workspace in the request
 // (createWorkspace, myWorkspaces).
 export const requireAccountSession = sessionOf;

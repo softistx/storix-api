@@ -1,4 +1,4 @@
-import { requireWorkspacePermission } from "@/core/access";
+import { requireNodeAccess, requireWorkspacePermission } from "@/core/access";
 import { callerSeat } from "@/core/members";
 import { workspacesMongo } from "@/core/workspaces";
 import type { Resolvers } from "@/generated/graphql/resolvers";
@@ -38,10 +38,7 @@ export const trashResolvers: Resolvers = {
   },
   Mutation: {
     trashNodes: async (_, { ids }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const trashed = await trashNodes(
         filesMongo(scope.mongo),
         workspacesMongo(ctx.tenancy.core),
@@ -57,10 +54,7 @@ export const trashResolvers: Resolvers = {
       return trashed.map(nodeView);
     },
     restoreNodes: async (_, { ids }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "nodes:manage",
-      );
+      const { principal, scope } = await requireNodeAccess(ctx, "nodes:manage");
       const restored = await restoreNodes(
         filesMongo(scope.mongo),
         workspacesMongo(ctx.tenancy.core),

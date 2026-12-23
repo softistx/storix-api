@@ -47,6 +47,7 @@ export async function fakeClavix(
     store: memoryProfileStore(),
   });
   const identity = createClavixIdentity({
+    apiScope: "storix:api",
     resource: (viewerOf) =>
       createClavixResource({
         settings: settingsFor(issuer.issuer),

@@ -140,6 +140,24 @@ The server stops at startup with `ClavixEnvError`, naming each refused variable.
 
 **Fix:** sign in again, send a new proof with each request, and check that `CLAVIX_API_ORIGIN` is the public origin clients call.
 
+## `client-apps.errors.not-bound` (403) from a machine client
+
+**When:** no live binding joins the token's client id and the workspace of `x-storix-workspace`: never bound, disabled, revoked, the header missing or naming no workspace. The answer is the same for all, on purpose.
+
+**Fix:** as an OWNER or ADMIN of the workspace, list `clientApps`: bind the client id (`createClientApp`) or enable it again (`updateClientApp(enabled: true)`). A revoked binding stays revoked: bind the client again.
+
+## `client-apps.errors.forbidden` (403) from a machine client
+
+**When:** the operation selects a field or calls a route that is closed to clients, or the binding lacks the scope (`params.field` names the field).
+
+**Fix:** drop the field from the document (`owner`, `grants`, `starred`, the viewer and everything about people are never open), or add the scope with `updateClientApp`. The list is `src/core/clients/allow-list.ts`.
+
+## A machine token is `auth.errors.unauthenticated` (401)
+
+**When:** the token is not DPoP-bound, lacks the `storix:integration` scope, is for another audience, or the proof does not match the method and URL.
+
+**Fix:** require DPoP on the client at the provider, ask for that scope and `CLAVIX_AUDIENCE`, and build the proof for the URL under `CLAVIX_API_ORIGIN`.
+
 ## Identity operations fail with a missing index or validator
 
 **When:** the identity collections (users, sessions, tokens, relations, invitations) were never synced. Outside production the server syncs them at boot; in production only with `MONGO_AUTO_SYNC`.

@@ -1,0 +1,102 @@
+"""
+What a client app may do, inside its own app space. An operation or a route no
+scope names is refused to every client.
+"""
+enum ClientScope {
+  "Read the folders and files of its app space, and fetch their contents."
+  FILES_READ
+  "Create, upload, rename, move, copy, edit and trash inside its app space."
+  FILES_WRITE
+  "Make and manage share links on the nodes of its app space."
+  SHARES_WRITE
+  "Reserved for scoped tokens. No operation asks for it yet."
+  TOKENS_MINT
+  "Reserved for recording where a file is used. No operation asks for it yet."
+  USAGES_WRITE
+}
+
+enum ClientAppStatus {
+  ACTIVE
+  "Refused until it is enabled again."
+  DISABLED
+  "Ended for good. Its files are kept."
+  REVOKED
+}
+
+"""
+A machine client of the identity provider bound to the workspace. It signs its
+own requests with a client-credentials token: the workspace stores no secret.
+"""
+type ClientApp {
+  id: ID!
+  "The client id at the identity provider. It is not a secret."
+  clientId: String!
+  name: String!
+  scopes: [ClientScope!]!
+  "The exact web origins the app's pages are served from."
+  allowedOrigins: [String!]!
+  status: ClientAppStatus!
+  "The folder of its app space: it reaches this folder and what is under it."
+  rootFolderId: ID!
+  "Given back to `updateClientApp`."
+  version: Int!
+  "The account id of the admin who bound it."
+  grantedBy: String!
+  grantedAt: DateTime!
+  revokedBy: String
+  revokedAt: DateTime
+  "When it last made a request, to the minute. Null when it never has."
+  lastUsedAt: DateTime
+}
+
+input CreateClientAppInput {
+  clientId: String! @constraint(minLength: 1, maxLength: 200)
+  "Also the name of its folder."
+  name: String! @constraint(minLength: 1, maxLength: 100)
+  scopes: [ClientScope!]! @constraint(minItems: 1, maxItems: 5)
+  "Exact `https` origins (`http` for localhost), at most 10."
+  allowedOrigins: [String!] @constraint(maxItems: 10)
+}
+
+"The changes of `updateClientApp`: a field left out (or null) is kept."
+input UpdateClientAppInput {
+  "The `version` that was read."
+  version: Int!
+  name: String @constraint(minLength: 1, maxLength: 100)
+  scopes: [ClientScope!] @constraint(minItems: 1, maxItems: 5)
+  "The new list (an empty list removes every origin)."
+  allowedOrigins: [String!] @constraint(maxItems: 10)
+  "False disables the app, true enables it again."
+  enabled: Boolean
+}
+
+extend type Query {
+  """
+  The request's workspace's client apps: those not revoked, then the last 100
+  revoked, newest first. Needs `clients:manage` (OWNER, ADMIN).
+  """
+  clientApps: [ClientApp!]!
+}
+
+extend type Mutation {
+  """
+  Binds a client and creates its folder. Needs `clients:manage` and a fresh
+  sign-in (403 `auth.errors.step-up-required`). 409
+  `client-apps.errors.already-bound` (field `clientId`) while a binding of this
+  client is not revoked; 409 `client-apps.errors.limit` past 20 apps; 400
+  `client-apps.errors.origin` (field `allowedOrigins.<i>`).
+  """
+  createClientApp(input: CreateClientAppInput!): ClientApp!
+  """
+  Changes a client app. Needs `clients:manage` and a fresh sign-in. 404
+  `client-apps.errors.not-found` (also for a revoked one); 409
+  `client-apps.errors.conflict` when it changed since `version`.
+  """
+  updateClientApp(id: ID!, input: UpdateClientAppInput!): ClientApp!
+  """
+  Ends a client app for good: it is refused from its next request and its files
+  stay. Needs `clients:manage` and a fresh sign-in. 404
+  `client-apps.errors.not-found`.
+  """
+  revokeClientApp(id: ID!): ClientApp!
+}

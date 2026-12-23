@@ -111,6 +111,8 @@ export async function harness(
     audit?: AppOptions["audit"];
     translations?: AppOptions["translations"];
     links?: AppOptions["links"];
+    // Who the machine client of a request is (specs of client apps).
+    client?: Identity["client"];
   } = {},
 ) {
   const {
@@ -122,6 +124,7 @@ export async function harness(
     audit,
     translations,
     links,
+    client: callerOf,
     ...identityOptions
   } = options;
   const mailer = createMemoryMailer();
@@ -143,7 +146,11 @@ export async function harness(
     ...identityOptions,
   });
   const { authenticate, ...people } = specProvider(directory.accounts, clock);
-  const identity: Identity = { ...directory.identity, authenticate };
+  const identity: Identity = {
+    ...directory.identity,
+    authenticate,
+    client: callerOf ?? (async () => null),
+  };
   if (!options.db) await identity.syncStores();
   const app = createApp({
     identity,

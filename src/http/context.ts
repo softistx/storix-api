@@ -7,6 +7,7 @@ import { access } from "../config/access";
 import { env } from "../config/env";
 import { tenancy } from "../config/tenancy";
 import type { Auditor } from "../core/audit";
+import type { ClientAccess } from "../core/clients";
 import {
   CLAVIX_WEBHOOK_PATH,
   type Identity,
@@ -20,6 +21,7 @@ import type { RenditionsQueue } from "../modules/files/public";
 import type { LinkGate } from "../modules/links/public";
 import type { NoticeCentre } from "../modules/notifications/public";
 import type { TeamsWiring } from "../modules/teams/public";
+import { clientAccessOf } from "./client-caller";
 import { clientIp } from "./client-ip";
 import type { Limits } from "./rate-limits";
 import { refusalError, refusalHeaders } from "./refusal";
@@ -32,7 +34,8 @@ const anonymousPaths = new Set(["/health", "/ready", CLAVIX_WEBHOOK_PATH]);
 // The base: what every resolver reads, decorated or derived here: `env` and
 // `requestId`, the request's language (`language`, `t`: src/i18n), the
 // `identity` port, the per-address `limits`, the workspaces' `tenancy` and
-// `access` catalogue, the request's `viewer` (a Principal or null) and its `guard`.
+// `access` catalogue, the request's `viewer` (a Principal or null), its `client`
+// (a client app's access or null) and its `guard`.
 export function createBase(identity: Identity, limits: Limits) {
   // `requestId` names the request in logs and audit trails. alxia exposes none,
   // so the base makes one: always generated here, never read from
@@ -62,9 +65,14 @@ export function createBase(identity: Identity, limits: Limits) {
   // (`identity.errors.unavailable`): neither is ever an anonymous request.
   const viewerOf = defineMiddleware(async ({ request, set }, next) => {
     let viewer: Principal | null = null;
+    // A client app (a machine token) is never a viewer: it has its own access.
+    let client: ClientAccess | null = null;
     try {
       if (!anonymousPaths.has(new URL(request.url).pathname)) {
-        viewer = await identity.authenticate(request);
+        const caller = await identity.client(request);
+        if (caller) {
+          client = await clientAccessOf(request, caller, { limits, tenancy });
+        } else viewer = await identity.authenticate(request);
       }
     } catch (error) {
       if (!(error instanceof GraphQLError)) throw error;
@@ -73,7 +81,7 @@ export function createBase(identity: Identity, limits: Limits) {
       }
       throw refusalError(error);
     }
-    return next({ viewer });
+    return next({ viewer, client });
   });
   // The guards' input (src/core/access): the viewer as `{ id }`, the catalogue and the request's
   // workspace scope, resolved on first use and kept for the request.
