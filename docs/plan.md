@@ -102,7 +102,7 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `trash` | modules | trash, restore, purge, retention |
 | `shares` | modules | grants to members and teams (viewer, editor), "shared with me" |
 | `links` | modules | share links: download and drop, password, expiry, revocation |
-| `search` | modules | the search documents, the text index, the `search` query |
+| `search` | modules | the `search` query over the names and tags of the nodes (A25 adds the extracted text) |
 | `extraction` | modules | text extraction, OCR and AI tags (worker) |
 | `quotas` | modules | usage counters, the quota check, the storage breakdown |
 | `notifications` | modules | the notices of sharing and quota events, their preferences and Web Push |
@@ -142,7 +142,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 | `recents` | `accountId`, `nodeId`, `at` (capped at 200 per account) | `{accountId, at}`; `{accountId, nodeId}` unique |
 | `links` | `nodeId`, `mode` (`VIEW`, `DROP`), `tokenHash`, `hint`, `passwordHash`, `expiresAt`, `revokedAt`, `maxDownloads`, `downloads`, drop: `maxFiles`, `maxBytes`, `accept[]`, `received {files, bytes}`, `label`, `lastUsedAt` | `{nodeId}`; `{createdBy}`; `{expiresAt}` |
 | `usages` | `fileId`, `app`, `refType`, `refId`, `label`, `url` | `{fileId}`; `{app, refType, refId, fileId}` unique |
-| `searchDocs` | `nodeId`, `name`, `tags[]`, `aiTags[]`, `text` (extracted, at most 200 KB), `language`, `ancestors[]`, `ownerId`, `spaceId`, `family`, `extraction {state, at, source}` | text index on `name` (10), `tags` (5), `aiTags` (3), `text` (1); `nodeId` unique; `{ancestors}` |
+| extracted text (A25, its own collection) | `nodeId`, `text` (extracted, at most 200 KB), `aiTags[]`, `language`, `extraction {state, at, source}` | `nodeId` unique; names, tags and the tree stay on `nodes`, which search reads directly |
 | `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | owned by `@softistx/notify-mongo`; the recipient is `(issuer, account)` | the package's own |
 | `auditEvents` | `at`, `actor {type: MEMBER, API_KEY, TOKEN, LINK; id; label}`, `action`, `target {type, id, name}`, `ipHash`, `meta` | `{at, _id}`; `{target.id, at}`; `{actor.id, at}`; TTL 365 days |
 
@@ -337,13 +337,18 @@ A recorded version enqueues jobs (`@softistx/redis` queues, the worker):
    `fakeModel`. The model's output is data: it is stored as `aiTags` and `text`, never executed
    and never shown as markup.
 
-**Search**: `search(query, filter, first, after)` runs `$text` on `searchDocs` with the
-caller's scope in the same query (`ownerId` is the caller, or `ancestors`/`nodeId` in the
-caller's granted set, or the token's folder), ranked by text score then recency; filters:
-family, tags, owner, folder subtree, modified range. Each hit says where it matched (name, tag,
-AI tag, content) with a snippet of at most 200 characters. The file-name substring filter of a
-folder listing stays a separate, cheap path (collation index). Search documents follow rename,
-move, trash and purge in the same transaction as the node.
+**Search**: `search(query, filter, first, after)` reads the `nodes` collection itself, with no
+search document and no `$text` index. Every word typed (four at most) must be somewhere in the
+name or in a tag, inside a word too, in any order, accents and case folded; a query under 2
+characters is refused. The caller's scope is part of the same query: a live node that is not a
+root, whose `ownerId` is the caller, or whose `_id` or `ancestors` are in the caller's granted
+set (an admin gets nothing more). Filters: family, tags, owned by me or shared with me, folder
+subtree, modified range. Hits are ranked (name starting with the query, then every word in the
+name, then a tag needed), then by recency, and paged by cursor; each says whether it matched by
+name or by tag, with the matching tags as the snippet (at most 200 characters), and gives its
+folder when the caller can read it. The text extracted from files gets its own collection with
+A25, and the content and AI tags then join the match sources. The file-name substring filter of
+a folder listing stays a separate, cheap path (collation index).
 
 ### 3.11 Identity seam (the shared identity provider)
 
@@ -444,7 +449,7 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 | `trash` | `not-trashed`, `restore-conflict` |
 | `shares` | `not-found`, `principal-unknown`, `already-shared`, `owner-only` |
 | `links` | `not-found`, `password-required`, `password-invalid`, `locked`, `drop-closed`, `drop-limit`, `policy` |
-| `search` | `query-too-short`, `unavailable` |
+| `search` | `query-too-short` |
 | `quotas` | `exceeded` |
 | `ai` | `disabled`, `budget-exceeded` |
 | `api-keys` | `not-found`, `limit`, `scope-denied`, `origin-required`, `binding-missing` |
@@ -456,7 +461,7 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 | Job | Trigger | Does |
 | --- | --- | --- |
 | `renditions` | a recorded version; a focal change | makes and stores the sizes, sets `status` |
-| `extraction`, `ai` | a recorded version; AI opt-in turned on (backfill, paced) | fills `searchDocs` |
+| `extraction`, `ai` | a recorded version; AI opt-in turned on (backfill, paced) | stores the extracted text and the AI tags |
 | `mails` | invitations, janus mails | sends through `@softistx/mail-smtp` |
 | `notify` (deliver, push, mail) | a notice | delivers it by preference: in-app, Web Push, mail |
 | `retention` | hourly | purges trash and old versions per workspace settings |
@@ -688,7 +693,7 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 
 | # | Slice | Delivers | Acceptance | Depends on |
 | --- | --- | --- | --- | --- |
-| A24 | `feat(search): the search index and query` | `searchDocs` kept with the node in its transaction, the text index, `search` with the caller's scope and filters, match source and snippet | a stranger's file never appears (matrix spec); ranking: name over tag over content | A18 |
+| A24 | `feat(search): search by name and tags` | the `search` query over `nodes`, the caller's scope and the filters in one query, ranking, match source and snippet | a stranger's file never appears (matrix spec); ranking: name over tag; 5,000 nodes and 200 grants within the time budget | A18 |
 | A25 | `feat(extraction): text of text files and PDFs` | the `extraction` job: text and code as they are, a PDF's text layer, the 200 KB cap | a word inside a PDF finds the file; a failed extraction leaves the name searchable | A24, A12, UP-5 |
 | A26 | `feat(ai): AI tags and OCR` | the `ai` job on `@softistx/ai-core` structured output, adapters from env, the opt-in setting and monthly budget, usage through `@softistx/ai-telemetry`, the paced backfill | specs on `fakeModel`: tags and text stored, a hostile model output stays inert, the budget stops the job; nothing is sent while the setting is off | A25 |
 | U19 | `feat(search): the search page and the command palette` | S13, `Cmd+K` palette (files, folders, actions) | captures; keyboard-only search to open; filters in the URL | U7, A24, UP-10 |
@@ -769,7 +774,7 @@ effort starts and lands in `develop`.
 | --- | --- | --- |
 | Upstream waits (UP-1, UP-2, UP-5, UP-7 to UP-10; UP-3, UP-4, UP-6 do not block v1) | slices A7, A11, A25, U11 to U13, U19 start late | file every issue in E0 with an agent each; the order above puts independent slices first; a UI slice that waits on a material component does its API wiring and tests on the mock meanwhile |
 | `FileManager` inside a shadow root | the widget's core assumption | the spike is part of W0, before any other widget slice |
-| MongoDB `$text` quality (one language per document, no fuzzy match, no prefix) | search feels weaker than expected, mostly in French | store `language` per document from the workspace's language and the AI's detection; keep the name substring path; a search engine is a Later decision, behind the `search` service |
+| Search by name and tags scans the caller's scope (no `$text` index, so that a part of a word matches) | search slows down in a very large workspace; extracted text makes the scan heavier with A25 | the scope is indexed and bounds the scan; a spec holds a time budget; a search engine is a Later decision, behind the `search` service |
 | Permission filtering in lists and search | slow listings for a member with many grants | grants resolved once per request (DataLoader), `ancestors` indexed; a spec with 5,000 nodes and 200 grants has a time budget |
 | Folder move rewriting `ancestors` | long transactions | the 5,000-node cap in v1, batched moves in Later |
 | A reader who lost access keeps a cached file | stale access | `private, no-cache` on the kind; documented cost: one revalidation per use |
