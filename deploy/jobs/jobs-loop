@@ -5,11 +5,13 @@
 #   storage sweep   every JOBS_SWEEP_EVERY seconds      (default 3600)
 #   retention       every JOBS_RETENTION_EVERY seconds  (default 3600)
 #   quota reconcile every JOBS_RECONCILE_EVERY seconds  (default 86400)
+#   provisioning    every JOBS_PROVISIONING_EVERY seconds (default 3600):
+#                   finishes the workspaces a crash left unopened
 #
 # One job at a time, in this order. A job that fails is logged and tried again
 # at its next due time; it never stops the loop or the others. One jobs
 # container per stack (the sweep also holds its own per-workspace lock).
-# Each new container runs the three jobs once at start. /tmp/jobs-alive
+# Each new container runs the four jobs once at start. /tmp/jobs-alive
 # holds the time of the last tick, which the service's healthcheck reads.
 #
 # JOBS_TICK (seconds between two checks, default 30), JOBS_MAX_TICKS (stop
@@ -22,14 +24,14 @@ max_ticks=${JOBS_MAX_TICKS:-0}
 run=${JOBS_RUN:-bun --no-install}
 alive=${JOBS_ALIVE_FILE:-/tmp/jobs-alive}
 
-names=(storage-sweep retention quota-reconcile)
-every=("${JOBS_SWEEP_EVERY:-3600}" "${JOBS_RETENTION_EVERY:-3600}" "${JOBS_RECONCILE_EVERY:-86400}")
-last=(0 0 0)
+names=(storage-sweep retention quota-reconcile provisioning-finish)
+every=("${JOBS_SWEEP_EVERY:-3600}" "${JOBS_RETENTION_EVERY:-3600}" "${JOBS_RECONCILE_EVERY:-86400}" "${JOBS_PROVISIONING_EVERY:-3600}")
+last=(0 0 0 0)
 
 stopping=0
 trap 'stopping=1' TERM INT
 
-for i in 0 1 2; do
+for i in "${!names[@]}"; do
   case "${every[$i]}" in
     '' | *[!0-9]* | 0)
       echo "jobs: ${names[$i]} interval must be a positive number of seconds" >&2
@@ -42,7 +44,7 @@ ticks=0
 while [ "$stopping" -eq 0 ]; do
   now=$(date +%s)
   printf '%s' "$now" >"$alive"
-  for i in 0 1 2; do
+  for i in "${!names[@]}"; do
     [ "$stopping" -eq 0 ] || break
     # The first tick runs every job once, so a restart never skips a due run.
     if [ $((now - last[i])) -ge "${every[$i]}" ]; then

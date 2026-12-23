@@ -212,7 +212,7 @@ curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-
 
 **When:** the workspace is unknown, still `provisioning`, or the caller is not a member of it. All three answer alike so that a stranger learns nothing.
 
-**Fix:** check the id or slug and the membership. A workspace stuck in `provisioning` after a crash is not swept yet; ask an operator to remove or finish it.
+**Fix:** check the id or slug and the membership. A workspace left in `provisioning` by a crash is opened by the hourly `provisioning-finish` job once it is an hour old (`bun run provisioning:finish`); if it stays, read the job's log.
 
 ## `workspaces.errors.slug-taken` (409) on `createWorkspace`
 

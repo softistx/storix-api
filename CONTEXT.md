@@ -125,4 +125,4 @@ when a code lacks a message in English or French.
 
 ## Deploy
 
-`deploy/` is the staging stack: one API image runs the api, the worker, the `jobs` scheduler (sweep, retention, quota reconcile) and the `migrate` one-shot (`db:sync` then `db:migrate`) that `deploy.ts` runs before the roll. Run it as `bun deploy/deploy.ts`: it takes the host's shared deploy lock itself. Runbook: `docs/deployment.md`.
+`deploy/` is the staging stack: one API image runs the api, the worker, the `jobs` scheduler (sweep, retention, quota reconcile, unfinished workspaces) and the `migrate` one-shot (`db:sync` then `db:migrate`) that `deploy.ts` runs before the roll. Run it as `bun deploy/deploy.ts`: it takes the host's shared deploy lock itself. Runbook: `docs/deployment.md`.
