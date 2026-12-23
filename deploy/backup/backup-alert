@@ -1,90 +1,123 @@
 #!/bin/sh
-# Mails BACKUP_ALERT_TO through the same SMTP server as the API (MAIL_URL, MAIL_FROM),
-# with curl. Never fails its caller: a mail that cannot leave is logged, nothing else.
+# Mails BACKUP_ALERT_TO through the bumail Mail API, with curl, from the backup
+# container: it needs neither the API, Mongo, Redis nor the worker.
 #
 #   backup-alert failed <detail>   a backup run failed (called by backup-run)
 #   backup-alert check             mails when /backups/last-success is older than
 #                                  26 h, at most once per 24 h (called hourly by
 #                                  backup-loop)
 #
-# Without BACKUP_ALERT_TO it does nothing. MAIL_URL is the API's nodemailer URL:
-# smtp[s]://user:password@host[:port][?tls.servername=name], login percent-encoded
-# (curl decodes it). A login on a port other than 465 means STARTTLS is required
-# (--ssl-reqd), so the password never leaves in clear; with none (a local relay)
-# the session is plain. tls.servername is the name the certificate carries: curl
-# connects to the host but verifies and sends SNI for that name (--connect-to).
+# Without BACKUP_ALERT_TO it does nothing. It reads the service key from
+# BUMAIL_API_KEY_FILE and posts to BUMAIL_URL as MAIL_FROM, whatever the API's
+# MAIL_TRANSPORT is. An alert that could not leave is logged (never with the key)
+# and exits 1; a refusal is final, anything else is tried 3 times.
 set -u
 
 dir="${BACKUP_DIR:-/backups}"
 to="${BACKUP_ALERT_TO:-}"
 [ -n "$to" ] || exit 0
 
-send() { # subject, body
-  subject="$1"
-  from="${MAIL_FROM:-}"
-  url="${MAIL_URL:-}"
-  case "$url" in
-    smtp://*|smtps://*) ;;
-    *)
-      echo "backup-alert: MAIL_URL (smtp:// or smtps://) is needed to mail $to" >&2
-      return 1
-      ;;
+# A string as the inside of a JSON string.
+json() {
+  printf '%s' "$1" | tr '\t\r' '  ' | tr -d '\000-\010\013-\037' |
+    sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'
+}
+
+# A string as the inside of a double-quoted curl config value.
+curlq() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+give_up() { # reason, subject
+  echo "backup-alert: could not mail $to ($2): $1" >&2
+  return 1
+}
+
+# One POST. 0: sent. 1: refused, retrying will not help. 2: may work later.
+# `reason` says why (a status or bumail's error code, never its message).
+post() { # key, body file, answer file
+  status="$(printf 'header = "Authorization: Bearer %s"\n' "$(curlq "$1")" |
+    curl --silent --connect-timeout 5 --max-time 20 --proto '=http,https' -K - \
+      --header 'Content-Type: application/json' --data-binary "@$2" \
+      --output "$3" --write-out '%{http_code}' "$url")"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    reason="bumail not reached (curl exit $rc)"
+    return 2
+  fi
+  code="$(grep -o '"code" *: *"[A-Z0-9_]*"' "$3" | head -n 1 | sed 's/.*: *"//; s/"$//')"
+  reason="HTTP $status${code:+ $code}"
+  case "$code" in
+    INVALID | UNAUTHENTICATED | FORBIDDEN | SEND_SCOPE_REQUIRED | SEND_HEADER_FORBIDDEN | \
+      SEND_TOO_LARGE | SEND_DOMAIN_FORBIDDEN | SEND_DOMAIN_UNVERIFIED | SEND_DKIM_MISSING | \
+      SEND_IDEMPOTENCY_CONFLICT | SEND_RECIPIENTS_SUPPRESSED | SEND_REFUSED) return 1 ;;
   esac
-  if [ -z "$from" ]; then
-    echo "backup-alert: MAIL_FROM is needed to mail $to" >&2
+  case "$status" in
+    401 | 413) return 1 ;;
+    2??) ;;
+    *) return 2 ;;
+  esac
+  if grep -q '"errors" *: *\[ *{' "$3"; then return 2; fi
+  if grep -q '"status" *: *"REFUSED"' "$3"; then
+    reason="HTTP $status SEND_REFUSED"
     return 1
   fi
-  scheme="${url%%://*}"
-  rest="${url#*://}"
-  query=
-  case "$rest" in *\?*) query="${rest#*\?}"; rest="${rest%%\?*}" ;; esac
-  rest="${rest%/}"
-  hostport="${rest##*@}"
-  userinfo=
-  [ "$hostport" = "$rest" ] || userinfo="${rest%"$hostport"}"
-  host="${hostport%%:*}"
-  if [ "$hostport" = "$host" ]; then
-    if [ "$scheme" = smtps ]; then port=465; else port=587; fi
-  else
-    port="${hostport##*:}"
+  # No send id: nothing is known to have been sent.
+  grep -q '"sendEmail" *: *{.*"id" *: *"[^"]' "$3" || return 2
+  return 0
+}
+
+send() { # subject, text, idempotency key
+  url="${BUMAIL_URL:-http://bumail-app:8090/graphql}"
+  from="${MAIL_FROM:-}"
+  keyfile="${BUMAIL_API_KEY_FILE:-}"
+  [ -n "$from" ] || { give_up "MAIL_FROM is not set" "$1"; return; }
+  [ -n "$keyfile" ] && [ -r "$keyfile" ] && [ -s "$keyfile" ] ||
+    { give_up "the bumail key file (BUMAIL_API_KEY_FILE) is missing or empty" "$1"; return; }
+  key="$(tr -d '\r' < "$keyfile")"
+  case "$key" in
+    *[[:space:]]*) key= ;;
+    bumail_?*) ;;
+    *) key= ;;
+  esac
+  [ -n "$key" ] || { give_up "BUMAIL_API_KEY_FILE does not hold a bumail service key" "$1"; return; }
+
+  html="$(printf '%s' "$2" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
+  body="$(mktemp)"
+  answer="$(mktemp)"
+  printf '{"query":"%s","variables":{"input":{"from":"%s","to":["%s"],"subject":"%s","text":"%s","html":"%s","idempotencyKey":"%s"}}}' \
+    'mutation SendEmail($input: SendEmailInput!) { sendEmail(input: $input) { id status } }' \
+    "$(json "\"storix\" <$from>")" "$(json "$to")" "$(json "$1")" "$(json "$2")" \
+    "$(json "<pre>$html</pre>")" "$(json "$3")" > "$body"
+
+  attempt=1
+  delay="${BACKUP_ALERT_RETRY_DELAY:-2}"
+  while :; do
+    post "$key" "$body" "$answer"
+    result=$?
+    [ "$result" -eq 2 ] && [ "$attempt" -lt 3 ] || break
+    echo "backup-alert: $reason, trying again" >&2
+    sleep "$delay"
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+  done
+  rm -f "$body" "$answer"
+  if [ "$result" -ne 0 ]; then
+    give_up "$reason" "$1"
+    return
   fi
-  name="$(printf '%s' "$query" | tr '&' '\n' | sed -n 's/^tls\.servername=//p' | head -1)"
-  [ -n "$name" ] || name="$host"
-  # Port 465 (or smtps) is TLS from the first byte; any other port is STARTTLS,
-  # required once there is a login, as in the API's smtpOptions.
-  if [ "$scheme" = smtps ] || [ "$port" = 465 ]; then scheme=smtps; else scheme=smtp; fi
-  msg="$(mktemp)"
-  {
-    printf 'From: %s\r\nTo: %s\r\nSubject: %s\r\n' "$from" "$to" "$subject"
-    printf 'Date: %s\r\n' "$(date -u '+%a, %d %b %Y %H:%M:%S +0000')"
-    printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
-    printf '%s\n' "$2" | while IFS= read -r line; do printf '%s\r\n' "$line"; done
-  } > "$msg"
-  tls=
-  [ -n "$userinfo" ] && [ "$scheme" = smtp ] && tls=--ssl-reqd
-  # The URL, login included, goes to curl on stdin (-K -), never on its argument
-  # list, where ps and /proc would show it. Backslashes and quotes are escaped
-  # for curl's config syntax.
-  target="$(printf '%s' "$scheme://$userinfo$name:$port" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-  if printf 'url = "%s"\n' "$target" | curl --silent --show-error --max-time 60 -K - $tls \
-    --connect-to "$name:$port:$host:$port" \
-    --mail-from "$from" --mail-rcpt "$to" --upload-file "$msg"; then
-    echo "backup-alert: mailed $to ($subject)"
-    rc=0
-  else
-    echo "backup-alert: could not mail $to ($subject)" >&2
-    rc=1
-  fi
-  rm -f "$msg"
-  return "$rc"
+  echo "backup-alert: mailed $to ($1)"
 }
 
 label="${BACKUP_S3_PREFIX:-storix}"
+# The idempotency keys: one per alert, so a retry never mails twice. The same key
+# must carry the same message, sender and recipient.
+scope="$(printf '%s' "$label" | tr -c 'A-Za-z0-9._/-' '-' | cut -c1-60)"
+who="$(printf '%s' "${MAIL_FROM:-} $to" | cksum | cut -d ' ' -f 1)"
 
 case "${1:-}" in
   failed)
     send "[$label] backup FAILED" "A backup run failed (${2:-no detail}) at $(date -u +%FT%TZ).
-See: docker logs --tail 100 <the backup container>" || true
+See: docker logs --tail 100 <the backup container>" \
+      "$scope/backup-failed/$(date -u +%s)-$$/$who" || exit 1
     ;;
   check)
     now="$(date -u +%s)"
@@ -104,8 +137,10 @@ See: docker logs --tail 100 <the backup container>" || true
     if [ -f "$dir/last-alert" ] && [ "$((now - $(cat "$dir/last-alert")))" -lt 86400 ]; then
       exit 0
     fi
-    send "[$label] backup is stale" "The last successful backup is older than 26 h ($(date -u -d "@$last" +%FT%TZ 2>/dev/null || echo "epoch $last")). It is checked at $(date -u +%FT%TZ)." \
-      && echo "$now" > "$dir/last-alert"
+    since="$(date -u -d "@$last" +%FT%TZ 2>/dev/null || echo "epoch $last")"
+    send "[$label] backup is stale" "The last successful backup is older than 26 h ($since)." \
+      "$scope/backup-stale/$last/$(((now - last - 93600) / 86400))/$who" || exit 1
+    echo "$now" > "$dir/last-alert"
     ;;
   *)
     echo "usage: backup-alert failed <detail> | check" >&2

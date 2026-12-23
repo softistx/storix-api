@@ -63,14 +63,15 @@ export function backupProblems(values: Record<string, string>): string[] {
   if (days !== undefined && days !== "" && !/^[1-9][0-9]*$/.test(days))
     problems.push("BACKUP_RETENTION_DAYS must be a positive number of days");
   const alertTo = values["BACKUP_ALERT_TO"];
-  if (
-    alertTo !== undefined &&
-    alertTo !== "" &&
-    !/^smtps?:\/\/[^/]/.test(values["MAIL_URL"] ?? "")
-  )
-    problems.push(
-      "BACKUP_ALERT_TO mails over SMTP: set MAIL_URL (smtp:// or smtps://)",
-    );
+  if (alertTo !== undefined && alertTo !== "") {
+    // The alert goes through the bumail Mail API: the key file is checked by
+    // mail.ts, the `bumail-internal` network by deploy.ts.
+    if (!/^[^\s@,;<>"\\]+@[^\s@,;<>"\\]+$/.test(alertTo))
+      problems.push("BACKUP_ALERT_TO must be one e-mail address");
+    const api = values["BUMAIL_URL"];
+    if (api && !/^https?:\/\/[^\s/]+/.test(api))
+      problems.push("BUMAIL_URL must be an http:// or https:// URL");
+  }
   const prefix = values["BACKUP_S3_PREFIX"];
   if (prefix !== undefined && prefix !== "") {
     const problem = prefixProblem(prefix);

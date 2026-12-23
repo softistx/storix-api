@@ -17,7 +17,7 @@ The staging stack of storix-api, after pulsarix-api's `deploy/`. Everything live
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
 | `ui`                   | `../../storix-ui`             | profile `ui`, started with `--ui`; serves the widget's `dist` (see "The widget bundle")                                                                   |
 
-No service publishes a port. Two networks: `internal`, private to the stack, holds every service; the external `proxy` network (nxgt-docker creates it) holds only `api` and `ui` as well, so Traefik reaches them by container name. `mongo`, `redis`, `seaweedfs`, the worker, the jobs and `backup` are on `internal` only. In development (`docker-compose.yml`) the published ports are bound to `127.0.0.1`.
+No service publishes a port. Two networks: `internal`, private to the stack, holds every service; the external `proxy` network (nxgt-docker creates it) holds only `api` and `ui` as well, so Traefik reaches them by container name. `api`, `worker` and `backup`, which send mail, also join bumail's external `bumail-internal` network; `mongo`, `redis`, `seaweedfs` and the jobs are on `internal` only. In development (`docker-compose.yml`) the published ports are bound to `127.0.0.1`.
 
 Every container is capped (`deploy.resources.limits`: mongo and api 1 cpu / 1G, ui, seaweedfs, worker, jobs, migrate and backup 0.5 / 512M, redis 0.25 / 256M, one-shots 0.25 / 256M). Healthchecks run every 30 s or more (a bash TCP probe for mongo, `redis-cli ping`, a bash HTTP probe for the api, `wget` for seaweedfs and the ui, the loop's heartbeat for the jobs), never `mongosh` or `bun -e`. The worker has none: it serves nothing, and `restart: unless-stopped` brings it back. Images are pinned: mongo, Redis, SeaweedFS and the bucket client by digest, like `docker-compose.yml`.
 
@@ -125,7 +125,7 @@ Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at al
 
 `MAIL_FROM` (`no-reply@softistx.com`) must be on a domain verified with DKIM in the bumail Compte that issued the key (or the SMTP login).
 
-**Moving to the API.** The service key (`bumail_...`, scope `mail:send`, restricted to the sender's domain, lifetime "Never") is one line in a file named by `MAIL_API_KEY_FILE` in `deploy/.env` (required with `api`; relative to deploy/, e.g. `./secrets/mail_api_key`, git-ignored). Compose mounts it read only in the `api` and the `worker` at `/run/secrets/mail_api_key` (with `smtp` it mounts `/dev/null` there) and the API reads it from `BUMAIL_API_KEY_FILE`; it is never an environment value or on a command line. The image runs as uid 1000 (`bun`), so the file is owned by 1000 with mode 600. One-time, on the host (writing from a prompt, then renaming over the file, so the key never shows in `ps` or the shell history):
+**Moving to the API.** The service key (`bumail_...`, scope `mail:send`, restricted to the sender's domain, lifetime "Never") is one line in a file named by `MAIL_API_KEY_FILE` in `deploy/.env` (required with `api` or a backup alert; relative to deploy/, e.g. `./secrets/mail_api_key`, git-ignored). Compose mounts it read only in the `api`, the `worker` and the `backup` at `/run/secrets/mail_api_key` (`/dev/null` there when `MAIL_API_KEY_FILE` is unset) and the API reads it from `BUMAIL_API_KEY_FILE`; it is never an environment value or on a command line. The image runs as uid 1000 (`bun`), so the file is owned by 1000 with mode 600. One-time, on the host (writing from a prompt, then renaming over the file, so the key never shows in `ps` or the shell history):
 
 ```sh
 mkdir -p deploy/secrets && chmod 700 deploy/secrets
@@ -133,9 +133,9 @@ mkdir -p deploy/secrets && chmod 700 deploy/secrets
 docker run --rm -v "$PWD/deploy/secrets:/s" alpine chown 1000:1000 /s/mail_api_key   # the host user can no longer read it; that is expected
 ```
 
-Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in `deploy/.env` and redeploy. Back to SMTP: `MAIL_TRANSPORT=smtp` (or unset) and `MAIL_URL`, redeploy. Mail sent over SMTP is not in bumail's send log. The backup alert (`BACKUP_ALERT_TO`) mails over SMTP only and so keeps needing `MAIL_URL` with either transport.
+Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in `deploy/.env` and redeploy. Back to SMTP: `MAIL_TRANSPORT=smtp` (or unset) and `MAIL_URL`, redeploy. Mail sent over SMTP is not in bumail's send log. The backup alert (`BACKUP_ALERT_TO`) always goes through the Mail API, with either transport: see [Backup alert](#backup-alert).
 
-`deploy.ts` (and `--dry-run`) checks the key file only with `api`: `MAIL_API_KEY_FILE` set, the file existing with mode 600 (or 400) and owned by uid 1000 (the image's `bun` user), never its content. With `smtp` it checks `MAIL_URL` instead. Either way `bumail-internal` must exist. With `api`, the API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
+`deploy.ts` (and `--dry-run`) checks the key file with `api`, and with `--backup` and a `BACKUP_ALERT_TO`: `MAIL_API_KEY_FILE` set, the file existing with mode 600 (or 400) and owned by uid 1000 (the image's `bun` user), never its content. With `smtp` it checks `MAIL_URL` instead. Either way `bumail-internal` must exist. With `api`, the API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
 
 A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final and not retried, except a refusal of the key or of the sender's domain, which an operator can fix; an outage, rate limit or quota (`MailFailure`) is retried by the queue. Every notice mail carries an `idempotencyKey`, so a retry never sends it twice. The `worker` still drains the `mails` queue of mails queued by an earlier release.
 
@@ -216,7 +216,17 @@ Removing the account's row in `clavixLinks` whose subject the provider does not 
 
 The offsite backup is **opt-in**: the `backup` service is in the compose profile `backup`, so a plain deploy neither builds nor starts it and `BACKUP_S3_*` and `MONGO_BACKUP_PASSWORD` are not required (the deploy prints "backup off"). `bun deploy/deploy.ts --backup` requires the four `BACKUP_S3_*` settings and `MONGO_BACKUP_PASSWORD` (checked before anything is built). Until it is on there is no offsite copy and `restore.ts` and `restore-drill.ts` (which run inside the `backup` container) are unavailable.
 
-When enabled, the service dumps the whole Mongo instance with its oplog (one consistent moment) every night at `BACKUP_HOUR` (UTC) to the `backup-data` volume, copies the dump and a mirror of the files bucket offsite, keeps `BACKUP_RETENTION_DAYS` days locally, and mails `BACKUP_ALERT_TO` when a run fails or none succeeded for 26 h. Its healthcheck turns unhealthy at 26 h. The offsite key writes and reads only: it cannot delete or create a bucket. The 14-day offsite retention is an expiry rule set once on the bucket.
+When enabled, the service dumps the whole Mongo instance with its oplog (one consistent moment) every night at `BACKUP_HOUR` (UTC) to the `backup-data` volume, copies the dump and a mirror of the files bucket offsite, keeps `BACKUP_RETENTION_DAYS` days locally, and mails `BACKUP_ALERT_TO` when a run fails or none succeeded for 26 h (see [Backup alert](#backup-alert)). Its healthcheck turns unhealthy at 26 h. The offsite key writes and reads only: it cannot delete or create a bucket. The 14-day offsite retention is an expiry rule set once on the bucket.
+
+### Backup alert
+
+`BACKUP_ALERT_TO` (one address; empty sends nothing) is mailed from `MAIL_FROM` by the `backup` container itself, through the bumail Mail API: it joins `bumail-internal`, mounts the service key and posts with `curl`, so an alert needs neither the API, Redis nor the worker to be up, and no SMTP. `deploy.ts --backup` refuses an alert recipient without the key file (`MAIL_API_KEY_FILE`, set up as in [Mail](#mail)), even with `MAIL_TRANSPORT=smtp`. A key rotated by rename is read after the next deploy recreates the container.
+
+A send that may work later (bumail unreachable, a 5xx, a rate limit or a quota) is tried 3 times; a refusal (bad key, unverified domain) is not. A failed alert is logged in `docker logs <the backup container>` with bumail's error code, never the key, and `backup-alert` exits 1; a stale backup is then mailed again an hour later. To test the path after a deploy (sends a real mail):
+
+```sh
+docker exec <the backup container> backup-alert failed "test"
+```
 
 ### Offsite bucket, one-time setup
 

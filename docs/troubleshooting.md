@@ -107,6 +107,17 @@ The server stops at startup while it reads the environment.
 
 **Fix:** correct the variable. With no `MAIL_TRANSPORT` and `MAIL_URL` unset outside production, the mails are printed to the console instead (tokens print as `<hidden>` outside `NODE_ENV=development`).
 
+## `backup-alert: could not mail <address>`
+
+**When:** in `docker logs` of the backup container, or from `backup-alert` run by hand: the alert of a failed or stale backup did not leave.
+
+**Why and fix:** the end of the line says why.
+- `bumail not reached`: the container is not on `bumail-internal`, `BUMAIL_URL` is wrong or bumail is down.
+- `HTTP 401 UNAUTHENTICATED`, `FORBIDDEN`, `SEND_SCOPE_REQUIRED`: the key is wrong, revoked or lacks `mail:send`. Rotate it ([deployment.md](deployment.md#mail)) and redeploy.
+- `SEND_DOMAIN_UNVERIFIED`, `SEND_DKIM_MISSING`, `SEND_DOMAIN_FORBIDDEN`: `MAIL_FROM` is not on a verified domain the key may use.
+- `SEND_RECIPIENTS_SUPPRESSED`: the address bounced; remove it from the suppression list in the bumail console.
+- `the bumail key file (BUMAIL_API_KEY_FILE) is missing or empty`: `MAIL_API_KEY_FILE` is unset or empty; fill it and redeploy with `--backup`.
+
 ## `Invalid CLAVIX_* environment:`
 
 The server stops at startup with `ClavixEnvError`, naming each refused variable.

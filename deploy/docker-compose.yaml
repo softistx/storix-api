@@ -22,7 +22,7 @@
 #   `api` and `ui` besides, so Traefik reaches them and nothing else. mongo,
 #   redis, seaweedfs, the worker, the jobs and backup are not on `proxy`.
 #   `internal` is an ordinary bridge, not `internal: true`: backup needs egress
-#   (offsite S3, mail) and so does the API (mail). Behind the parc's
+#   (offsite S3) and so does the API (mail). Behind the parc's
 #   Cloudflare Tunnel (visitor, Cloudflare, cloudflared, Traefik, app) the
 #   hostname is covered by the proxied `*.softistx.com` wildcard: this file adds
 #   Traefik router labels and never a DNS record.
@@ -76,7 +76,7 @@ networks:
   proxy:
     external: true
   # bumail's private network: its Mail API (bumail-app:8090) is reached here
-  # only, `api` and `worker` (the services that send mail) join it.
+  # only, `api`, `worker` and `backup` (the services that send mail) join it.
   bumail-internal:
     external: true
 
@@ -93,8 +93,9 @@ secrets:
     environment: NPM_SOFTISTX_READ_TOKEN
   # The app's bumail service key (`bumail_...`), one line, mode 600, owned by
   # uid 1000 (the image's `bun` user): docs/deployment.md, "Mail". Mounted
-  # read only at /run/secrets/mail_api_key in the api and the worker (the
-  # services that send mail); never in the environment or on a command line.
+  # read only at /run/secrets/mail_api_key in the api, the worker and the
+  # backup (the services that send mail); never in the environment or on a
+  # command line.
   mail_api_key:
     file: ${MAIL_API_KEY_FILE:-/dev/null}
   # The Web Push (VAPID) key file, mode 600, owned by uid 1000: docs/deployment.md,
@@ -419,6 +420,10 @@ services:
     # Opt-in: `docker compose --profile backup up` (deploy.ts --backup). Without
     # the profile the service is neither built nor started.
     profiles: [backup]
+    # bumail-internal and the key: the alert mails through the bumail Mail API
+    # itself, so it needs neither the api nor the worker to be up.
+    networks: [internal, bumail-internal]
+    secrets: [mail_api_key]
     image: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-backup:${TAG:-local}
     build:
       context: ./backup
@@ -427,7 +432,7 @@ services:
     # backup-loop, which forwards it to a running backup.
     init: true
     # Time for the stopped run to wait for its child, clean up and mail the
-    # failure alert (curl up to 60 s) before docker kills the container.
+    # failure alert (3 tries, about 70 s at most) before docker kills the container.
     stop_grace_period: 90s
     depends_on:
       mongo-init:
@@ -455,11 +460,13 @@ services:
       BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-storix${STACK_PREFIX:+-${STACK_PREFIX}}}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
       BACKUP_HOUR: ${BACKUP_HOUR:-03}
-      # Mailed (through the SMTP MAIL_URL, which the alert needs even when the API sends through bumail) when a run fails, or when the last
-      # success is older than 26 h. Empty: no mail, the healthcheck still shows it.
+      # Mailed through the bumail Mail API (whatever MAIL_TRANSPORT is) when a
+      # run fails, or when the last success is older than 26 h. Empty: no mail,
+      # the healthcheck still shows it.
       BACKUP_ALERT_TO: ${BACKUP_ALERT_TO:-}
       MAIL_FROM: ${MAIL_FROM:?}
-      MAIL_URL: ${MAIL_URL:-}
+      BUMAIL_URL: ${BUMAIL_URL:-http://bumail-app:8090/graphql}
+      BUMAIL_API_KEY_FILE: /run/secrets/mail_api_key
     volumes:
       - backup-data:/backups
     healthcheck:
