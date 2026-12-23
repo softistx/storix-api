@@ -76,6 +76,9 @@ export function redisProfileStore(
 export type ClavixProfiles = ReturnType<typeof clavixProfiles>;
 
 // A person the provider does not know is not kept: they are asked for again.
+// A read that a `forget` overtook is not kept either, in this process: an
+// instance that did not get the webhook may keep the old profile until its
+// time runs out (PROFILE_TTL_SECONDS).
 export function clavixProfiles({
   machine,
   store,
@@ -83,14 +86,23 @@ export function clavixProfiles({
   machine: Pick<ClavixMachine, "user">;
   store: ProfileStore;
 }) {
+  // The latest read in flight of each subject; `forget` drops it.
+  const reading = new Map<string, symbol>();
   return {
     async user(subject: string): Promise<ClavixTenantUser | null> {
       const kept = await store.get(subject);
       if (kept) return kept;
+      const read = Symbol();
+      reading.set(subject, read);
       const user = await machine.user({ id: subject });
+      if (reading.get(subject) !== read) return user;
+      reading.delete(subject);
       if (user) await store.set(subject, user);
       return user;
     },
-    forget: (subject: string) => store.delete(subject),
+    forget(subject: string): Promise<void> {
+      reading.delete(subject);
+      return store.delete(subject);
+    },
   };
 }

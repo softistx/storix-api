@@ -42,20 +42,13 @@ describe("auditEvents", () => {
     }
   });
 
-  test("a member, an outsider, an API key and an anonymous caller are refused", async () => {
-    const { w, workspace, at, read } = await setup();
+  test("a member, an outsider and an anonymous caller are refused", async () => {
+    const { w, workspace, read } = await setup();
     const member = await w.join(workspace, "MEMBER");
     expect(w.codeOf(await read(member.user))).toBe("auth.errors.forbidden");
     const outsider = await w.h.account();
     expect(w.codeOf(await read(outsider))).toBeDefined();
     expect(w.codeOf(await read(null))).toBe("auth.errors.unauthenticated");
-    const key = await w.h.apiKey(workspace.owner);
-    const viaKey = await w.send(
-      { headers: { authorization: `Bearer ${key}` } } as never,
-      EVENTS,
-      { ...at, variables: { first: 5 } },
-    );
-    expect(w.codeOf(viaKey)).toBe("auth.errors.api-key-not-accepted");
   });
 
   test("filters by actor, action, target and period", async () => {

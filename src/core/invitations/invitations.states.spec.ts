@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { PASSWORD } from "@/core/identity/identity.harness";
 import { world } from "../../../test/workspaces.harness";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,7 +9,7 @@ const ISSUE = `mutation($scope: String!, $email: String!, $role: WorkspaceRole!)
   }
 }`;
 const REVOKE = `mutation($scope: String!, $id: ID!) { revokeInvitation(scope: $scope, id: $id) { status } }`;
-const ACCEPT = `mutation($code: String!) { acceptInvitation(code: $code, password: "${PASSWORD}") { __typename } }`;
+const ACCEPT = `mutation($code: String!) { acceptInvitation(code: $code) { role } }`;
 const PREVIEW = `query($code: String!) { invitationPreview(code: $code) { role email } }`;
 
 async function setup() {
@@ -30,19 +29,22 @@ async function setup() {
       code: w.h.invitationCodeFor(email),
     };
   };
-  const both = async (code: string) => ({
+  // The accept of the person who holds `email`.
+  const acceptAs = async (email: string, code: string) =>
+    w.send(await w.h.account(email), ACCEPT, { variables: { code } });
+  const both = async (email: string, code: string) => ({
     preview: await w.send(null, PREVIEW, { variables: { code } }),
-    accept: await w.send(null, ACCEPT, { variables: { code } }),
+    accept: await acceptAs(email, code),
   });
-  return { w, workspace, invite, both };
+  return { w, workspace, invite, acceptAs, both };
 }
 
 describe("why an invitation code is refused", () => {
   test("a lapsed code is `expired`, in the preview and in the accept", async () => {
     const { w, invite, both } = await setup();
-    const { code } = await invite();
+    const { email, code } = await invite();
     w.h.clock.advance(7 * DAY + 1000);
-    const { preview, accept } = await both(code);
+    const { preview, accept } = await both(email, code);
     for (const answer of [preview, accept]) {
       expect(w.codeOf(answer)).toBe("invitations.errors.expired");
       expect(answer.response.status).toBe(400);
@@ -50,12 +52,10 @@ describe("why an invitation code is refused", () => {
   });
 
   test("an accepted code is `already-accepted`", async () => {
-    const { w, invite, both } = await setup();
-    const { code } = await invite();
-    expect((await w.send(null, ACCEPT, { variables: { code } })).errors).toBe(
-      undefined,
-    );
-    const { preview, accept } = await both(code);
+    const { w, invite, acceptAs, both } = await setup();
+    const { email, code } = await invite();
+    expect((await acceptAs(email, code)).errors).toBe(undefined);
+    const { preview, accept } = await both(email, code);
     expect(w.codeOf(preview)).toBe("invitations.errors.already-accepted");
     expect(w.codeOf(accept)).toBe("invitations.errors.already-accepted");
     expect(accept.response.status).toBe(400);
@@ -63,23 +63,23 @@ describe("why an invitation code is refused", () => {
 
   test("a withdrawn code is `revoked`", async () => {
     const { w, workspace, invite, both } = await setup();
-    const { id, code } = await invite();
+    const { email, id, code } = await invite();
     await w.send(workspace.owner, REVOKE, {
       workspace: workspace.id,
       variables: { scope: workspace.id, id },
     });
-    const { preview, accept } = await both(code);
+    const { preview, accept } = await both(email, code);
     expect(w.codeOf(preview)).toBe("invitations.errors.revoked");
     expect(w.codeOf(accept)).toBe("invitations.errors.revoked");
   });
 
   test("an unknown, malformed or replaced code stays `invalid`, and a live one passes", async () => {
     const { w, invite, both } = await setup();
-    const { code } = await invite();
-    const unknown = await both("a".repeat(43));
+    const { email, code } = await invite();
+    const unknown = await both(email, "a".repeat(43));
     expect(w.codeOf(unknown.preview)).toBe("invitations.errors.invalid");
     expect(w.codeOf(unknown.accept)).toBe("invitations.errors.invalid");
-    const malformed = await both("short");
+    const malformed = await both(email, "short");
     expect(w.codeOf(malformed.preview)).toBe("invitations.errors.invalid");
     const live = await w.send(null, PREVIEW, { variables: { code } });
     expect(live.errors).toBeUndefined();
@@ -111,7 +111,7 @@ describe("the invitation role", () => {
     for (const type of [
       "JanusInvitation",
       "JanusInvitationPreview",
-      "InvitationSignedIn",
+      "AcceptedInvitation",
     ]) {
       expect(roleOf(type)).toBe("WorkspaceRole");
     }

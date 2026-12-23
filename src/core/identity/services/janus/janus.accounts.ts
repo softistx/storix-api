@@ -8,7 +8,6 @@ import {
 } from "@softistx/janus";
 import type {
   createMongoAdapter,
-  createMongoApiKeys,
   createMongoInvitations,
 } from "@softistx/janus-mongo";
 import { z } from "zod";
@@ -24,12 +23,8 @@ const Account = z.object({
   locale: z.enum(["en", "fr"]).optional(),
 });
 
-// The shortest password janus accepts, set once so that completing a sign-up
-// checks it before it spends a token.
+// The shortest password janus accepts. Nobody sets one through this API now.
 export const PASSWORD_MIN_LENGTH = 8;
-
-// The start of every API key: a leaked key is recognised and scanned for by it.
-export const API_KEY_PREFIX = "stx_";
 
 // How long an invitation's code is good for, and how many one workspace may
 // have pending at once (janus refuses the next one, `INVITATION_LIMIT`).
@@ -51,21 +46,17 @@ export interface Accepted {
 }
 
 // janus with storix's one account type, `user`: global (a person belongs to
-// workspaces through members, not through their account), signing in by
-// e-mail and password, with an optional TOTP second factor whose secrets are
-// sealed with `totpKeys`. A session lasts 7 days and slides: once a day has
-// passed since it was opened or last renewed, janus moves its end to a whole 7
-// days from now. Personal keys (30, 90 or 365 days, 10 at most per account)
-// are accepted only where a call asks (`authenticate(request, { apiKey: true })`).
+// workspaces through members, not through their account). Nobody signs in
+// through janus: the identity provider does that. The password and TOTP
+// settings stay so that the accounts made before it still read (`totpKeys`
+// seals their secrets).
 export function createAccounts(options: {
   store: Store;
-  apiKeys: ReturnType<typeof createMongoApiKeys>;
   clock: Clock;
   hasher: PasswordHasher | undefined;
-  totpKeys: readonly [
-    { id: string; key: string },
-    ...{ id: string; key: string }[],
-  ];
+  totpKeys:
+    | readonly [{ id: string; key: string }, ...{ id: string; key: string }[]]
+    | undefined;
   events: (event: UserEvent) => Promise<void>;
   mail?: MailConfig;
   invitations: {
@@ -85,18 +76,13 @@ export function createAccounts(options: {
     relations: options.store.relations,
     hasher: options.hasher ?? scryptHasher(),
     clock: options.clock,
-    secondFactor: { issuer: "storix", keys: options.totpKeys },
+    ...(options.totpKeys && {
+      secondFactor: { issuer: "storix", keys: options.totpKeys },
+    }),
     events: options.events,
-    apiKeys: {
-      store: options.apiKeys,
-      prefix: API_KEY_PREFIX,
-      lifetimes: ["30d", "90d", "365d"],
-      maxActive: 10,
-    },
     // Invitations into a scope (a workspace id): one pending per scope and
-    // address, a 43-character code of which only the sha256 is stored. The
-    // invitee has no account yet: it is made (e-mail proved by the code) and
-    // signed in; one who has an account is added the same way.
+    // address, a 43-character code of which only the sha256 is stored. It is
+    // accepted by a viewer the identity provider signed in under that address.
     invitations: {
       store: options.invitations.store,
       type: "user",

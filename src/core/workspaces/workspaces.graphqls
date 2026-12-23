@@ -48,8 +48,7 @@ extend type Query {
   The request's workspace, named by the `x-storix-workspace` header (its id or
   its slug), with the caller's role. 400 `workspaces.errors.workspace-required`
   without the header; 404 `workspaces.errors.not-found` for an unknown workspace
-  AND for one the caller does not belong to; 401
-  `auth.errors.api-key-not-accepted` for a personal API key.
+  AND for one the caller does not belong to.
   """
   workspace: Workspace!
   "The workspaces the caller belongs to, by name. Needs a session, no header."

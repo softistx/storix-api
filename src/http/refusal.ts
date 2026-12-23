@@ -13,3 +13,11 @@ export function refusalError(error: GraphQLError): HttpError {
     errors: [{ message: error.message, extensions }],
   });
 }
+
+// The headers a refusal carries (`extensions.http.headers`).
+export function refusalHeaders(error: GraphQLError): [string, string][] {
+  const http = error.extensions["http"] as
+    | { headers?: Record<string, string> }
+    | undefined;
+  return Object.entries(http?.headers ?? {});
+}

@@ -27,6 +27,20 @@ export async function listMembers(
 export const membershipsOfAccount = (mongo: MembersMongo, accountId: string) =>
   mongo.db.members.findMany({ filter: { accountId, removedAt: null } });
 
+// Whether the account has a member row in the workspace at all, current or
+// ended: false only for one who never joined it.
+export const everMember = async (
+  mongo: MembersMongo,
+  workspaceId: string,
+  accountId: string,
+): Promise<boolean> =>
+  Boolean(
+    await mongo.db.members.findFirst({
+      workspaceId: toObjectId(workspaceId),
+      accountId,
+    }),
+  );
+
 // The ids among `ids` that are current members of the workspace, as strings.
 // An id that is malformed, unknown, of another workspace or of a member who
 // left is simply not in the answer.

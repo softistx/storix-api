@@ -28,9 +28,6 @@ describe("the principal of a request", () => {
       email: ada.email,
       name: "Ada",
       emailVerified: true,
-      sessionId: null,
-      sessionExpiresAt: null,
-      apiKeyId: null,
     });
     expect(await clavix.identity.accounts.byEmail(ada.email)).toMatchObject({
       accountId: principal?.accountId,
@@ -56,25 +53,32 @@ describe("the principal of a request", () => {
     expect(await request.text()).toBe("{}");
   });
 
-  test("nobody: no token, an unbound token, a machine token, an unknown person", async () => {
+  test("only a request without a credential is a guest", async () => {
+    expect(
+      await clavix.identity.authenticate(new Request(`${API}/graphql`)),
+    ).toBeNull();
+  });
+
+  test("refused: an unbound token, a machine token, an unknown person", async () => {
     const ada = person();
     const unbound = await clavix.issuer.token({
       ...ada.claims,
       cnf: undefined,
     });
+    const bare = new Request(`${API}/graphql`, {
+      headers: { authorization: `Bearer ${unbound}` },
+    });
+    const refused = expect.objectContaining({
+      extensions: expect.objectContaining({
+        code: "auth.errors.unauthenticated",
+      }),
+    });
 
-    expect(
-      await clavix.identity.authenticate(new Request(`${API}/graphql`)),
-    ).toBeNull();
-    expect(
-      await clavix.identity.authenticate(
-        new Request(`${API}/graphql`, {
-          headers: { authorization: `Bearer ${unbound}` },
-        }),
-      ),
-    ).toBeNull();
-    expect(await signIn({ sub: "web", client_id: "web" })).toBeNull();
-    expect(await signIn({ sub: "nobody-knows" })).toBeNull();
+    await expect(clavix.identity.authenticate(bare)).rejects.toEqual(refused);
+    await expect(signIn({ sub: "web", client_id: "web" })).rejects.toEqual(
+      refused,
+    );
+    await expect(signIn({ sub: "nobody-knows" })).rejects.toEqual(refused);
   });
 
   test("an account deactivated here is refused although its link stands", async () => {
@@ -86,7 +90,7 @@ describe("the principal of a request", () => {
       false,
     );
 
-    expect(await signIn(ada.claims)).toBeNull();
+    await expect(signIn(ada.claims)).rejects.toThrow();
   });
 
   test("fresh at 9 minutes, stale at 11 and with no auth_time", async () => {
@@ -133,14 +137,14 @@ describe("the app over the provider", () => {
     return (await app.served.fetch(request)).status;
   };
 
-  test("a person reaches /graphql; a machine token reaches neither it nor /media", async () => {
+  test("a person reaches /graphql; a machine token is 401 there and on /media", async () => {
     const ada = person();
 
     expect((await viewer(ada.claims)).data).toEqual({
       viewer: { email: ada.email },
     });
     const machine = { sub: "web", client_id: "web" };
-    expect((await viewer(machine)).data).toEqual({ viewer: null });
+    expect((await viewer(machine)).response.status).toBe(401);
     expect(await media(machine)).toBe(401);
   });
 
@@ -160,7 +164,11 @@ describe("the app over the provider", () => {
     );
 
     expect(delivered.status).toBe(200);
-    expect((await viewer(ada.claims)).data).toEqual({ viewer: null });
+    const after = await viewer(ada.claims);
+    expect(after.response.status).toBe(401);
+    expect(after.errors?.[0]?.extensions?.code).toBe(
+      "auth.errors.unauthenticated",
+    );
     expect(await media(ada.claims)).toBe(401);
   });
 });

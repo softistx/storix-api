@@ -7,7 +7,11 @@ import { access } from "../config/access";
 import { env } from "../config/env";
 import { tenancy } from "../config/tenancy";
 import type { Auditor } from "../core/audit";
-import type { Identity, Principal } from "../core/identity";
+import {
+  CLAVIX_WEBHOOK_PATH,
+  type Identity,
+  type Principal,
+} from "../core/identity";
 import type { MemberWiring } from "../core/members";
 import type { Notify } from "../core/notify";
 import type { Translations } from "../core/translations/translations.load";
@@ -16,7 +20,12 @@ import type { RenditionsQueue } from "../modules/files/public";
 import type { TeamsWiring } from "../modules/teams/public";
 import { clientIp } from "./client-ip";
 import type { Limits } from "./rate-limits";
-import { refusalError } from "./refusal";
+import { refusalError, refusalHeaders } from "./refusal";
+
+// Paths that answer without knowing who asks: the probes, and the provider's
+// webhook, which checks its own signature. A credential sent to them is not
+// read, so the provider or a store being down does not fail them.
+const anonymousPaths = new Set(["/health", "/ready", CLAVIX_WEBHOOK_PATH]);
 
 // The base: what every resolver reads, decorated or derived here: `env` and
 // `requestId`, the request's language (`language`, `t`: src/i18n), the
@@ -37,8 +46,7 @@ export function createBase(identity: Identity, limits: Limits) {
   // TRUSTED_PROXIES, the one they appended to X-Forwarded-For. When
   // API_PROXY_SECRET is set, only a request that carries it (the UI's server)
   // gets the forwarded address honoured (`clientIp`). `requireProxySecret` is
-  // not wired: /graphql and /media are also reached by API keys, so no path is
-  // BFF-only (docs/development.md, "The proxy secret").
+  // not wired: no path is BFF-only (docs/development.md, "The proxy secret").
   const base = env.TRUSTED_PROXIES
     ? alxia({
         ip: clientIp({
@@ -47,22 +55,25 @@ export function createBase(identity: Identity, limits: Limits) {
         }),
       })
     : alxia();
-  // The viewer: who the request is from, or null. `apiKey: true` lets a
-  // key-shaped bearer authenticate as its owner; src/http/key-paths.ts refuses
-  // one off the paths that accept keys. A store that cannot answer is 503
-  // (`identity.errors.unavailable`), never an anonymous request.
-  const viewerOf = defineMiddleware(async ({ request }, next) => {
-    let viewer: Principal | null;
+  // The viewer: who the request is from, or null for one with no credential. A
+  // refused credential is 401 and a provider or store that cannot answer is 503
+  // (`identity.errors.unavailable`): neither is ever an anonymous request.
+  const viewerOf = defineMiddleware(async ({ request, set }, next) => {
+    let viewer: Principal | null = null;
     try {
-      viewer = await identity.authenticate(request, { apiKey: true });
+      if (!anonymousPaths.has(new URL(request.url).pathname)) {
+        viewer = await identity.authenticate(request);
+      }
     } catch (error) {
-      if (error instanceof GraphQLError) throw refusalError(error);
-      throw error;
+      if (!(error instanceof GraphQLError)) throw error;
+      for (const [name, value] of refusalHeaders(error)) {
+        set.headers.set(name, value);
+      }
+      throw refusalError(error);
     }
     return next({ viewer });
   });
-  // The guards' input (src/core/access): the viewer as `{ id }` (a personal
-  // API key is none: it is never a member), the catalogue and the request's
+  // The guards' input (src/core/access): the viewer as `{ id }`, the catalogue and the request's
   // workspace scope, resolved on first use and kept for the request.
   return base
     .decorate({ env, identity, limits, tenancy, access })
@@ -70,8 +81,7 @@ export function createBase(identity: Identity, limits: Limits) {
     .use(i18n)
     .use(viewerOf)
     .use(({ request, viewer }, next) => {
-      const member =
-        viewer && viewer.apiKeyId === null ? { id: viewer.accountId } : null;
+      const member = viewer ? { id: viewer.accountId } : null;
       return next({
         guard: {
           viewer: member,

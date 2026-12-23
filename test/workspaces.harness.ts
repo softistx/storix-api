@@ -1,7 +1,7 @@
 import { tenancy, WORKSPACE_HEADER } from "@/config/tenancy";
 import { members } from "@/config/wiring";
 import { harness } from "@/core/identity/identity.harness";
-import { joinWorkspace } from "@/core/invitations";
+import { joinWorkspace, resumeJoin } from "@/core/invitations";
 import {
   addMember,
   memberJoined,
@@ -61,6 +61,12 @@ function identityHarness(options: WorldOptions) {
           accepted,
           options.members ?? members,
         )),
+    onUnjoinedInvitation: (accepted) =>
+      resumeJoin(
+        membersMongo(tenancy.core),
+        accepted,
+        options.members ?? members,
+      ),
   });
 }
 

@@ -5,10 +5,7 @@ export const auth = defineCodes("auth", [
   "unauthenticated",
   "forbidden",
   "step-up-required",
-  "second-factor-required",
   "rate-limited",
-  // 401: an API key on a path it may not reach.
-  "api-key-not-accepted",
   "client-header-required",
 ]);
 

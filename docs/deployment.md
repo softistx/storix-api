@@ -68,14 +68,15 @@ One deploy at a time on the host: a real run re-runs itself under `flock -w 900 
 
 The steps: check the env file (mode 600, complete), the identity provider's settings and secret files (below) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
 
-Check: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env ps` shows every service healthy; `GET /ready` answers 200 inside the API container. There is no bootstrap script: a person signs up, then creates a workspace (`createWorkspace`).
+Check: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env ps` shows every service healthy; `GET /ready` answers 200 inside the API container. There is no bootstrap script: a person signs in through the identity provider, then creates a workspace (`createWorkspace`).
 
 ## Identity provider
 
-The stack carries the settings of the identity provider (Clavix). They are all set or all absent. **Set none of them until the cut-over**: without them nothing of the provider is wired (empty values, `/dev/null` for the four secrets) and no secret file is needed. Today's sign-in stays the API's own; with the settings set, two things change:
+The API signs people in through the identity provider (Clavix) only. Its settings are all set or all absent, and **from this release they are required in production**: without them `migrate`, `api`, `worker` and `jobs` refuse to start. Set them at the [cut-over](#sign-in-cut-over), not before. With them:
 
 - an invitation first creates the invitee at the provider: if the provider or the machine client fails, the invitation is refused (`503`) and nothing is stored or mailed;
-- the UI serves `/auth/clavix`, its callback and `/webhooks/clavix` (no page links to them, and the API has no webhook route yet).
+- the UI that goes with this release serves `/auth/clavix`, its callback and `/webhooks/clavix`;
+- an account's address follows the verified one at the provider. Changes are throttled: after 5 address changes in a row (10 minutes, per account and per new address) the account keeps its address until the window ends. A change that fails is not tried again for 60 seconds.
 
 **Secret files**, one line each, in a host folder named by `CLAVIX_SECRETS_DIR` (an absolute path), mode 400, owned by uid 1000 (both images run as `bun`):
 
@@ -99,7 +100,9 @@ CLAVIX_SECRETS_DIR=/home/<user>/.config/secrets/storix-clavix
 
 The audience keeps its trailing slash. The compose file derives the rest from `UI_HOSTNAME` and `STACK_PREFIX`: `CLAVIX_API_ORIGIN`, `CLAVIX_REDIRECT_URI`, `API_PUBLIC_URL` and the internal `API_URL`.
 
-Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at all, refuses a partial set with the missing names, and refuses a secret file that is missing, empty, not owned by uid 1000 or readable by group or others (and a session secret under 32 bytes). It reads file metadata only. Once set, all four files are required, with or without `--ui`. The migration that links existing accounts to the provider (`clavix-links-backfill`) is not registered yet: it comes with the sign-in switch.
+Before anything is built, `deploy.ts` (and `--dry-run`) accepts no setting at all, refuses a partial set with the missing names, and refuses a secret file that is missing, empty, not owned by uid 1000 or readable by group or others (and a session secret under 32 bytes). It reads file metadata only. Once set, all four files are required, with or without `--ui`. The `2026-12-26-clavix-links-backfill` migration links existing accounts to the provider when `migrate` runs.
+
+**Changing `CLAVIX_ISSUER` later needs a link migration first.** Links are looked up per issuer, so under a new value no account has one, and accounts would be matched by verified address again. Copy the `clavixLinks` rows to the new issuer before the API runs with it.
 
 ## Mail
 
@@ -123,6 +126,61 @@ Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in 
 `deploy.ts` (and `--dry-run`) checks the key file only with `api`: `MAIL_API_KEY_FILE` set, the file existing with mode 600 (or 400) and owned by uid 1000 (the image's `bun` user), never its content. With `smtp` it checks `MAIL_URL` instead. Either way `bumail-internal` must exist. With `api`, the API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
 
 A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final: the worker logs its code and drops the job, while a failure (`MailFailure`: outage, rate limit, quota) is retried by the queue. Every mail carries its notification id as `idempotencyKey`, so a retry never sends it twice.
+
+## Sign-in cut-over
+
+The UI is the gate: it is stopped first and served again only once the accounts are checked. The public host routes only `/public/` to the API, so nobody signs in while it is stopped. Webhooks arrive through the UI too and are not delivered meanwhile.
+
+Before the day: the users are imported at the provider and its `mapping.jsonl` is at hand, the secret files are in place and the `CLAVIX_*` lines are ready for `deploy/.env` ([Identity provider](#identity-provider)).
+
+```sh
+COMPOSE="docker compose -f deploy/docker-compose.yaml --env-file deploy/.env"
+RUN="$COMPOSE --profile ops run --rm migrate bun --no-install"
+```
+
+1. **Back up**, with the release that is running. With the offsite backup on: `$COMPOSE --profile backup exec backup backup-run` (not `deploy.ts --backup`, which deploys the new code). Without it, dump by hand; the password stays inside the container and off the command line:
+
+   ```sh
+   (umask 077; $COMPOSE exec -T mongo sh -c 'f=$(mktemp); printf "password: \"%s\"\n" "$MONGO_INITDB_ROOT_PASSWORD" > "$f"; mongodump --config "$f" --username root --authenticationDatabase admin --oplog --gzip --archive; s=$?; rm -f "$f"; exit $s' > before-cutover.archive.gz)
+   ```
+
+2. **Stop the UI**: `$COMPOSE --profile ui stop ui`.
+3. Add the `CLAVIX_*` lines to `deploy/.env`, then deploy **without `--ui`**: `bun deploy/deploy.ts` (with `--backup` if the backup is on). `migrate` runs the backfill. Without `--ui` the `ui` profile is left out of `up`, so the stopped UI is not started.
+4. **Import the mapping** (preview, then for real). The file must be readable by uid 1000. Exit 1 means a row was left unlinked:
+
+   ```sh
+   IMPORT="$COMPOSE --profile ops run --rm -v $PWD/mapping.jsonl:/import/mapping.jsonl:ro migrate bun --no-install dist/scripts/clavix-links-import.js --file /import/mapping.jsonl"
+   $IMPORT --dry-run
+   $IMPORT
+   ```
+
+   Then invite the pending invitees once: `$RUN dist/scripts/invitations-provision-pending.js`.
+5. **Check**: `$RUN dist/scripts/clavix-links-check.js`. It only reads. It prints how many accounts there are and how many have a link whose subject the provider knows, lists the others by account id, and exits 1 when there is one (or when the provider cannot be asked).
+6. **Serve the UI**: `bun deploy/deploy.ts --ui` (with `--backup` if it is on).
+7. **Sign in through the UI** and open a page that reads from the API. If every request is refused with 401, the URL the DPoP proofs name (`htu`) is not the API's public URL (`CLAVIX_API_ORIGIN`).
+
+### When the check exits 1
+
+Keep the UI stopped until the check exits 0, or until each account it lists is one you chose to leave refused.
+
+- `noLink`: the account has no link at all. Check that `CLAVIX_ISSUER` is the right one and that `$RUN dist/scripts/db-migrate.js --status` shows the backfill applied, then import the user at the provider and run the import with their row.
+- `unknownSubject`: no linked subject exists at the provider. Import the user there, then run the import with the new mapping.
+- A row the import skipped as `unverified` (an existing provider user whose address is not verified) is left without a link, so the check keeps exiting 1 while one such account remains. It stays refused until an operator links it by hand. No script does it. **Verify first that the person owns the account**, then, in `mongosh` on the core database (`storix_core`, or `MONGO_CORE_DATABASE`):
+
+  ```js
+  db.clavixLinks.insertOne({ issuer: "<CLAVIX_ISSUER>", subject: "<provider user id>", accountId: "<account id>", createdAt: new Date(), updatedAt: new Date() })
+  ```
+
+  `issuer` is `CLAVIX_ISSUER` exactly as configured, and `accountId` is the id the check lists.
+- A row the import reports in `conflicts`: the subject is linked to another account, or another subject already took the account by its address (a row with `via: "address"`). Confirm who owns the account; if it is the imported user, remove that `via: "address"` row and run the import again.
+
+To go back instead, see [Rollback](#rollback): undo the core migrations with the new image first, with `--rollback-to 2026-12-24-invitations-wrong-address-errors`, then deploy the old code (API and UI). The backfill's `down` does nothing: the links stay, and the old code does not read them.
+
+### An account-conflict refusal
+
+`identity.errors.account-conflict` (403) means a user of the provider verified the address of an account that is linked to another subject, and nothing proves the address was given up: the linked user is unknown to the provider, deleted, or shows the same or no verified address. Nothing was linked or created. The API logs the account id.
+
+Removing the account's row in `clavixLinks` whose subject the provider does not know (an account may hold a row from the backfill and one from the import) gives the account, with its files and memberships, to the new subject at their next sign-in. Do it only after confirming, outside this API, that both are the same person. When they are not, leave the refusal in place.
 
 ## Backups
 
@@ -157,6 +215,12 @@ Undo the newer migrations first, with the image that is running, then go back to
    sh -c "$MIGRATE --rollback-to <id>"
    ```
 
+   The dry run lists what it would undo under `pending`, not `reverted`.
+
 3. `git checkout <good commit>` in the API checkout, then `bun deploy/deploy.ts --no-pull` (with the options of the last deploy, such as `--ui`).
 
 A migration whose `down` does nothing (a normalisation of stored names) leaves its data as it is. A data rollback is a restore.
+
+### Sign-in after going back behind the cut-over
+
+The data is intact, but an account that has no password cannot use the old sign-in, which answers "wrong credentials". That is an account created through the provider, or an old account that had never proved its address and lost its password at its first sign-in through the provider. Its owner uses the old "forgotten password" flow. It was tried at API level on an account that never had a password: the mail arrives, a password is set, and the sign-in opens the same account id. The old UI's reset page was not exercised.

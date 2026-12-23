@@ -3,15 +3,15 @@ import { tenancy } from "@/config/tenancy";
 import { members } from "@/config/wiring";
 import { addMember, membershipOf, membersMongo } from "@/core/members";
 import { joinWorkspace } from "./index";
-import { DAY, PREVIEW, setup } from "./invitations.flow.harness";
+import {
+  ACCEPT,
+  DAY,
+  type Person,
+  PREVIEW,
+  setup,
+} from "./invitations.flow.harness";
 
-const ACCEPT_AS_VIEWER = `mutation($code: String!) {
-  acceptInvitationAsViewer(code: $code) { scope role }
-}`;
 const REVOKE = `mutation($scope: String!, $id: ID!) { revokeInvitation(scope: $scope, id: $id) { status } }`;
-
-type Setup = Awaited<ReturnType<typeof setup>>;
-type Person = Awaited<ReturnType<Setup["w"]["h"]["account"]>>;
 
 // An invitation, and the account that holds the invited address.
 async function invited(options: Parameters<typeof setup>[0] = {}) {
@@ -20,7 +20,7 @@ async function invited(options: Parameters<typeof setup>[0] = {}) {
   const { id, code } = await s.invite(email, "ADMIN");
   const person = await s.w.h.account(email);
   const acceptAs = (user: Person | null) =>
-    s.w.send(user, ACCEPT_AS_VIEWER, { variables: { code } });
+    s.w.send(user, ACCEPT, { variables: { code } });
   const seats = async () =>
     (await s.members()).filter((m) => m.email === email);
   const preview = () => s.w.send(null, PREVIEW, { variables: { code } });
@@ -32,7 +32,7 @@ describe("accepting an invitation as the signed-in person", () => {
     const { w, workspace, person, acceptAs, seats } = await invited();
     const answer = await acceptAs(person);
     expect(answer.errors).toBeUndefined();
-    expect(answer.data?.["acceptInvitationAsViewer"]).toEqual({
+    expect(answer.data?.["acceptInvitation"]).toEqual({
       scope: workspace.id,
       role: "ADMIN",
     });
@@ -87,7 +87,7 @@ describe("accepting an invitation as the signed-in person", () => {
       actorId: workspace.owner.principal.accountId,
     });
     const answer = await acceptAs(person);
-    expect(answer.data?.["acceptInvitationAsViewer"]).toEqual({
+    expect(answer.data?.["acceptInvitation"]).toEqual({
       scope: workspace.id,
       role: "MEMBER",
     });
@@ -110,14 +110,13 @@ describe("accepting an invitation as the signed-in person", () => {
     expect(await seats()).toHaveLength(1);
   });
 
-  // The account signs in after the clock moved: its session would lapse too.
   test("an expired code is refused", async () => {
     const { w, workspace, invite } = await setup();
     const email = w.h.email();
     const { code } = await invite(email);
     w.h.clock.advance(7 * DAY + 1000);
     const person = await w.h.account(email);
-    const answer = await w.send(person, ACCEPT_AS_VIEWER, {
+    const answer = await w.send(person, ACCEPT, {
       variables: { code },
     });
     expect(w.codeOf(answer)).toBe("invitations.errors.expired");

@@ -2,7 +2,6 @@ import type { ClavixTenantUser } from "@softistx/alxia-clavix/machine";
 import { scryptHasher, systemClock } from "@softistx/janus";
 import {
   createMongoAdapter,
-  createMongoApiKeys,
   createMongoInvitations,
   syncMongoAdapter,
 } from "@softistx/janus-mongo";
@@ -30,7 +29,6 @@ export async function clavixAccountsHarness() {
   await syncMongoAdapter(db);
   const accounts = createAccounts({
     store: createMongoAdapter(db),
-    apiKeys: createMongoApiKeys(db),
     clock: systemClock,
     hasher: scryptHasher({ cost: 10 }),
     totpKeys: [
@@ -44,17 +42,27 @@ export async function clavixAccountsHarness() {
   });
   const users = new Map<string, ClavixTenantUser>();
   const links = clavixLinksMongo(core);
+  const directory = janusDirectory(accounts);
+  // The users the machine API cannot answer for.
+  const down = new Set<string>();
 
   return {
     accounts,
     links,
     users,
+    directory,
+    down,
     resolve: clavixAccounts({
       links,
       machine: {
-        user: async (by) => ("id" in by ? (users.get(by.id) ?? null) : null),
+        user: async (by) => {
+          if (!("id" in by)) return null;
+          if (down.has(by.id)) throw new Error("the users API is down");
+          return users.get(by.id) ?? null;
+        },
       },
-      directory: janusDirectory(accounts),
+      directory,
+      log: () => undefined,
     }),
     // A user of the provider, verified and active unless said otherwise.
     person(

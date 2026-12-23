@@ -6,8 +6,7 @@ import type { MediaRequires } from "./storage.context";
 import type { FileReader } from "./storage.keys";
 
 // Who may touch /media: a member of the request's workspace (the
-// `x-storix-workspace` header), through a session. A personal API key is
-// refused until keys are bound to workspaces. The refusals are denials the
+// `x-storix-workspace` header), signed in. The refusals are denials the
 // routes' `refusal` hook words as catalogue codes (storage.refusal.ts).
 export type Access =
   | {
@@ -22,12 +21,6 @@ export type Access =
 export async function accessOf(ctx: MediaRequires): Promise<Access> {
   const viewer = ctx.viewer;
   if (!viewer) return { ok: false, denial: { code: "unauthenticated" } };
-  if (viewer.apiKeyId !== null) {
-    return {
-      ok: false,
-      denial: { code: "api_key_not_accepted", status: 401 },
-    };
-  }
   try {
     const scope = await requireMember(ctx.guard);
     return {

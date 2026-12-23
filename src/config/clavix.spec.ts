@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { memoryDpopReplayStore } from "@softistx/alxia-clavix";
 import { RedisClient } from "bun";
-import { clavixReplayStore, environmentClavixResource } from "./clavix";
+import { clavixReplayStore } from "./clavix";
 import { API, call, guardedApp, localIssuer } from "./clavix.harness";
-import { clavix } from "./env";
 
 let provider: Awaited<ReturnType<typeof localIssuer>>;
 let app: ReturnType<typeof guardedApp>;
@@ -73,7 +72,10 @@ describe("the identity provider's resource", () => {
     const bound = await provider.token();
     expect((await answer(call(`Bearer ${bound}`))).status).toBe(401);
     const unbound = await provider.token({ cnf: undefined });
-    expect((await answer(call(`Bearer ${unbound}`))).status).toBe(401);
+    expect(await answer(call(`Bearer ${unbound}`))).toMatchObject({
+      status: 401,
+      body: { reason: "dpop_binding_required" },
+    });
   });
 
   test("answers 503 when the key set cannot be read", async () => {
@@ -99,10 +101,5 @@ describe("the identity provider's resource", () => {
     expect((await answer(await proven(), guarded)).status).toBe(503);
     expect(errors).toHaveLength(1);
     down.close();
-  });
-
-  test("is absent while the environment has no settings", () => {
-    const resource = environmentClavixResource(() => null);
-    expect(resource === undefined).toBe(clavix === undefined);
   });
 });

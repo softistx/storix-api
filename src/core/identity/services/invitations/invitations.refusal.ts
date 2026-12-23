@@ -1,6 +1,6 @@
 import type { GraphQLError } from "graphql";
 import { fail, forbidden, invalidInput, unauthenticated } from "@/i18n/fail";
-import { tooShort, unavailable } from "../janus/janus.errors";
+import { unavailable } from "../janus/janus.errors";
 
 // janus-graphql's refusals as the API answers them: the code says what the
 // client can act on. janus refuses every unusable code as INVITATION_INVALID
@@ -44,17 +44,6 @@ export function invitationRefusal(error: GraphQLError): GraphQLError {
       return fail("invitations.errors.not-pending", { status: 409 });
     case "INVITATION_REFUSED":
       return forbidden();
-    case "PASSWORD_REQUIRED":
-      return fail("invitations.errors.password-required", {
-        status: 400,
-        field: "password",
-      });
-    case "PASSWORD_TOO_SHORT":
-      return tooShort(
-        typeof error.extensions["minLength"] === "number"
-          ? error.extensions["minLength"]
-          : 8,
-      );
     case "SERVICE_UNAVAILABLE":
       return unavailable();
     default:

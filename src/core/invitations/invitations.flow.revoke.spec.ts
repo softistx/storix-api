@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { PASSWORD } from "@/core/identity/identity.harness";
 import { setup } from "./invitations.flow.harness";
 
 describe("revoking and sending again", () => {
@@ -12,13 +11,15 @@ describe("revoking and sending again", () => {
 
   test("a revoked invitation cannot be accepted, nor revoked again", async () => {
     const { w, workspace, invite, accept, members } = await setup();
-    const { id, code } = await invite(w.h.email());
+    const email = w.h.email();
+    const { id, code } = await invite(email);
+    const person = await w.h.account(email);
     const revoked = await w.send(workspace.owner, REVOKE, {
       workspace: workspace.id,
       variables: { scope: workspace.id, id },
     });
     expect(revoked.data?.["revokeInvitation"]).toEqual({ status: "revoked" });
-    const refused = await accept(code, PASSWORD);
+    const refused = await accept(code, person);
     expect(w.codeOf(refused)).toBe("invitations.errors.revoked");
     const again = await w.send(workspace.owner, REVOKE, {
       workspace: workspace.id,
@@ -42,16 +43,18 @@ describe("revoking and sending again", () => {
     expect(w.h.mailsTo(email)).toHaveLength(2);
     const second = w.h.invitationCodeFor(email);
     expect(second).not.toBe(first);
-    expect(w.codeOf(await accept(first, PASSWORD))).toBe(
+    const person = await w.h.account(email);
+    expect(w.codeOf(await accept(first, person))).toBe(
       "invitations.errors.invalid",
     );
-    expect((await accept(second, PASSWORD)).errors).toBeUndefined();
+    expect((await accept(second, person)).errors).toBeUndefined();
   });
 
   test("an accepted invitation cannot be sent again", async () => {
     const { w, workspace, invite, accept } = await setup();
-    const { id, code } = await invite(w.h.email());
-    await accept(code, PASSWORD);
+    const email = w.h.email();
+    const { id, code } = await invite(email);
+    await accept(code, await w.h.account(email));
     const refused = await w.send(workspace.owner, RESEND, {
       workspace: workspace.id,
       variables: { scope: workspace.id, id },

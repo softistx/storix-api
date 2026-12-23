@@ -94,20 +94,12 @@ describe("createWorkspace", () => {
     ).toEqual([]);
   });
 
-  test("needs a session, and refuses a personal API key", async () => {
+  test("needs a session", async () => {
     const w = await world();
     const input = { name: "A", slug: w.slug() };
     const anonymous = await w.send(null, CREATE, { variables: { input } });
     expect(w.codeOf(anonymous)).toBe("auth.errors.unauthenticated");
-    const user = await w.h.account();
-    const key = await w.h.apiKey(user);
-    const keyed = await w.h.client.query(CREATE, {
-      variables: { input },
-      headers: { authorization: `Bearer ${key}` },
-    });
-    expect(keyed.errors?.[0]?.extensions?.code).toBe(
-      "auth.errors.api-key-not-accepted",
-    );
+    expect(anonymous.response.status).toBe(401);
   });
 
   test("is rate limited per address", async () => {
@@ -115,9 +107,6 @@ describe("createWorkspace", () => {
     const { harness } = await import("@/core/identity/identity.harness");
     const h = await harness({
       limits: {
-        signUp: async () => undefined,
-        signIn: async () => undefined,
-        passwordReset: async () => undefined,
         invitationSend: async () => undefined,
         invitationCode: async () => undefined,
         workspaceCreate: async (ip) => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { seedsOf } from "@softistx/alxia-i18n";
 import { migrationsOf } from "@softistx/alxia-modules";
 import { defineMigration, migrate, rollback } from "@softistx/mongo/migrations";
+import { clavixLinksBackfill } from "../core/identity/migrations/2026-12-26-clavix-links-backfill.migration";
 import { authValidationErrors } from "../core/translations/migrations/2026-11-13-auth-validation-errors.migration";
 import { texts } from "../core/translations/migrations/2026-11-13-auth-validation-errors.texts";
 import { modules } from "../modules/registry";
@@ -52,6 +53,11 @@ describe("the core migrations", () => {
     "2026-11-25-notifications-mail",
     "2026-12-24-invitations-wrong-address-errors",
   ];
+  // Added by the sign-in switch, not shipped yet.
+  const NEW_CORE = [
+    "2026-12-25-clavix-sign-in-errors",
+    "2026-12-26-clavix-links-backfill",
+  ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",
     "2026-11-21-nodes-trash-indexes",
@@ -76,6 +82,11 @@ describe("the core migrations", () => {
     expect(ids).toEqual([...ids].sort());
   });
 
+  test("the new core ids follow the shipped ones, in this order", () => {
+    const ids = migrations.map((m) => m.id);
+    expect(ids.slice(SHIPPED_CORE.length)).toEqual(NEW_CORE);
+  });
+
   test("every migration not yet shipped sorts after the last shipped id", () => {
     const after = (all: string[], shipped: string[]) =>
       all.slice(shipped.length).every((id) => id > (shipped.at(-1) ?? ""));
@@ -91,6 +102,12 @@ describe("the core migrations", () => {
         SHIPPED_WORKSPACE,
       ),
     ).toBe(true);
+  });
+
+  // Unregistered for the release that still signs people in here; the switch
+  // needs it, or nobody keeps their account.
+  test("the links backfill is registered", () => {
+    expect(migrations.map((m) => m.id)).toContain(clavixLinksBackfill.id);
   });
 
   test("assertMigrated refuses a pending migration, then passes once applied", async () => {

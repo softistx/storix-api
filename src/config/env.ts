@@ -146,18 +146,17 @@ export const env = defineEnv({
   // MAIL_FROM: the address every mail is sent from.
   MAIL_FROM: inProduction(z.email(), "noreply@storix.test"),
   ...mailEnv(production),
-  // TOTP_KEYS: the sealing keys of the accounts' TOTP secrets. Required in
-  // production; a development key stands in elsewhere.
-  TOTP_KEYS: inProduction(totpKeys, `dev:${devTotpKey}`),
-  // RATE_LIMIT_SIGN_UP, RATE_LIMIT_SIGN_IN, RATE_LIMIT_PASSWORD_RESET:
-  // "<count>/<seconds>", the attempts one client address may make of signUp,
-  // signIn (and the second-factor codes of a sign-in) and requestPasswordReset.
-  // Counted in Redis, so they apply only when REDIS_URL is set.
-  RATE_LIMIT_SIGN_UP: attempts("10/3600"),
-  RATE_LIMIT_SIGN_IN: attempts("30/900"),
-  RATE_LIMIT_PASSWORD_RESET: attempts("10/3600"),
-  // RATE_LIMIT_WORKSPACE_CREATE: the same, for createWorkspace (each one
-  // provisions a database).
+  // TOTP_KEYS: the sealing keys of the TOTP secrets janus keeps. Sign-in is the
+  // identity provider's, so nothing needs them to run: optional, kept (with the
+  // secrets) for a rollback to the embedded sign-in. An empty value is unset.
+  TOTP_KEYS: z
+    .string()
+    .transform((value) => value || undefined)
+    .pipe(totpKeys.optional())
+    .optional(),
+  // RATE_LIMIT_WORKSPACE_CREATE: "<count>/<seconds>", the createWorkspace
+  // calls one client address may make (each one provisions a database).
+  // Counted in Redis, so the limits apply only when REDIS_URL is set.
   RATE_LIMIT_WORKSPACE_CREATE: attempts("10/3600"),
   // RATE_LIMIT_INVITATION_SEND: the invitations (and resends) one person may
   // send, each a mail; counted per inviter, not per address.
@@ -215,6 +214,6 @@ export const env = defineEnv({
   ),
 });
 
-// The identity provider's CLAVIX_* settings: all set or all absent. Absent,
-// nothing verifies its tokens.
+// The identity provider's CLAVIX_* settings: all set or all absent. Required in
+// production; absent elsewhere, a request with a credential is 503.
 export const clavix = readClavixSettings(Bun.env, production);

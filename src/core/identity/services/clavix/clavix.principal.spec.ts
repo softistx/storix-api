@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ClavixPrincipal } from "@softistx/alxia-clavix";
-import { isKeyBound, personOf } from "./clavix.principal";
+import { personOf } from "./clavix.principal";
 
 const principal: ClavixPrincipal = {
   subject: "sub-1",
@@ -12,22 +12,6 @@ const principal: ClavixPrincipal = {
   roles: [],
   claims: { auth_time: 1_800_000_000, amr: ["mfa"] },
 };
-
-describe("isKeyBound", () => {
-  test("needs a key thumbprint", () => {
-    expect(isKeyBound({ claims: { cnf: { jkt: "thumbprint" } } })).toBe(true);
-  });
-
-  test.each([
-    {},
-    { cnf: null },
-    { cnf: "jkt" },
-    { cnf: {} },
-    { cnf: { jkt: "" } },
-  ])("refuses %o", (claims) => {
-    expect(isKeyBound({ claims })).toBe(false);
-  });
-});
 
 describe("personOf", () => {
   test("names the person by issuer and subject", () => {
