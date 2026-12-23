@@ -13,6 +13,7 @@ import {
   sessionOf,
 } from "@/modules/nodes/public";
 import { dropGrants } from "@/modules/shares/public";
+import { dropUsages } from "@/modules/usages/public";
 import { topsOf } from "../utils";
 import { entryOf } from "./entries.service";
 
@@ -66,6 +67,7 @@ export async function purgeTop(
     await tx.db.versions.raw.deleteMany({ fileId: { $in: ids } }, session);
     await tx.db.stars.raw.deleteMany({ nodeId: { $in: ids } }, session);
     await tx.db.recents.raw.deleteMany({ nodeId: { $in: ids } }, session);
+    await dropUsages(tx, ids);
     await dropNodeLinks(tx, core, { workspaceId, nodeIds: ids });
     await dropGrants(
       tx,

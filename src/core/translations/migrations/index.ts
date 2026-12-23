@@ -26,6 +26,7 @@ import { linkDropTexts } from "./2027-01-01-links-drop.migration";
 import { clientAppsErrorTexts } from "./2027-01-02-client-apps-errors.migration";
 import { tokensErrorTexts } from "./2027-01-03-tokens-errors.migration";
 import { publicErrorTexts } from "./2027-01-04-public-errors.migration";
+import { usagesErrorTexts } from "./2027-01-05-usages-errors.migration";
 
 // The core database's migrations, in order. The list only grows at its end; an
 // id is permanent. `db:migrate` applies them (src/scripts/db-migrate.ts).
@@ -58,4 +59,5 @@ export const translationMigrations = [
   clientAppsErrorTexts,
   tokensErrorTexts,
   publicErrorTexts,
+  usagesErrorTexts,
 ];

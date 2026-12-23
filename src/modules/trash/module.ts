@@ -17,6 +17,7 @@ export const trashModule = defineModule({
     "audit",
     "shares",
     "links",
+    "usages",
   ],
   codes,
   typeDefs: [typeDefs],

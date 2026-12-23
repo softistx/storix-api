@@ -11,7 +11,7 @@ enum ClientScope {
   SHARES_WRITE
   "Mint and end scoped tokens of folders of its app space."
   TOKENS_MINT
-  "Reserved for recording where a file is used. No operation asks for it yet."
+  "Record where it uses a file, and see its own records."
   USAGES_WRITE
 }
 

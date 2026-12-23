@@ -18,6 +18,9 @@ export const files = defineCodes("files", [
   "not-renderable",
   // 400 (field `focalPoint`): a coordinate that is not a number from 0 to 1.
   "invalid-focal",
+  // 409 (field `ids`): `trashNodes` without `force` named a file a client app
+  // uses, or a folder that holds one.
+  "in-use",
 ]);
 
 // The versions of a file (src/modules/files, `services/versions*.service.ts`).
@@ -40,6 +43,10 @@ export const invalidFocal = () =>
   fail("files.errors.invalid-focal", { status: 400, field: "focalPoint" });
 export const copyTooLarge = () =>
   fail("files.errors.copy-too-large", { status: 409 });
+// 409 (field `ids`): a file a client app uses, alone or under a folder, was to
+// be trashed without `force` (src/modules/usages).
+export const inUse = () =>
+  fail("files.errors.in-use", { status: 409, field: "ids" });
 
 export const versionNotFound = () =>
   fail("versions.errors.not-found", { status: 404, field: "versionId" });

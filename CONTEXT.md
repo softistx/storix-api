@@ -49,6 +49,7 @@ product (French is offered). Terms join this table slice by slice; the full mode
 | `Viewer` | The `Principal` of the request as the GraphQL type `Viewer` (null for a guest, that is a request with no credential). |
 | `Client app` | A machine client of the identity provider bound to one workspace (`src/core/clients`, `src/modules/client-apps`), with scopes, allowed origins and an app space. storix holds no secret of it. Disabled or revoked, it is refused on its next request; revoking is final and keeps its files. |
 | `App space` | The root folder a client app reaches, with everything below it. It belongs to the client (`spaceId`), no member's root contains it, workspace admins may read it, and it counts in the workspace quota. |
+| `File usage` | Where a client app uses a file (`src/modules/usages`, a `usages` collection in the workspace database; French: « utilisation d'un fichier »): the app's own reference (`refType`, `refId`) with a `label` and an optional `url`, one record per app, reference and file. Written only by the app (`setFileUsage`, `removeFileUsage`). While an app that is not revoked uses a file, `trashNodes` refuses it, alone or under a folder, unless `force` is true. A move keeps the record, a copy has none, a purge deletes it. Not `Usage`, which is the storage counters. |
 | `Step-up` | A fresh proof of identity for sensitive operations: a sign-in at the provider less than 10 minutes old (the token's `auth_time`). |
 
 ## Error codes
@@ -133,6 +134,7 @@ when a code lacks a message in English or French.
 | `trash.errors.not-trashed` | `restoreNodes` or `purgeNodes` named a node that is not in the trash (409). A node that went to the trash with a folder is `nodes.errors.not-found`: restore or purge the folder. |
 | `versions.errors.is-current` | `restoreFileVersion` or `deleteFileVersion` named the current version (409, field `versionId`). |
 | `files.errors.invalid-focal` | `setFocalPoint` got a coordinate that is not a number from 0 to 1 (400, field `focalPoint`). |
+| `files.errors.in-use` | `trashNodes` without `force` named a file, or a folder holding one, that a client app uses (409, field `ids`). |
 | `quotas.errors.exceeded` | The file does not fit in what the workspace has left of its quota (413). The `/media` PUT answers it from the declared length before reading the body (nothing is stored); `addFile` answers it when the recorded size does not fit (the object is deleted). |
 | `storage.errors.too-large` | An upload is larger than its kind allows (413); `params.limitMib` is the limit. |
 | `storage.errors.unsupported-type` | The content type is not one the kind accepts (`avatars`: JPEG, PNG, WebP), or the first bytes are not the declared type's (415). |
