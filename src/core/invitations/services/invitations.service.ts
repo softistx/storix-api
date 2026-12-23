@@ -1,11 +1,11 @@
 import {
   addMember,
-  everMember,
+  insertMember,
   type MemberJoinWiring,
   type MembersMongo,
   memberJoined,
 } from "../../members";
-import { isRole } from "../utils/role.utils";
+import { joinInput } from "../utils/join.utils";
 
 // An invitation that was accepted: the account that accepted it joins its
 // workspace with the invited role. This runs inside the accept, after the
@@ -23,28 +23,20 @@ export async function joinWorkspace(
   },
   wiring: MemberJoinWiring,
 ): Promise<void> {
-  if (!isRole(accepted.role)) {
-    // Unreachable: `authorize` only lets a workspace role be issued.
-    throw new Error(`invitation to ${accepted.scope}: unknown role`);
-  }
-  const member = await addMember(mongo, {
-    workspaceId: accepted.scope,
-    accountId: accepted.accountId,
-    role: accepted.role,
-    actorId: accepted.invitedBy ?? accepted.accountId,
-  });
+  const member = await addMember(mongo, joinInput(accepted));
   await memberJoined(wiring, member);
 }
 
-// Finishes an accept whose request died between the claim and the join. Only an
-// account that never had a row: a removed or departed member keeps theirs, and
-// an accepted invitation must not bring them back.
+// Finishes an accept whose request died between the claim and the join. It only
+// ever adds a row: a member keeps their role, and a removed or departed one is
+// not brought back by an accepted invitation.
 export async function resumeJoin(
   mongo: MembersMongo,
   accepted: Parameters<typeof joinWorkspace>[1],
   wiring: MemberJoinWiring,
 ): Promise<boolean> {
-  if (await everMember(mongo, accepted.scope, accepted.accountId)) return false;
-  await joinWorkspace(mongo, accepted, wiring);
+  const member = await insertMember(mongo, joinInput(accepted));
+  if (!member) return false;
+  await memberJoined(wiring, member);
   return true;
 }

@@ -49,7 +49,18 @@ One job at a time, and each new `jobs` container runs all three once at start (t
 
 ## The widget bundle
 
-storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). Build the widget on the host before `up --ui` (`bun run build` in `storix-widget`); a missing folder fails `up` (the mount never creates it empty). storix-ui must read `WIDGET_DIST_DIR` for this to serve anything (it has no such route yet).
+storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). A missing folder fails `up` (the mount never creates it empty). storix-ui must read `WIDGET_DIST_DIR` for this to serve anything (it has no such route yet).
+
+`bun deploy/deploy.ts --ui` builds the widget itself, in the sibling `storix-widget` checkout, under the same host lock:
+
+1. Unless `--no-pull`, it runs `git pull --ff-only` there, with the other checkouts.
+2. Before any image or migration, it runs `bun install --frozen-lockfile`, with the registry read token. A failed install stops the deploy: nothing is built on old `node_modules`.
+3. After `migrate`, just before `up`, it runs `bun run build`.
+4. After `up`, it recreates the `ui` container. The build deletes and recreates `dist`, so a container started before it keeps a mount of the deleted folder and answers 404 on `/widget/*`. This happens on every `--ui` deploy.
+
+If the deploy stops after the build (a failed `up`), or the build itself fails, the running UI may answer 404 on `/widget/*`. Fix the cause and run the deploy again. By hand, after a `bun run build` of your own, recreate the container: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ui up -d --force-recreate --no-deps ui`.
+
+With `WIDGET_DIST` set to another folder, the script builds nothing: you fill that folder, and you recreate the `ui` container when you replace it.
 
 ## Pulsarix widget environment
 
@@ -64,7 +75,7 @@ bun deploy/deploy.ts --dry-run          # the plan, and what the env file still 
 bun deploy/deploy.ts
 ```
 
-One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing.
+One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing, except the `ui` container with `--ui` (see "The widget bundle").
 
 The steps: check the env file (mode 600, complete), the identity provider's settings and secret files (below) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
 

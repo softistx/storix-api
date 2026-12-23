@@ -1,6 +1,6 @@
 import type { ModuleCoreHandle } from "@softistx/alxia-modules";
 import type { Membership } from "@softistx/alxia-tenancy";
-import { toObjectId, tryObjectId } from "@softistx/mongo";
+import { ConflictError, toObjectId, tryObjectId } from "@softistx/mongo";
 import type { core } from "@/config/db";
 import { forbidden, invalidInput } from "@/i18n/fail";
 import { lastOwner, memberNotFound } from "../members.errors";
@@ -60,6 +60,25 @@ export async function addMember(
     removedAt: null,
     version: existing.version,
   });
+}
+
+// Adds an account that has no row in the workspace yet; null when it has one,
+// current or ended, which is left untouched. The unique index decides, so of two
+// at once one adds and the other gets null.
+export async function insertMember(
+  mongo: MembersMongo,
+  input: Parameters<typeof addMember>[1],
+): Promise<MemberDoc | null> {
+  try {
+    return await mongo.db.members.as(input.actorId).create({
+      workspaceId: toObjectId(input.workspaceId),
+      accountId: input.accountId,
+      role: input.role,
+    });
+  } catch (error) {
+    if (error instanceof ConflictError) return null;
+    throw error;
+  }
 }
 
 // Takes a write lock on the workspace's current owners, inside a transaction:
