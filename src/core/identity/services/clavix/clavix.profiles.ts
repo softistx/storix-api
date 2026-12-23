@@ -94,10 +94,15 @@ export function clavixProfiles({
       if (kept) return kept;
       const read = Symbol();
       reading.set(subject, read);
-      const user = await machine.user({ id: subject });
-      if (reading.get(subject) !== read) return user;
-      reading.delete(subject);
-      if (user) await store.set(subject, user);
+      let user: ClavixTenantUser | null;
+      let latest = false;
+      try {
+        user = await machine.user({ id: subject });
+      } finally {
+        latest = reading.get(subject) === read;
+        if (latest) reading.delete(subject);
+      }
+      if (latest && user) await store.set(subject, user);
       return user;
     },
     forget(subject: string): Promise<void> {

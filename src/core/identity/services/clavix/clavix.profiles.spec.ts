@@ -78,6 +78,25 @@ describe("the provider's profiles", () => {
     expect(await store.get(ada.id)).toBeUndefined();
   });
 
+  test("a read that failed leaves nothing: the next one is kept", async () => {
+    let failing = true;
+    const store = memoryProfileStore();
+    const profiles = clavixProfiles({
+      machine: {
+        user: async () => {
+          if (failing) throw new Error("the provider is away");
+          return ada;
+        },
+      },
+      store,
+    });
+    await expect(profiles.user(ada.id)).rejects.toThrow("the provider is away");
+    failing = false;
+
+    expect(await profiles.user(ada.id)).toEqual(ada);
+    expect(await store.get(ada.id)).toEqual(ada);
+  });
+
   test("a person the provider does not know is asked for again", async () => {
     const { profiles, asked } = counted();
 
