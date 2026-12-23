@@ -31,6 +31,10 @@ import { refusalError, refusalHeaders } from "./refusal";
 // webhook, which checks its own signature. A credential sent to them is not
 // read, so the provider or a store being down does not fail them.
 const anonymousPaths = new Set(["/health", "/ready", CLAVIX_WEBHOOK_PATH]);
+// Nothing under /public reads a session, a client credential or a cookie: a
+// scoped token is all a request there has (plan §3.7).
+const isAnonymous = (path: string) =>
+  anonymousPaths.has(path) || path.startsWith("/public/");
 
 // The base: what every resolver reads, decorated or derived here: `env` and
 // `requestId`, the request's language (`language`, `t`: src/i18n), the
@@ -69,7 +73,7 @@ export function createBase(identity: Identity, limits: Limits) {
     // A client app (a machine token) is never a viewer: it has its own access.
     let client: ClientAccess | null = null;
     try {
-      if (!anonymousPaths.has(new URL(request.url).pathname)) {
+      if (!isAnonymous(new URL(request.url).pathname)) {
         const caller = await identity.client(request);
         if (caller) {
           client = await clientAccessOf(request, caller, { limits, tenancy });

@@ -111,6 +111,9 @@ when a code lacks a message in English or French.
 | `tokens.errors.outside-folder` | The node or the token's folder is not live, or the node is outside the folder (403). |
 | `tokens.errors.client-inactive` | The app that minted the token is disabled, revoked or no longer holds `TOKENS_MINT` (403). |
 | `tokens.errors.unavailable` | The token store does not answer: no token is minted or honoured (503). |
+| `public.errors.persisted-only` | `/public/graphql` received an ad-hoc query or an operation id it does not know (400). |
+| `public.errors.unsupported-type` | The scoped token does not accept files of this type (415). |
+| `public.errors.limit-reached` | The upload or the file would pass the scoped token's file or byte limit (409). |
 | `notifications.errors.push-unavailable` | This server has no Web Push key pair (503). |
 | `notifications.errors.invalid-subscription` | What `subscribePush` was given is not a push subscription of a browser's push service: not https, an unknown host, or malformed keys (400, field `subscription`). |
 | `nodes.errors.not-found` | No node with this id in the caller's tree: unknown, malformed, of another workspace or another member's are never told apart (404). |

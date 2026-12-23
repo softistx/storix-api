@@ -1,0 +1,16 @@
+query widgetSession {
+  widgetSession {
+    mode
+    folder {
+      id
+      name
+      parentId
+      createdAt
+      updatedAt
+    }
+    accept
+    maxBytes
+    maxFiles
+    expiresAt
+  }
+}

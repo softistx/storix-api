@@ -1,0 +1,34 @@
+query publicSearch(
+  $query: String!
+  $folderId: ID
+  $first: Int! = 20
+  $after: String
+) {
+  publicSearch(
+    query: $query
+    folderId: $folderId
+    first: $first
+    after: $after
+  ) {
+    nodes {
+      __typename
+      id
+      name
+      parentId
+      createdAt
+      updatedAt
+      ... on PublicFile {
+        key
+        mimeType
+        size
+        family
+        status
+        hasPreviews
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}

@@ -108,7 +108,7 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `notifications` | modules | the notices of sharing and quota events, their preferences and Web Push |
 | `usages` | modules | where a consumer uses a file (ported from a media library's `media.usage`) |
 | `client-apps` | modules | the admin operations that bind a machine client of the identity provider to a workspace, its scopes, origins and app space, and the scoped tokens a client mints for the widget (§3.7, Redis); the binding and the access rules are `src/core/clients` |
-| `public` | modules | `/public/graphql` (persisted operations) and `/public/media`, CORS, origins |
+| `public-surface` | modules | `/public/graphql` (persisted operations) and `/public/media`, CORS, the per-token limits (`tokenUploads`) |
 
 ### 3.3 Data model
 
@@ -276,6 +276,15 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   reads the binding again after writing its record, so one racing a revocation does not survive.
 - **Redis down**: minting, revoking one token and resolving answer
   `tokens.errors.unavailable` (503); no token is ever let through.
+- **The token's limits** are enforced by the public surface, per token: `tokenUploads` (in the
+  workspace's database, keyed by the token's hash, expiring with it) holds the keys the token
+  uploaded and what it recorded. Only that token may record a key, once. `accept`, `maxFiles`
+  and `maxBytes` are checked at upload and claimed by one conditional write in the transaction
+  that records the file. `maxFiles` counts files, not folders. Requests are rate-limited per
+  client address and per token, and refused without Redis.
+- **CORS**: a preflight carries no token, so it is answered for an origin that an enabled client
+  app lists (cached 10 s); the request is then checked against its own token's origin. Never `*`,
+  never credentials.
 - **The browser never sees the machine token.** The widget takes `getToken()`, a function the host
   page implements by calling its own server, which calls `mintAccessToken`.
 
@@ -430,9 +439,11 @@ mintAccessToken(input): AccessToken!   revokeAccessToken(token)    # clients onl
 errorCatalogue(language): ErrorCatalogue!
 ```
 
-`/public/graphql` (scoped token, CORS) accepts **persisted operations only**, named by id: `widgetSession` (mode, folder, limits, expiry), `publicNodes`,
+`/public/graphql` (scoped token, CORS) accepts **persisted operations only**, named by id (`{ id, variables }`): `widgetSession` (mode, folder, limits, expiry), `publicNodes`,
 `publicFolders`, `publicNodePath`, `publicSearch`, `publicAddFile`, `publicCreateFolder`,
-`publicStorage`. `/public/media` mounts the same `files` kind behind the token middleware.
+`publicStorage` (the token's own usage, never the workspace's quota). `/public/media` mounts the
+same `files` kind behind the token middleware. Its schema is `schema.public.graphql`, apart from
+the API's: no owner, member or workspace field, nothing above the token's folder.
 
 `Node` is an interface (`Folder`, `File`); `File` carries `key`, `mimeType`, `size`, `family`,
 `tags`, `aiTags`, `focalPoint`, `renditions`, `rendition(preset)`, `status`, `versions`,
@@ -467,8 +478,8 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 | `quotas` | `exceeded` |
 | `ai` | `disabled`, `budget-exceeded` |
 | `client-apps` | `not-bound`, `forbidden`, `not-found`, `conflict`, `already-bound`, `limit`, `origin` |
-| `tokens` | `invalid`, `expired`, `origin-not-allowed`, `out-of-scope`, `mode-denied` |
-| `public` | `persisted-only`, `unsupported-media` |
+| `tokens` | `invalid`, `origin`, `mode`, `outside-folder`, `client-inactive`, `unavailable` |
+| `public` | `persisted-only`, `unsupported-type`, `limit-reached` |
 
 ### 3.14 Background jobs (worker)
 
@@ -543,9 +554,10 @@ const source = createStorixSource({
 ```
 
 - Options: `baseUrl`, `getToken` (called at start and again shortly before `expiresAt`, and
-  once after a `tokens.errors.expired`), `locale`, `fetch` (for tests).
+  once after a `tokens.errors.invalid`), `locale`, `fetch` (for tests).
 - Implements, by the token's mode: `list`, `listFolders`, `getThumbnailUrl`, `getPreviewUrl`
-  (blob URLs made from authorised `fetch`es, revoked when evicted), `getUsage`, `listRecent`;
+  (blob URLs made from authorised `fetch`es, revoked when evicted), `getUsage` (the token's own
+  usage), `listRecent` (`publicNodes` sorted by date: the folder's latest files);
   with `UPLOAD` also `upload` (with progress and `status: 'processing'`) and `createFolder`.
   No `rename`, `move`, `remove`: a scoped token cannot, so material hides those actions.
 - Items are `FileSourceItem`s whose `id` is the storix node id; `storixRef(item)` gives
@@ -724,7 +736,7 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 | U21 | `feat(client-apps): the client apps tab` | S15e, "Open folder" on an app space | captures; step-up; no secret field | U5, A27 |
 | U22 | `feat(audit): the audit tab` | S15f | captures; filters in the URL; CSV export | U5, A6 |
 | U23 | `feat(widget): serve the widget files` | `/widget/v1/*` from `WIDGET_DIST_DIR` | traversal specs; cache headers; 404 when unset in production | U0, W0 |
-| W1 | `feat(source): the storix file source` | `createStorixSource` (§5.1), token refresh, blob-URL cache, `storixRef` | unit tests against a stub of `/public`; an expired token is renewed once, then surfaces `tokens.errors.expired` | W0, A29 |
+| W1 | `feat(source): the storix file source` | `createStorixSource` (§5.1), token refresh, blob-URL cache, `storixRef` | unit tests against a stub of `/public`; an expired token is renewed once, then surfaces `tokens.errors.invalid` | W0, A29 |
 | W2 | `feat(widget): the picker` | `pick()`, config, events, locales, theme seed; `FilePickerDialog` in the shadow root | host-fixture test picks a file; captures at 360 and 1440, light and dark; the leak test stays green | W1, UP-10 |
 | W3 | `feat(widget): the inline manager and the drop zone` | `mount()` in `manager` and `dropzone` modes with uploads | upload in the fixture ends with `storix:upload`; refusals worded | W2 |
 | W4 | `docs(widget): integration guide` | README (script, npm, `/source`, the token endpoint, CSP), `docs/troubleshooting.md` | the documentation-auditor reports ok | W3 |

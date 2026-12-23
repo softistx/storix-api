@@ -27,7 +27,8 @@
 #   hostname is covered by the proxied `*.softistx.com` wildcard: this file adds
 #   Traefik router labels and never a DNS record.
 # - One public hostname, UI_HOSTNAME. The API's router takes `/public/` on it
-#   (the public share links); the rest of the host is the UI's (profile `ui`).
+#   (the public surface consumers' pages call with a scoped token); the rest of
+#   the host is the UI's (profile `ui`).
 #   The authenticated /graphql and /media have no router: the UI's server reaches
 #   them by container name. SeaweedFS has none either: the API streams files.
 # - TRUSTED_PROXIES=172.16.0.0/12 (the docker range) makes the API read the
@@ -535,7 +536,7 @@ services:
       start_interval: 2s
     labels:
       - traefik.enable=true
-      # Only the public share links are routed (priority above the UI's
+      # Only the public surface is routed (priority above the UI's
       # catch-all); /graphql and /media are reached by the UI's server, by
       # container name.
       - traefik.http.routers.${STACK_PREFIX:+${STACK_PREFIX}-}storix-api.rule=Host(`${UI_HOSTNAME:?}`) && PathPrefix(`/public/`)

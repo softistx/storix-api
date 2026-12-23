@@ -26,6 +26,7 @@ export async function listNodes(mongo: NodesMongo, input: ListInput) {
   const tags = [...new Set(filter.tags ?? [])];
   const name = filter.name?.trim() ?? "";
   const base = filterOf(parent._id, families, tags, name);
+  if (input.foldersOnly) base.push({ type: "FOLDER" });
   const order = orderOf(by, direction);
   const scope = JSON.stringify([
     parent.id,
@@ -34,6 +35,8 @@ export async function listNodes(mongo: NodesMongo, input: ListInput) {
     families.toSorted(),
     tags.toSorted(),
     name,
+    // Added only when set, so the cursors of other listings keep their scope.
+    ...(input.foldersOnly ? ["folders"] : []),
   ]);
   return pageNodes((query) => mongo.db.nodes.findMany(query), {
     base,

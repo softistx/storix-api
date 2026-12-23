@@ -11,6 +11,8 @@ const limits: Limits = {
   workspaceCreate: pass,
   invitationSend: pass,
   invitationCode: pass,
+  publicAddress: async () => undefined,
+  publicToken: async () => undefined,
   clientRequest: async (clientId) => {
     counted.push(clientId);
     if (throttled.has(clientId)) throw rateLimited(30);

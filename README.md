@@ -237,6 +237,13 @@ A folder's link of mode `DROP` receives files instead: the visitor cannot list o
 `PUT /link-media/files`, then records them with `addDroppedFile(token, key, name)`. See
 [docs/development.md](docs/development.md#drop-links).
 
+### Public surface
+
+A consumer's page calls storix from its own origin with a scoped token its server minted
+(`mintAccessToken`), as `Authorization: Bearer stxt_…`: registered operations at `POST /public/graphql`
+(`{ "id": "publicNodes", "variables": {} }`) and file bytes at `/public/media/files`. See
+[docs/development.md](docs/development.md#public-surface-public).
+
 ### Orphan sweep
 
 Details: [docs/development.md](docs/development.md#orphan-sweep-storagesweep), failures: [docs/troubleshooting.md](docs/troubleshooting.md). Run one sweep at a time (for example `flock -n /tmp/storix-sweep.lock bun run storage:sweep` hourly from cron).

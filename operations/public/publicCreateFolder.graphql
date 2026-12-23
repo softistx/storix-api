@@ -1,0 +1,10 @@
+mutation publicCreateFolder($name: String!, $parentId: ID) {
+  publicCreateFolder(name: $name, parentId: $parentId) {
+    __typename
+    id
+    name
+    parentId
+    createdAt
+    updatedAt
+  }
+}

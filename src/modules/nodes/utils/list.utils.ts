@@ -26,6 +26,7 @@ export interface ListInput {
     | undefined;
   first: number;
   after?: string | null | undefined;
+  foldersOnly?: boolean | undefined;
 }
 
 // What a listing is ordered by, folders first whatever the direction, then the

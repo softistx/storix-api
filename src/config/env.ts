@@ -170,6 +170,10 @@ export const env = defineEnv({
   // RATE_LIMIT_CLIENT_REQUEST: the requests one machine client may make; counted
   // per client id.
   RATE_LIMIT_CLIENT_REQUEST: attempts("600/60"),
+  // RATE_LIMIT_PUBLIC_ADDRESS and RATE_LIMIT_PUBLIC_TOKEN: the /public requests
+  // one client address, and one scoped token, may make.
+  RATE_LIMIT_PUBLIC_ADDRESS: attempts("600/60"),
+  RATE_LIMIT_PUBLIC_TOKEN: attempts("300/60"),
   // AUDIT_IP_KEY: the key the audit log hashes client addresses with (HMAC-
   // SHA256): at least 32 characters. Required in production; a development
   // key stands in elsewhere. Changing it starts a new series of hashes.

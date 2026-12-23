@@ -24,6 +24,7 @@
     "worker": "NODE_ENV=development bun --watch src/worker.ts",
     "start:worker": "NODE_ENV=production bun dist/worker.js",
     "schema:print": "bun src/scripts/schema-print.ts",
+    "schema:public:print": "bun src/scripts/public-schema-print.ts",
     "test": "bun test --timeout=15000",
     "test:affected": "bun src/scripts/affected-tests.ts",
     "typecheck": "bun check",
@@ -33,8 +34,8 @@
     "context:check": "bun src/scripts/context-codes-check.ts",
     "deps:check": "bun src/scripts/janus-imports-check.ts",
     "check:ci": "biome ci && bun run context:check && bun run deps:check",
-    "verify": "bun run generate && bun run schema:print --check && bun run check:ci && bun run typecheck && bun run test && bun run build",
-    "verify:pr": "bun run generate && bun run schema:print --check && bun run check:ci && bun run typecheck && bun run test:affected origin/develop && bun run build"
+    "verify": "bun run generate && bun run schema:print --check && bun run schema:public:print --check && bun run check:ci && bun run typecheck && bun run test && bun run build",
+    "verify:pr": "bun run generate && bun run schema:print --check && bun run schema:public:print --check && bun run check:ci && bun run typecheck && bun run test:affected origin/develop && bun run build"
   },
   "dependencies": {
     "@graphql-tools/merge": "^10.0.11",
@@ -46,6 +47,7 @@
     "@softistx/alxia": "^0.29.2",
     "@softistx/alxia-access": "^0.3.1",
     "@softistx/alxia-clavix": "^0.15.0",
+    "@softistx/alxia-cors": "^0.4.2",
     "@softistx/alxia-env": "^0.6.1",
     "@softistx/alxia-graphql": "^0.21.2",
     "@softistx/alxia-i18n": "^0.7.2",

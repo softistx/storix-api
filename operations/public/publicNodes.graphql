@@ -1,0 +1,29 @@
+query publicNodes(
+  $folderId: ID
+  $sort: PublicNodeSort
+  $first: Int! = 50
+  $after: String
+) {
+  publicNodes(folderId: $folderId, sort: $sort, first: $first, after: $after) {
+    nodes {
+      __typename
+      id
+      name
+      parentId
+      createdAt
+      updatedAt
+      ... on PublicFile {
+        key
+        mimeType
+        size
+        family
+        status
+        hasPreviews
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}

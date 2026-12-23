@@ -1,0 +1,8 @@
+query publicStorage {
+  publicStorage {
+    usedFiles
+    usedBytes
+    maxFiles
+    maxBytes
+  }
+}

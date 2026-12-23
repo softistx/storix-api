@@ -10,4 +10,4 @@ export {
   type TokenDeps,
   type TokenStore,
 } from "./services";
-export type { TokenMode } from "./tokens.rules";
+export { TOKEN_PREFIX, type TokenMode } from "./tokens.rules";
