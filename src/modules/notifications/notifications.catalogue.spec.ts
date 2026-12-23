@@ -9,9 +9,9 @@ describe("the notice catalogue", () => {
     }
   });
 
-  test("the types that name people and files are sensitive", () => {
-    expect(catalogue.types.share.sensitive).toBe(true);
-    expect(catalogue.types["role-changed"].sensitive).toBe(true);
-    expect(catalogue.types.quota.sensitive).toBeUndefined();
+  test("no type is sensitive, so the user's choice of previews applies to each", () => {
+    for (const type of noticeTypes) {
+      expect(catalogue.types[type]).not.toHaveProperty("sensitive");
+    }
   });
 });

@@ -68,7 +68,7 @@ type NotificationPreference {
 type NotificationPreferences {
   "One row per type and channel."
   preferences: [NotificationPreference!]!
-  "Whether a push of a sensitive notice (a share, a role change) may show names on a locked screen. Off by default."
+  "Whether a push may show its text (names of people, files and workspaces) on a locked screen, and a mail its details beside the subject and the link. Off by default."
   showPreviews: Boolean!
   push: PushAvailability!
 }

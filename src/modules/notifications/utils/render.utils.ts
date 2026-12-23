@@ -51,9 +51,10 @@ export function hrefOf(notice: Pick<Notice, "type" | "data">): string {
   return `/shared?${query}`;
 }
 
-// What a channel shows. A push whose preview is off (a sensitive type, or the
-// user's choice) shows a generic title: no name of a person, a file or a
-// workspace reaches a locked screen.
+// What a channel shows. A push whose preview is off (the default) shows a
+// generic title: no name of a person, a file or a workspace reaches a locked
+// screen. A mail always has its subject; @softistx/notify adds the link, and
+// drops the body while previews are off.
 export function renderNotice(
   notice: Notice,
   { locale, channel, preview }: RenderContext,
