@@ -45,6 +45,27 @@ describe("mailProblems", () => {
     );
   });
 
+  test("a backup alert needs the key file with smtp too, only with --backup", () => {
+    const smtp = {
+      MAIL_URL: "smtp://u:p@bumail:587",
+      BACKUP_ALERT_TO: "ops@x.test",
+    };
+    expect(mailProblems(smtp, none)).toEqual([]);
+    expect(mailProblems(smtp, none, true)).toEqual([
+      "MAIL_API_KEY_FILE is required for the backup alert (BACKUP_ALERT_TO) (e.g. ./secrets/mail_api_key)",
+    ]);
+    const keyed = { ...smtp, MAIL_API_KEY_FILE: "./secrets/key" };
+    expect(mailProblems(keyed, none, true)[0]).toContain("is missing");
+    expect(mailProblems(keyed, { ...ok, uid: 1000 }, true)).toEqual([]);
+    expect(mailProblems({ ...keyed, BACKUP_ALERT_TO: "" }, none, true)).toEqual(
+      [],
+    );
+    // An unset MAIL_URL is still reported beside the key.
+    expect(
+      mailProblems({ BACKUP_ALERT_TO: "ops@x.test" }, none, true),
+    ).toHaveLength(2);
+  });
+
   test("the key file is resolved from deploy/", () => {
     expect(mailKeyPath({}, "/d")).toBeUndefined();
     expect(mailKeyPath({ MAIL_API_KEY_FILE: "k/key" }, "/d")).toBe("/d/k/key");

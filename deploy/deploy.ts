@@ -47,7 +47,7 @@ import {
   uiContext,
   underHostLock,
 } from "./lib";
-import { mailKeyPath, mailProblems, mailTransportOf } from "./mail";
+import { mailKeyPath, mailProblems, needsMailKey } from "./mail";
 import {
   BACKUP_OFF_LINE,
   deploySteps,
@@ -57,12 +57,11 @@ import {
 } from "./plan";
 
 // The bumail service key file, found or not (its content is never read here).
-function mailKeyFile(values: Record<string, string>) {
-  // Only the api transport has a key file: with smtp it is not looked at.
-  const path =
-    mailTransportOf(values) === "api"
-      ? mailKeyPath(values, DEPLOY_DIR)
-      : undefined;
+function mailKeyFile(values: Record<string, string>, backup: boolean) {
+  // Read by the api transport and by the backup alert: otherwise not looked at.
+  const path = needsMailKey(values, backup)
+    ? mailKeyPath(values, DEPLOY_DIR)
+    : undefined;
   return path !== undefined && existsSync(path)
     ? (({ mode, uid }) => ({ exists: true, mode: mode & 0o777, uid }))(
         statSync(path),
@@ -81,7 +80,7 @@ function secretStat(path: string): SecretStat | undefined {
 function settingProblems(values: Record<string, string>, backup: boolean) {
   return [
     ...envProblems(values, { backup }),
-    ...mailProblems(values, mailKeyFile(values)),
+    ...mailProblems(values, mailKeyFile(values, backup), backup),
     ...clavixProblems(values, DEPLOY_DIR, secretStat),
   ];
 }

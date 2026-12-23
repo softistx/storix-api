@@ -158,6 +158,21 @@ describe("deploy.ts --dry-run", () => {
     expect(existsSync(calls)).toBe(false);
   });
 
+  test("a backup alert needs the bumail key file, whatever the transport", async () => {
+    const env = join(root, "alert.env");
+    writeFileSync(
+      env,
+      `${await Bun.file(backupFile).text()}\nBACKUP_ALERT_TO=ops@x.test\nMAIL_API_KEY_FILE=${join(root, "no_key")}\n`,
+    );
+    const { code, out } = await run(["--dry-run", "--backup", "--env", env]);
+    expect(code).toBe(1);
+    expect(out).toContain("no_key is missing");
+    // Without --backup there is no alert, so no key to ask for.
+    const off = await run(["--dry-run", "--env", env]);
+    expect(off.out).not.toContain("no_key");
+    expect(existsSync(calls)).toBe(false);
+  });
+
   test("the unfilled example exits 1 and lists what the real run would stop on", async () => {
     const { code, out } = await run([
       "--dry-run",

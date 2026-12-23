@@ -31,18 +31,27 @@ describe("backupProblems", () => {
     expect(problems.join()).toContain("BACKUP_S3_BUCKET");
     expect(problems.join()).toContain("BACKUP_S3_SECRET_KEY");
   });
-  test("BACKUP_ALERT_TO needs an smtp MAIL_URL", () => {
-    expect(backupProblems({ ...ok, BACKUP_ALERT_TO: "ops@x.test" })).toEqual([
-      "BACKUP_ALERT_TO mails over SMTP: set MAIL_URL (smtp:// or smtps://)",
+  test("BACKUP_ALERT_TO is one address and needs no MAIL_URL", () => {
+    expect(backupProblems({ ...ok, BACKUP_ALERT_TO: "ops@x.test" })).toEqual(
+      [],
+    );
+    for (const BACKUP_ALERT_TO of ["CHANGE_ME", "a@x.test,b@x.test", "a b@x"])
+      expect(backupProblems({ ...ok, BACKUP_ALERT_TO })).toEqual([
+        "BACKUP_ALERT_TO must be one e-mail address",
+      ]);
+    expect(backupProblems({ ...ok, BACKUP_ALERT_TO: "" })).toEqual([]);
+  });
+  test("an alert needs BUMAIL_URL, when set, to be an http(s) URL", () => {
+    const alert = { ...ok, BACKUP_ALERT_TO: "ops@x.test" };
+    expect(backupProblems({ ...alert, BUMAIL_URL: "bumail-app" })).toEqual([
+      "BUMAIL_URL must be an http:// or https:// URL",
     ]);
     expect(
       backupProblems({
-        ...ok,
-        BACKUP_ALERT_TO: "ops@x.test",
-        MAIL_URL: "smtp://u:p@bumail:587",
+        ...alert,
+        BUMAIL_URL: "http://bumail-app:8090/graphql",
       }),
     ).toEqual([]);
-    expect(backupProblems({ ...ok, BACKUP_ALERT_TO: "" })).toEqual([]);
   });
   test("MONGO_BACKUP_PASSWORD is required and must be URL safe", () => {
     const { MONGO_BACKUP_PASSWORD: _, ...without } = ok;

@@ -49,12 +49,13 @@ describe("docker-compose.yaml", () => {
       expect(service.ports, `${name} publishes a port`).toBeUndefined();
   });
 
-  test("the data services are on the stack network only; only api and ui join the external proxy network, only api and worker bumail's", () => {
+  test("the data services are on the stack network only; only api and ui join the external proxy network, only api, worker and backup bumail's", () => {
     expect(compose.networks["proxy"]?.external).toBe(true);
     expect(compose.networks["bumail-internal"]?.external).toBe(true);
     expect(compose.networks["internal"]?.external).toBeUndefined();
     const extra: Record<string, string[]> = {
       api: ["bumail-internal", "proxy"],
+      backup: ["bumail-internal"],
       ui: ["proxy"],
       worker: ["bumail-internal"],
     };
@@ -71,13 +72,18 @@ describe("docker-compose.yaml", () => {
     );
     expect(apiEnv["BUMAIL_API_KEY_FILE"]).toBe("/run/secrets/mail_api_key");
     expect(composeText).not.toMatch(/bumail_[A-Za-z0-9]/);
-    for (const name of ["api", "worker"])
+    for (const name of ["api", "worker", "backup"])
       expect(compose.services[name]?.secrets, name).toContain("mail_api_key");
     for (const name of ["jobs", "migrate", "ui"])
       expect(compose.services[name]?.secrets, name).not.toContain(
         "mail_api_key",
       );
-    // MAIL_URL only serves the smtp fallback (and the backup alert): never required.
+    // The backup alert uses the Mail API only: the same key file, no SMTP.
+    const backup = compose.services["backup"]?.environment ?? {};
+    expect(backup["BUMAIL_URL"]).toBe(apiEnv["BUMAIL_URL"]);
+    expect(backup["BUMAIL_API_KEY_FILE"]).toBe("/run/secrets/mail_api_key");
+    expect(backup["MAIL_URL"]).toBeUndefined();
+    // MAIL_URL only serves the smtp transport: never required.
     expect(composeText).not.toContain(v("MAIL_URL:?"));
   });
 
