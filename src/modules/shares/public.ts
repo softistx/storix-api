@@ -17,7 +17,9 @@ export {
   grantedNodeIds,
   grantsOnNode,
   grantsOnNodes,
+  nodeToShare,
   roleOn,
   rolesOn,
 } from "./services";
+export { ownerOnly } from "./shares.errors";
 export { grantView } from "./utils";

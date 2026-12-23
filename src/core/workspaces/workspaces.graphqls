@@ -7,13 +7,14 @@ type Workspace {
   "The caller's role in it."
   myRole: WorkspaceRole!
   createdAt: DateTime!
-  "What an administrator tunes: the trash's and the versions' retention."
+  "What an administrator tunes: the retention of the trash and of versions, and the share link policy."
   settings: WorkspaceSettings!
 }
 
 """
 The workspace's settings. The retention job (`bun run retention`) applies the
-three of them.
+trash's and the versions'; the link ones are checked when a share link is
+made, changed or re-issued, and change no existing link by themselves.
 """
 type WorkspaceSettings {
   "Days a trashed item stays in the trash before it is purged; 30 by default."
@@ -22,6 +23,10 @@ type WorkspaceSettings {
   versionsMax: Int!
   "Days a version is kept; 90 by default. A file's current version is never dropped."
   versionsDays: Int!
+  "Furthest a share link's expiry may be set, in days; 365 by default."
+  linkMaxDays: Int!
+  "Whether a share link needs a password; false by default."
+  linkPasswordRequired: Boolean!
 }
 
 "The settings to change; the ones left out keep their value."
@@ -29,6 +34,8 @@ input WorkspaceSettingsInput {
   trashDays: Int @constraint(min: 1, max: 3650)
   versionsMax: Int @constraint(min: 1, max: 1000)
   versionsDays: Int @constraint(min: 1, max: 3650)
+  linkMaxDays: Int @constraint(min: 1, max: 3650)
+  linkPasswordRequired: Boolean
 }
 
 input CreateWorkspaceInput {

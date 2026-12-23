@@ -1,7 +1,7 @@
 // The nodes surface: the module, and what the `files` module records a file
 // with. Everything else in this folder is private.
 
-export { ownerOf } from "./data-loaders";
+export { ownerOf, rolesLoadersOf } from "./data-loaders";
 export type { NodeDoc, NodeState, NodesMongo } from "./models";
 export { nodesMongo } from "./models";
 export { nodesModule, nodesOnHandover, nodesOnJoin } from "./module";
@@ -46,5 +46,6 @@ export {
   type FolderNode,
   fileView,
   nodeView,
+  roleNodeOf,
   sessionOf,
 } from "./utils";

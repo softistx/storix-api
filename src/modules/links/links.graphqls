@@ -1,0 +1,137 @@
+"What a share link lets its holder do: `VIEW`, to preview and download."
+enum ShareLinkMode {
+  VIEW
+}
+
+"`REVOKED` is final; an `EXPIRED` link opens again when its expiry is moved."
+enum ShareLinkStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+"""
+A link that opens a folder or a file to whoever holds its token. The token is
+answered once, when the link is made or re-issued, and can never be read back.
+"""
+type ShareLink {
+  id: ID!
+  nodeId: ID!
+  "Null when the caller cannot read the node any more (an administrator always sees it)."
+  nodeName: String
+  mode: ShareLinkMode!
+  status: ShareLinkStatus!
+  "A note of the team's own, never shown to the holder."
+  label: String
+  "The last 4 characters of the token."
+  hint: String!
+  hasPassword: Boolean!
+  expiresAt: DateTime!
+  revokedAt: DateTime
+  maxDownloads: Int
+  downloads: Int!
+  lastUsedAt: DateTime
+  "The account id of whoever made it."
+  createdBy: String!
+  createdAt: DateTime!
+}
+
+"A link and its token. No other answer carries a token."
+type ShareLinkCreated {
+  link: ShareLink!
+  "The link's address ends in `/s/<token>`. Shown once."
+  token: String!
+}
+
+"A page of share links."
+type ShareLinkPage {
+  links: [ShareLink!]!
+  pageInfo: PageInfo!
+}
+
+input CreateShareLinkInput {
+  nodeId: ID!
+  mode: ShareLinkMode! = VIEW
+  "7 days from now when left out; at most the workspace's `linkMaxDays`."
+  expiresAt: DateTime
+  password: String @constraint(minLength: 8, maxLength: 200)
+  maxDownloads: Int @constraint(min: 1, max: 1000000)
+  label: String @constraint(maxLength: 100)
+}
+
+"""
+What to change; a field left out keeps its value. `password`, `maxDownloads`
+and `label` are removed by `null`; `expiresAt` cannot be `null`.
+"""
+input UpdateShareLinkInput {
+  expiresAt: DateTime
+  password: String @constraint(minLength: 8, maxLength: 200)
+  maxDownloads: Int @constraint(min: 1, max: 1000000)
+  label: String @constraint(maxLength: 100)
+}
+
+extend interface Node {
+  """
+  The share links of this node that are not revoked, newest first. Empty unless
+  the caller owns the node or edits it.
+  """
+  links: [ShareLink!]!
+}
+
+extend type Folder {
+  """
+  The share links of this node that are not revoked, newest first. Empty unless
+  the caller owns the node or edits it.
+  """
+  links: [ShareLink!]!
+}
+
+extend type File {
+  """
+  The share links of this node that are not revoked, newest first. Empty unless
+  the caller owns the node or edits it.
+  """
+  links: [ShareLink!]!
+}
+
+extend type Query {
+  """
+  The share links the caller manages, newest first, revoked ones included: those
+  they made or re-issued and those on the nodes of their own tree; an OWNER or
+  an ADMIN lists every link of the workspace. Needs `nodes:read`. 400
+  `validation.errors.invalid-cursor` (field `after`).
+  """
+  shareLinks(
+    first: Int! = 50 @constraint(min: 1, max: 100)
+    after: String @constraint(maxLength: 500)
+  ): ShareLinkPage!
+}
+
+extend type Mutation {
+  """
+  Makes a share link of a node the caller owns or edits. Needs `nodes:manage`.
+  404 `shares.errors.not-found`; 403 `shares.errors.owner-only`; 400
+  `links.errors.policy` (field `expiresAt` or `password`); 400
+  `validation.errors.invalid-input` for an expiry that is not ahead.
+  """
+  createShareLink(input: CreateShareLinkInput!): ShareLinkCreated!
+  """
+  Changes a link of a node the caller owns or edits. Needs `nodes:manage`. 404
+  `links.errors.not-found` (a revoked link too); 404 `shares.errors.not-found`
+  (a trashed node); 403 `shares.errors.owner-only`; 400 `links.errors.policy`;
+  400 `validation.errors.invalid-input` for an expiry that is null or not ahead.
+  """
+  updateShareLink(id: ID!, input: UpdateShareLinkInput!): ShareLink!
+  """
+  Gives a link a new token; the previous one stops opening it at once. Refused
+  as `updateShareLink` is. Needs `nodes:manage`.
+  """
+  reissueShareLink(id: ID!): ShareLinkCreated!
+  """
+  Ends a link for good: whoever made it, the node's owner and editors, and an
+  OWNER or an ADMIN of the workspace. Revoking a revoked link answers it.
+  Needs `nodes:manage`. 404 `links.errors.not-found`; 403
+  `shares.errors.owner-only` (a viewer of the node).
+  """
+  revokeShareLink(id: ID!): ShareLink!
+}

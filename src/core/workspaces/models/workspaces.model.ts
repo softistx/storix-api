@@ -29,17 +29,22 @@ export const usageSchema = z.object({
 // What an administrator tunes (plan §3.3): how long the trash keeps what it
 // holds (`trashDays`) and how many versions a file keeps (`versionsMax`) and
 // for how long (`versionsDays`). The retention job (`bun run retention`)
-// applies them; the link and AI settings join with the slices that use them.
+// applies them. A share link lasts `linkMaxDays` at most and needs a password
+// when `linkPasswordRequired`; the AI settings join with their slice.
 export const DEFAULT_SETTINGS = {
   trashDays: 30,
   versionsMax: 20,
   versionsDays: 90,
+  linkMaxDays: 365,
+  linkPasswordRequired: false,
 } as const;
 
 export const settingsSchema = z.object({
   trashDays: z.number().int().min(1).max(3650).default(30),
   versionsMax: z.number().int().min(1).max(1000).default(20),
   versionsDays: z.number().int().min(1).max(3650).default(90),
+  linkMaxDays: z.number().int().min(1).max(3650).default(365),
+  linkPasswordRequired: z.boolean().default(false),
 });
 
 export const workspaces = defineCollection({
