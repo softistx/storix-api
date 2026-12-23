@@ -9,5 +9,5 @@ generated
 
 # The bumail service key of deploy/ (docs/deployment.md, "Mail"): never committed.
 deploy/secrets/
-# Provisioned on the host by the pulsarix session (widget project key)
+# Provisioned on the host (the feedback widget's project key)
 deploy/pulsarix.env

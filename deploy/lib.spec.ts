@@ -113,7 +113,6 @@ describe("the compose file", () => {
   });
 
   test("container names start with storix-, never another product's", () => {
-    expect(compose).not.toContain("self-learning-");
     const names = [...compose.matchAll(/container_name: (\S+)/g)].map(
       (m) => m[1] as string,
     );

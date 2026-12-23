@@ -43,4 +43,4 @@ A module is `src/modules/<name>/` (a kernel module is `src/core/<name>/`, same l
 
 ## Deploy
 
-`deploy/` follows pulsarix-api's: `bun deploy/deploy.ts` (`--dry-run` first; it takes the host's shared deploy lock itself), every service limited and pinned, no secret in the repo, `bun test ./deploy/` in the green bar. Runbook: `docs/deployment.md`.
+`deploy/`: `bun deploy/deploy.ts` (`--dry-run` first; it takes the host's shared deploy lock itself), every service limited and pinned, no secret in the repo, `bun test ./deploy/` in the green bar. Runbook: `docs/deployment.md`.

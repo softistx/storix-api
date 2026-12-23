@@ -18,7 +18,7 @@ curl localhost:3000/health
 
 ## Deploy
 
-`deploy/` holds the staging stack (api, worker, scheduled jobs, UI, MongoDB, Redis, SeaweedFS, optional backups), built after pulsarix-api's. `bun deploy/deploy.ts --dry-run` prints the plan; `docs/deployment.md` is the runbook (first deploy, backups, restore drill, rollback).
+`deploy/` holds the staging stack (api, worker, scheduled jobs, UI, MongoDB, Redis, SeaweedFS, optional backups). `bun deploy/deploy.ts --dry-run` prints the plan; `docs/deployment.md` is the runbook (first deploy, backups, restore drill, rollback).
 
 ## Scripts
 

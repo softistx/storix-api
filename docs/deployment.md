@@ -1,6 +1,6 @@
 # Deployment
 
-The staging stack of storix-api, after pulsarix-api's `deploy/`. Everything lives in `deploy/` plus the `Dockerfile` at the root. Images are built on the host from the checkouts (no registry). `bun deploy/deploy.ts` is the one entry point; it never touches DNS.
+The staging stack of storix-api. Everything lives in `deploy/` plus the `Dockerfile` at the root. Images are built on the host from the checkouts (no registry). `bun deploy/deploy.ts` is the one entry point; it never touches DNS.
 
 ## What runs
 
@@ -17,7 +17,7 @@ The staging stack of storix-api, after pulsarix-api's `deploy/`. Everything live
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
 | `ui`                   | `../../storix-ui`             | profile `ui`, started with `--ui`; serves the widget's `dist` (see "The widget bundle")                                                                   |
 
-No service publishes a port. Two networks: `internal`, private to the stack, holds every service; the external `proxy` network (nxgt-docker creates it) holds only `api` and `ui` as well, so Traefik reaches them by container name. `api`, `worker` and `backup`, which send mail, also join bumail's external `bumail-internal` network; `mongo`, `redis`, `seaweedfs` and the jobs are on `internal` only. In development (`docker-compose.yml`) the published ports are bound to `127.0.0.1`.
+No service publishes a port. Two networks: `internal`, private to the stack, holds every service; the external `proxy` network (the host's reverse proxy stack creates it) holds only `api` and `ui` as well, so Traefik reaches them by container name. `api`, `worker` and `backup`, which send mail, also join bumail's external `bumail-internal` network; `mongo`, `redis`, `seaweedfs` and the jobs are on `internal` only. In development (`docker-compose.yml`) the published ports are bound to `127.0.0.1`.
 
 Every container is capped (`deploy.resources.limits`: mongo and api 1 cpu / 1G, ui, seaweedfs, worker, jobs, migrate and backup 0.5 / 512M, redis 0.25 / 256M, one-shots 0.25 / 256M). Healthchecks run every 30 s or more (a bash TCP probe for mongo, `redis-cli ping`, a bash HTTP probe for the api, `wget` for seaweedfs and the ui, the loop's heartbeat for the jobs), never `mongosh` or `bun -e`. The worker has none: it serves nothing, and `restart: unless-stopped` brings it back. Images are pinned: mongo, Redis, SeaweedFS and the bucket client by digest, like `docker-compose.yml`.
 
@@ -63,9 +63,9 @@ If the deploy stops after the build (a failed `up`), or the build itself fails, 
 
 With `WIDGET_DIST` set to another folder, the script builds nothing: you fill that folder, and you recreate the `ui` container when you replace it.
 
-## Pulsarix widget environment
+## Feedback widget environment
 
-The `ui` service loads `deploy/pulsarix.env` through `env_file` (`required: false`, so the UI starts with no widget when the file is absent). The pulsarix session provisions this file on the host. It is mode 0600 and is never committed (it is git-ignored). It holds two variables: `PULSARIX_PROJECT_KEY` and `PULSARIX_IDENTITY_SECRET`. The compose file sets `PULSARIX_API_BASE` (`https://pulsarix.softistx.com`) itself. Never paste the values into the repository, a PR or a log.
+The `ui` service loads `deploy/pulsarix.env` through `env_file` (`required: false`, so the UI starts with no widget when the file is absent). The operator provisions this file on the host. It is mode 0600 and is never committed (it is git-ignored). It holds two variables: `PULSARIX_PROJECT_KEY` and `PULSARIX_IDENTITY_SECRET`. The compose file sets `PULSARIX_API_BASE` (`https://pulsarix.softistx.com`) itself. Never paste the values into the repository, a PR or a log.
 
 ## First deploy
 
