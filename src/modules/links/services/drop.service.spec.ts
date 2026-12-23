@@ -9,11 +9,13 @@ import {
   visitorWorld,
 } from "../../../../test/links.visitor.harness";
 import { storedNotices } from "../../../../test/notices.harness";
+import { DROP_UPLOADS_PER_HOUR } from "../rules";
 
 const SHARE =
   "query($token: String!) { shareLink(token: $token) { mode drop { maxFiles maxBytes accept maxFileBytes } } }";
 const DROP =
   "mutation($token: String!, $key: String!, $name: String!) { addDroppedFile(token: $token, key: $key, name: $name) { name size mimeType } }";
+const REVOKE = "mutation($id: ID!) { revokeShareLink(id: $id) { status } }";
 const RECEIVED =
   "query($id: ID!) { node(id: $id) { links { mode maxFiles accept received { files bytes } } } }";
 
@@ -147,6 +149,27 @@ describe("a drop link's caps", () => {
     expect((await put(grant, "hello", "image/png")).code).toBe(
       "links.errors.drop-limit",
     );
+  });
+
+  test("stop an address after its uploads of the hour, on that link", async () => {
+    const { token, grant } = await dropLink();
+    const statuses: number[] = [];
+    for (let i = 0; i <= DROP_UPLOADS_PER_HOUR; i++) {
+      statuses.push((await put(grant)).status);
+    }
+    expect(statuses.pop()).toBe(429);
+    expect(new Set(statuses)).toEqual(new Set([200]));
+    expect((await put(await world.open(token))).status).toBe(429);
+    expect((await put((await dropLink()).grant)).status).toBe(200);
+  });
+
+  test("refuse a grant whose link was revoked between upload and registering", async () => {
+    const { area, token, id, grant } = await dropLink();
+    const { key } = await put(grant);
+    const revoked = await area.owner.send(REVOKE, { id });
+    expect(revoked.errors).toBeUndefined();
+    expect(codeOf(await add(token, grant, key))).toBe("links.errors.not-found");
+    expect((await put(grant)).status).toBe(404);
   });
 
   test("answer a full workspace without its quota", async () => {
