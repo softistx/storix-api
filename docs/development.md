@@ -221,6 +221,30 @@ it does not answer, nothing opens: `links.errors.unavailable` (503).
 
 No token, password or grant is written to a database, the audit log or a log.
 
+### Drop links
+
+A link of mode `DROP` is made on a folder only, and its mode never changes. `maxFiles` (1 to 10,000), `maxBytes` and
+`accept` (at most 20 MIME types or `type/*`) are optional, and refused on a `VIEW` link; `maxDownloads` is refused on a
+`DROP` link. `received { files, bytes }` counts what the link took.
+
+A `DROP` grant reads nothing: `linkNodes` and media reads are the usual not-found. `shareLink` answers `mode`, and with
+the grant in `drop` what a form needs (`maxFiles`, `maxBytes`, `accept`, the per-file limit), never the workspace's
+quota. A file is sent in two calls:
+
+1. `PUT /link-media/files` with the raw body and the `x-storix-link-grant` header answers `{ key, contentType, size }`.
+   Send `Content-Length`: a body without one is counted at the per-file limit (95 MiB) while it is checked.
+2. `addDroppedFile(token, key, name)` records it in the folder. Only the grant that uploaded the key can, once. The
+   file belongs to the link's owner, counts against the quota, gets its renditions, and a taken name is kept under
+   `name (1)` as with any upload. The answer repeats the name sent.
+
+The caps are claimed by one conditional write in the transaction that records the file, so concurrent uploads cannot
+pass them and a failed record releases them. `accept` is checked against the sniffed type when the type has a
+signature. A reached cap is `links.errors.drop-limit` and a full workspace `links.errors.drop-closed`, both without any
+figure. Uploads are limited to 30 an hour per address and link, and fail closed without Redis.
+
+The owner gets one `drop` notification per grant, not one per file. The audit actor of each `file.add` is `LINK`. An
+upload never recorded is removed by the [orphan sweep](#orphan-sweep-storagesweep) like any other.
+
 ## Audit log
 
 `src/core/audit` keeps an append-only log of the workspace's writes in the workspace's own database (`auditEvents`). The kernel's `Auditor` port (`ctx.audit.record(event)`, handed down by `createApp` from `src/config/wiring.ts`) is called by a resolver after the write committed; a failure to record is logged (`console.error`) and never undoes the write. Modules reach it through `@/core/audit` and declare `dependsOn: ["audit"]`.

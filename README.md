@@ -232,6 +232,11 @@ lists its folders with `linkNodes`, sending the grant in the `x-storix-link-gran
 `/link-media/files/<key>[/<size>]` with the same header. Opening needs Redis. See
 [docs/development.md](docs/development.md#share-links).
 
+A folder's link of mode `DROP` receives files instead: the visitor cannot list or read the folder. The owner may set
+`maxFiles`, `maxBytes` and `accept`, and reads `received`. With a grant, the visitor sends the bytes to
+`PUT /link-media/files`, then records them with `addDroppedFile(token, key, name)`. See
+[docs/development.md](docs/development.md#drop-links).
+
 ### Orphan sweep
 
 Details: [docs/development.md](docs/development.md#orphan-sweep-storagesweep), failures: [docs/troubleshooting.md](docs/troubleshooting.md). Run one sweep at a time (for example `flock -n /tmp/storix-sweep.lock bun run storage:sweep` hourly from cron).
