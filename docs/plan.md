@@ -5,8 +5,8 @@ Written by the coordinating session's planner; the issues and the roadmap entrie
 from this file before any work starts ("Plans become issues and a roadmap").
 
 Read before writing (all read-only): `~/.claude/CLAUDE.md`; the plugins `alxia-graphql-api` 0.29.2,
-`alxia-react-router-bff` 0.67.1, `ui-ux` 0.14.1, `bun-api` 1.5.1; pulsarix (plan, api, ui, widget),
-clavix (spec layout, roadmap), the stack's worked-example API (`files`, `translations`), a sibling product (docs layout),
+`alxia-react-router-bff` 0.67.1, `ui-ux` 0.14.1, `bun-api` 1.5.1; a sibling product (plan, api, ui, widget),
+clavix (spec layout, roadmap), the stack's worked-example API (`files`, `translations`), another product (docs layout),
 the media module of a consumer's API and UI; the packages
 `@softistx/alxia-media` 0.6.2, `@softistx/s3` 0.13.0, `@softistx/image` 0.6.0, `@softistx/janus` 0.59,
 `@softistx/material` 3.204 / `material-core` 0.87 (`FileSource`), `@softistx/ai-*`.
@@ -42,13 +42,13 @@ than one request (see Q1), realtime updates, custom rendition presets, a platfor
 | `softistx/storix-ui` | React Router 8 BFF on `@softistx/alxia-react-router`, `@softistx/material` | `~/workspace/dev/storix/storix-ui` |
 | `softistx/storix-widget` | `@softistx/storix-widget`: script loader (Shadow DOM) and a `FileSource` | `~/workspace/dev/storix/storix-widget` |
 
-- `~/workspace/dev/storix/` is the coordinating folder (as pulsarix's): `AGENTS.md`, `docs/plan.md`,
+- `~/workspace/dev/storix/` is the coordinating folder: `AGENTS.md`, `docs/plan.md`,
   `docs/roadmap.md`, `docs/resume.md`. It is not a repository and holds no worktree.
 - Branches: `develop` default, `main` follows fast-forward. One integration branch `feat/<slug>`
   per effort and per repository; slices are PRs into it; one PR from it into `develop`.
 - An API slice lands in `storix-api`'s `develop` (or its effort branch, with the schema copy
   handed over) before the UI or widget slice that uses it; the UI works on its mock API meanwhile.
-- Conventions: the two alxia plugins, `ui-ux` and `bun-api`, without departure. Where pulsarix
+- Conventions: the two alxia plugins, `ui-ux` and `bun-api`, without departure. Where a sibling product
   departed (error texts in code), storix follows the plugin (texts in the database, §3.13).
 - Packages: `@softistx/alxia`, `graphql`, `env`, `i18n`, `language`, `modules`, `tenancy`, `access`,
   `media`; `@softistx/mongo`, `redis`, `s3`, `image`, `mail`, `mail-smtp`, `janus`, `janus-mongo`,
@@ -76,7 +76,7 @@ storix-worker (dist/worker.js) ──► the same three: renditions, extraction,
 - The browser never calls the API and never sees a storage URL. Bytes go browser → BFF `/media`
   route → API `@softistx/alxia-media` routes → private bucket. No presigned URL anywhere.
 - `/public/*` is the only surface a third-party origin reaches. It is served by storix-api and
-  routed on the storix host by the deploy stack, as pulsarix's `/public/graphql` is.
+  routed on the storix host by the deploy stack, as a sibling product's `/public/graphql` is.
 - The worker is a second entry of storix-api (`src/worker.ts`), as in the consumer's API.
 
 ### 3.2 storix-api modules
@@ -231,7 +231,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
 | Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; `sha256` → Redis hash `{workspaceId, keyId, folderId, mode, subject, origin, limits}` with a TTL; `tokens:<keyId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
 | Link grant | a visitor's httpOnly cookie on the storix host, path `/s/<token>` | random 256 bit; Redis, 30 min sliding, at most 12 h | until expiry, link revocation or password change | that one link |
 
-- **How a key is recognised (Q4, as self-learning-api)**: the viewer resolver calls
+- **How a key is recognised (Q4)**: the viewer resolver calls
   `auth.accounts.authenticate(request, { apiKey: true })`; a key-shaped bearer authenticates as
   the key's owner with `via: "apiKey"`, and the storix viewer carries `apiKeyId`. The role is
   read on each request. A key request is never treated as its owner acting as a member: the
@@ -239,7 +239,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   request's → 401) and the access layer sees principal `API_KEY` with the binding's scopes and
   space. A middleware lists the only paths a key reaches, `/graphql`, `/media`, `/health`,
   `/ready`, and answers every other path (`/public/*`, account routes, any route added later)
-  with 401 `auth.errors.api-key-not-accepted`, as self-learning-api's `refuseKeyOutsideKeyPaths`.
+  with 401 `auth.errors.api-key-not-accepted`.
   Inside `/graphql`, operations a key may not call (members, teams, settings, audit, key
   management, account operations) answer `api-keys.errors.scope-denied`.
 - **API key scopes**: `files:read`, `files:write`, `shares:write`, `tokens:mint`, `usages:write`.
@@ -415,8 +415,7 @@ mintAccessToken(input): AccessToken!   revokeAccessToken(token)    # API key onl
 errorCatalogue(language): ErrorCatalogue!
 ```
 
-`/public/graphql` (scoped token, CORS) accepts **persisted operations only**, named by id, as
-pulsarix's intake does: `widgetSession` (mode, folder, limits, expiry), `publicNodes`,
+`/public/graphql` (scoped token, CORS) accepts **persisted operations only**, named by id: `widgetSession` (mode, folder, limits, expiry), `publicNodes`,
 `publicFolders`, `publicNodePath`, `publicSearch`, `publicAddFile`, `publicCreateFolder`,
 `publicStorage`. `/public/media` mounts the same `files` kind behind the token middleware.
 
@@ -511,7 +510,7 @@ dark, are scored on the 12-criteria grid at every round and sent to the owner.
 ## 5. The widget's two forms
 
 One package, `@softistx/storix-widget`, two entries. Both talk only to `/public/*` with a
-scoped token; neither ever holds an API key. Invariants as pulsarix-widget's (loader at most
+scoped token; neither ever holds an API key. Invariants (loader at most
 5 KB gzipped, one global, no `rem` in the built CSS, nothing outside the shadow root,
 `credentials: "omit"`, no runtime dependency, shipped `.d.ts`).
 
@@ -552,7 +551,7 @@ const source = createStorixSource({
 
 - **Loader**: an IIFE that defines `window.StorixWidget`, queues calls until the hashed bundle
   (React, material, the source) is loaded, and registers `<storix-widget>` with an open shadow
-  root (`PortalContainerProvider`, styles through `adoptedStyleSheets`), as pulsarix-widget.
+  root (`PortalContainerProvider`, styles through `adoptedStyleSheets`).
 - **Config** (`init` or data attributes for the static ones): `getToken` (or a static `token`
   for a short-lived page), `apiBase` (defaults to the loader's host), `locale` (`en`, `fr`),
   `theme` (`light`, `dark`, `auto`), `accentColor`, `mode` (`picker` in a dialog, `manager`
@@ -567,7 +566,7 @@ const source = createStorixSource({
   only, `apiBase` required.
 - **Versioning**: `/widget/v1/` keeps its contract; a breaking change is `/v2/` and a major.
   storix-ui serves the widget's `dist` from `WIDGET_DIST_DIR` (`loader.js` `max-age=300`,
-  hashed bundles `immutable`), as pulsarix-ui does.
+  hashed bundles `immutable`).
 - **For the integrator**: `script-src` and `connect-src` for the storix host; the origin must
   be in the API key's allowed origins. The README documents both, and the token endpoint.
 
@@ -585,7 +584,7 @@ that needs it. Nothing below is worked around in storix.
 | UP-4 | `@softistx/s3` | A multipart API (create, upload part, complete, abort, list parts); today "Multipart upload" is under Not planned | UP-3 needs parts that survive between requests | Next (Q1) |
 | UP-5 | `@softistx/image` (`/pdf`) | `renderPdfPage(input, { page })` and `extractPdfText(input, { maxBytes })`; today only page 1 is drawn and the text layer is "not planned yet" | full-text search of PDFs, OCR of scanned PDFs | A25, A26 |
 | UP-6 | `@softistx/image` (new `/video`) | A poster frame and a probe (duration, width, height) of a video | video thumbnails; v1 ships without | Later |
-| UP-7 | `@softistx/material` (softistx/nxgt-material) | `FileSource` trash: `listTrash`, `purge`, `emptyTrash`, and a `trash` scope in `FileManager` (deleted by, days left, Restore, Delete for good) | every app with a trash would rebuild it; today only `remove` / `restore` (undo) exist | U12 |
+| UP-7 | `@softistx/material` | `FileSource` trash: `listTrash`, `purge`, `emptyTrash`, and a `trash` scope in `FileManager` (deleted by, days left, Restore, Delete for good) | every app with a trash would rebuild it; today only `remove` / `restore` (undo) exist | U12 |
 | UP-8 | `@softistx/material` | `FileSource` versions: `listVersions`, `restoreVersion`, `removeVersion`, `uploadVersion`; a Versions section in the details; an upload name-conflict dialog (new version, keep both, skip) | reusable; today a same-name upload has no path | U11 |
 | UP-9 | `@softistx/material` | `ShareDialog`: people and teams search with a role select, a links section (mode, expiry, password, copy, revoke), fed by callbacks | a reusable part, never written in an application | U13, U16 |
 | UP-10 | `@softistx/material` | Whole-library search in `FileManager` and the picker: `source.search(query, options)` with each hit's path, match source and snippet (today the filter bar searches the open folder only); item badges for "shared" and the owner | search results inside the manager, the picker and the widget | U19, W2 |
@@ -610,8 +609,8 @@ quality spec of the screen (Chromium, local) and its flow doc. Browser tests nev
 
 ### E0. Bootstrap (no integration branch: the skeleton is each repository's first commit)
 
-Coordination first (the coordinating session, not a slice): `~/workspace/dev/storix/AGENTS.md`
-after pulsarix's, `docs/roadmap.md` (§8), the three repositories created on GitHub (private,
+Coordination first (the coordinating session, not a slice): `~/workspace/dev/storix/AGENTS.md`,
+`docs/roadmap.md` (§8), the three repositories created on GitHub (private,
 `develop` default, `main` following), one issue per slice below, the tracking issue on
 storix-api, the upstream issues UP-1 to UP-11 filed with an agent each. While the organisation's
 workflows are disabled, a new repository's `ci.yml` is disabled at creation
@@ -719,7 +718,7 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 
 | # | Slice | Delivers | Acceptance | Depends on |
 | --- | --- | --- | --- | --- |
-| A31 | `feat(deploy): the deploy stack` | `deploy/` after pulsarix-api's: compose (api, worker, ui, MongoDB, Redis, SeaweedFS or the hosted S3), `db:sync` at deploy, backups, restore drill, the runbook; `/public` routed on the storix host | `bun test ./deploy/` green; a dry deploy on staging | E7 |
+| A31 | `feat(deploy): the deploy stack` | `deploy/`: compose (api, worker, ui, MongoDB, Redis, SeaweedFS or the hosted S3), `db:sync` at deploy, backups, restore drill, the runbook; `/public` routed on the storix host | `bun test ./deploy/` green; a dry deploy on staging | E7 |
 | U24 | `build(ui): the production image` | the Dockerfile, the widget `dist` mounted read-only, `assertEnv` | the image starts under `NODE_ENV=production` and refuses a missing proxy secret | U23 |
 | X1 | `test: end-to-end on the real stack, and v1` | `bun run e2e:stack` in storix-ui (a host page, the widget, a pick and an upload, a share link opened, a drop received) on Docker services; the feature sheets (`docs/fonctionnalites/`) and flow docs complete; `@softistx/storix-widget` 0.1.0 published; the roadmap entries moved to Shipped | the stack run green on a quiet machine (a heavy job, announced); each version checked on the registry | all |
 
@@ -794,13 +793,12 @@ The owner's answers, 2026-11-13 (about 13:10 EST). All followed the recommendati
   for API keys.
 - **Q3. AI tags and OCR**: off by default, opt-in per workspace by an admin with the provider
   named, a monthly budget, Ollama for a self-hosted stack.
-- **Q4. Workspace API keys (differs from the recommendation)**: as in self-learning, no
+- **Q4. Workspace API keys (differs from the recommendation)**: no
   home-made key store. janus's built-in keys (`createMongoApiKeys` from `@softistx/janus-mongo`,
   `auth.accounts.authenticate(request, { apiKey: true })`, the viewer carries `apiKeyId`), plus a
   thin storix `api-keys` GraphQL module that ties each key to a storix workspace and its
   scopes, and a 401 `auth.errors.api-key-not-accepted` on every path a key may not reach (§3.7).
-  Reference, read-only: self-learning-api `src/app.ts`, `src/auth/viewer.ts`, `src/auth/auth.ts`,
-  `src/modules/api-keys`. The UI tab uses `@softistx/alxia-react-router/api-keys` (0.68).
+  The UI tab uses `@softistx/alxia-react-router/api-keys` (0.68).
 - **Q5. Registry of `@softistx/storix-widget`**: GitHub Packages, restricted, published locally
   after the green bar.
 - **Q6. Share-link expiry**: required, 7 days by default, at most 365, with a workspace policy
@@ -849,7 +847,7 @@ with its own issues and roadmap entries; nothing here is a v1 slice. Outline:
 6. **Cut-over**: a flag per workspace (old library, then storix), the full pass, then the
    removal of the old module and bucket.
 
-The same path then serves pulsarix's attachments and any other product's files.
+The same path then serves any other product's files.
 
 ## Tracking
 
@@ -892,8 +890,8 @@ Effort issues (each lists its slices; slice issues are linked from them). Upstre
 - UP-4: softistx/nxgt-data#403 (not blocking v1)
 - UP-5: softistx/nxgt-data#404
 - UP-6: softistx/nxgt-data#405 (not blocking v1)
-- UP-7: softistx/nxgt-material#4714
-- UP-8: softistx/nxgt-material#4715
-- UP-9: softistx/nxgt-material#4716
-- UP-10: softistx/nxgt-material#4717
+- UP-7: `@softistx/material` #4714
+- UP-8: `@softistx/material` #4715
+- UP-9: `@softistx/material` #4716
+- UP-10: `@softistx/material` #4717
 - UP-11: softistx/nxgt-ai#154 (optional)

@@ -1,6 +1,6 @@
 # ── storix-api, staging ──────────────────────────────────────────────────────
 #
-# Modelled on pulsarix-api's deploy/. One stack: mongo (a one-node replica set, auth
+# One stack: mongo (a one-node replica set, auth
 # on), redis, SeaweedFS (the S3 store of the files), their init one-shots, the
 # API, the worker (renditions and notification mails), the jobs scheduler, the
 # backup service and, optionally, the UI. The UI (storix-ui) is a service of the
@@ -18,7 +18,7 @@
 # UI_CONTEXT (../../storix-ui).
 #
 # - No `ports:` anywhere. Two networks: `internal`, private to this stack, holds
-#   every service; `proxy`, the external network nxgt-docker creates, holds only
+#   every service; `proxy`, the external network the host's proxy stack creates, holds only
 #   `api` and `ui` besides, so Traefik reaches them and nothing else. mongo,
 #   redis, seaweedfs, the worker, the jobs and backup are not on `proxy`.
 #   `internal` is an ordinary bridge, not `internal: true`: backup needs egress
@@ -684,7 +684,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    # The pulsarix widget's project key and identity secret, provisioned on
+    # The feedback widget's project key and identity secret, provisioned on
     # the host (mode 0600, never committed). Optional: without it the UI
     # starts with no widget.
     env_file:

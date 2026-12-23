@@ -158,7 +158,7 @@ if (problems.length > 0)
 const proxy = await $`docker network inspect proxy`.quiet().nothrow();
 if (proxy.exitCode !== 0)
   fail(
-    "the external docker network `proxy` does not exist (nxgt-docker creates it)",
+    "the external docker network `proxy` does not exist (the host's reverse proxy stack creates it)",
   );
 const bumailNetwork = await $`docker network inspect bumail-internal`
   .quiet()
