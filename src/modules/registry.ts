@@ -14,6 +14,7 @@ import { filesModule } from "./files/public";
 import { nodesModule } from "./nodes/public";
 import { notificationsModule } from "./notifications/public";
 import { quotasModule } from "./quotas/public";
+import { searchModule } from "./search/public";
 import { sharesModule } from "./shares/public";
 import { teamsModule } from "./teams/public";
 import { trashModule } from "./trash/public";
@@ -37,6 +38,7 @@ const registered = [
   trashModule,
   quotasModule,
   storageModule,
+  searchModule,
 ] as const;
 
 export const modules: readonly Module[] = resolveModules(registered);

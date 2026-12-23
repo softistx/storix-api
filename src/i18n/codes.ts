@@ -14,6 +14,7 @@ import { files, versions } from "@/modules/files/files.errors";
 import { nodes } from "@/modules/nodes/nodes.errors";
 import { notifications } from "@/modules/notifications/notifications.errors";
 import { quotas } from "@/modules/quotas/quotas.errors";
+import { search } from "@/modules/search/search.errors";
 import { shares } from "@/modules/shares/shares.errors";
 import { teams } from "@/modules/teams/teams.errors";
 import { trash } from "@/modules/trash/trash.errors";
@@ -34,6 +35,7 @@ export const errorCodes = [
   ...trash,
   ...quotas,
   ...storage,
+  ...search,
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

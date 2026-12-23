@@ -1376,6 +1376,19 @@ type Query {
   """
   roots: [Node!]!
   """
+  The files and folders whose name or tags hold every typed word (the first 4
+  count), in any order, accents and case aside. It covers what the caller owns
+  and what is shared with them or with a team of theirs, never a root nor what
+  is in the trash. A name starting with the query comes first, then a name
+  holding every word, then what needs a tag; within each, the last changed
+  first. Needs `nodes:read`. 400 `search.errors.query-too-short` (field `query`)
+  under 2 characters or with nothing to search; 404 `nodes.errors.not-found`
+  for a `folderId` the caller cannot read, 400 `nodes.errors.not-a-folder` when
+  it is a file; 400 `validation.errors.invalid-cursor` (field `after`) for a
+  cursor of another search.
+  """
+  search(after: String @constraint(maxLength: 1000), filter: SearchFilter, first: Int! = 20 @constraint(min: 1, max: 50), query: String! @constraint(maxLength: 200)): SearchPage!
+  """
   What the caller shares: the live nodes that carry a grant the caller made
   (to a member or a team), one page, folders first then by name. Only the
   topmost node is listed, not one under a node that is listed too. A node an
@@ -1504,6 +1517,55 @@ scalar SHA512 @specifiedBy(url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/fina
 
 """An integer from -9007199254740991 to 9007199254740991."""
 scalar SafeInt
+
+"""What narrows a search. Every field given applies."""
+input SearchFilter {
+  """The kinds of file. Given, folders are left out."""
+  families: [FileFamily!] @constraint(maxItems: 10)
+  """Only what is under this folder, at any depth."""
+  folderId: ID
+  """Changed at or after this instant."""
+  modifiedFrom: DateTime
+  """Changed before this instant."""
+  modifiedTo: DateTime
+  ownership: SearchOwnership
+  """The tags a file carries, all of them. Given, folders are left out."""
+  tags: [String!] @constraint(maxItems: 20)
+}
+
+"""One result of a search."""
+type SearchHit {
+  matchedIn: SearchMatch!
+  node: Node!
+  """
+  The folder the node sits in; null when the caller cannot read that folder.
+  """
+  parent: Node
+  """The tags that matched, at most 200 characters; null for a name match."""
+  snippet: String
+}
+
+"""Where a hit matched."""
+enum SearchMatch {
+  """Every typed word is in the name."""
+  NAME
+  """At least one typed word is only in a tag."""
+  TAG
+}
+
+"""
+Whose nodes a search keeps: the caller's own, or what others share with them.
+"""
+enum SearchOwnership {
+  MINE
+  SHARED
+}
+
+"""One page of results."""
+type SearchPage {
+  hits: [SearchHit!]!
+  pageInfo: PageInfo!
+}
 
 """A Semantic Versioning 2.0.0 version, such as 1.0.0-rc.1."""
 scalar SemVer @specifiedBy(url: "https://semver.org/spec/v2.0.0.html")

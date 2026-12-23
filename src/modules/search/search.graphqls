@@ -1,0 +1,67 @@
+extend type Query {
+  """
+  The files and folders whose name or tags hold every typed word (the first 4
+  count), in any order, accents and case aside. It covers what the caller owns
+  and what is shared with them or with a team of theirs, never a root nor what
+  is in the trash. A name starting with the query comes first, then a name
+  holding every word, then what needs a tag; within each, the last changed
+  first. Needs `nodes:read`. 400 `search.errors.query-too-short` (field `query`)
+  under 2 characters or with nothing to search; 404 `nodes.errors.not-found`
+  for a `folderId` the caller cannot read, 400 `nodes.errors.not-a-folder` when
+  it is a file; 400 `validation.errors.invalid-cursor` (field `after`) for a
+  cursor of another search.
+  """
+  search(
+    query: String! @constraint(maxLength: 200)
+    filter: SearchFilter
+    first: Int! = 20 @constraint(min: 1, max: 50)
+    after: String @constraint(maxLength: 1000)
+  ): SearchPage!
+}
+
+"""
+What narrows a search. Every field given applies.
+"""
+input SearchFilter {
+  "The kinds of file. Given, folders are left out."
+  families: [FileFamily!] @constraint(maxItems: 10)
+  "The tags a file carries, all of them. Given, folders are left out."
+  tags: [String!] @constraint(maxItems: 20)
+  "Only what is under this folder, at any depth."
+  folderId: ID
+  ownership: SearchOwnership
+  "Changed at or after this instant."
+  modifiedFrom: DateTime
+  "Changed before this instant."
+  modifiedTo: DateTime
+}
+
+"Whose nodes a search keeps: the caller's own, or what others share with them."
+enum SearchOwnership {
+  MINE
+  SHARED
+}
+
+"Where a hit matched."
+enum SearchMatch {
+  "Every typed word is in the name."
+  NAME
+  "At least one typed word is only in a tag."
+  TAG
+}
+
+"One result of a search."
+type SearchHit {
+  node: Node!
+  matchedIn: SearchMatch!
+  "The tags that matched, at most 200 characters; null for a name match."
+  snippet: String
+  "The folder the node sits in; null when the caller cannot read that folder."
+  parent: Node
+}
+
+"One page of results."
+type SearchPage {
+  hits: [SearchHit!]!
+  pageInfo: PageInfo!
+}
