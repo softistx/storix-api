@@ -13,8 +13,8 @@ import { linkNotFound } from "./links.errors";
 import type { LinkDoc } from "./models";
 import { type LinkStores, linkOf } from "./services";
 
-// Whether the caller runs the workspace (OWNER or ADMIN): they list and revoke
-// every link of it.
+// Who asks, and what a link operation needs of the request. `admin` says whether
+// they run the workspace (OWNER or ADMIN): they list and revoke every link of it.
 export async function linkCaller(
   ctx: Context,
   permission: "nodes:read" | "nodes:manage",
