@@ -228,7 +228,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
 | --- | --- | --- | --- | --- |
 | Session token | storix-ui's cookie | janus session | janus's | `/graphql`, `/media` as the member |
 | Machine token | a consumer's server only | an access token of the identity provider (client credentials), scope `storix:integration`, DPoP-bound; the `clientBindings` row of the client and the workspace says what it may do | the provider's; storix refuses it from the next request once the binding is disabled or revoked | `/graphql` and `/media` within the binding's scopes and app space |
-| Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; only its `sha256` is stored: a Redis record `{workspaceId, bindingId, clientId, epoch, folderId, mode, subject, origin, limits, expiresAt}` with a TTL; a `tokens:<bindingId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
+| Scoped token | the browser, through the widget | `stxt_<random 256 bit>`; only its `sha256` is stored: a Redis record `{workspaceId, bindingId, epoch, folderId, mode, subject, origin, limits, expiresAt}` with a TTL; a `tokens:<bindingId>` set for revocation | default 15 min, at most 60 min | `/public/graphql`, `/public/media` inside one folder subtree |
 | Link grant | a visitor's httpOnly cookie on the storix host, path `/s/<token>` | random 256 bit; Redis, 30 min sliding, at most 12 h | until expiry, link revocation or password change | that one link |
 
 - **How a machine request is checked (Q4)**: the request names its workspace as a person's does
