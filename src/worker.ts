@@ -7,13 +7,14 @@ import { noticesOf } from "./config/notices";
 import { serverPush } from "./config/push";
 import { appRedis, closeQueues } from "./config/redis";
 import { loadTranslations } from "./core/translations/translations.load";
+import { startExtractionWorker } from "./workers/extraction";
 import { startMailsWorker } from "./workers/mails";
 import { startNoticesWorkers } from "./workers/notify";
 import { startRenditionsWorker } from "./workers/renditions";
 
 // The background jobs as their own process (dist/worker.js): today the
-// renditions (`thumb` and `preview` of pictures and PDFs) and the notification
-// deliveries (mail and Web Push). It needs the same MONGO_URI, REDIS_URL, S3_*,
+// renditions (`thumb` and `preview` of pictures and PDFs), the text extraction
+// and the notification deliveries (mail and Web Push). It needs the same MONGO_URI, REDIS_URL, S3_*,
 // MAIL_* and VAPID_KEYS_FILE as the server. Any number may run; each job goes to
 // one of them. SIGTERM and SIGINT stop it gracefully: the running jobs
 // get 20 seconds to finish, then Redis and Mongo close.
@@ -27,6 +28,8 @@ if (bucket === undefined) {
 }
 startRenditionsWorker(appRedis, bucket);
 console.log("renditions worker started");
+startExtractionWorker(appRedis, bucket);
+console.log("extraction worker started");
 await startMailer();
 startMailsWorker(appRedis, serverMailer(), env.MAIL_FROM);
 console.log("mails worker started");

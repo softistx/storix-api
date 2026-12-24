@@ -8,6 +8,7 @@ import { sniffable } from "@/core/storage";
 import { activeWorkspaceName, workspacesMongo } from "@/core/workspaces";
 import {
   addFile,
+  type ExtractionQueue,
   type FilesMongo,
   filesMongo,
   isQuotaExceeded,
@@ -29,6 +30,7 @@ import {
 export interface DropDeps extends VisitDeps {
   bucket: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
+  extraction: ExtractionQueue | undefined;
   auditor: Auditor;
   notify: Notify;
 }
@@ -110,6 +112,7 @@ export async function addDroppedFile(
     core,
     deps.bucket,
     deps.renditions,
+    deps.extraction,
     {
       workspaceId,
       accountId: seat ?? ownerId,

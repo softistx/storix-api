@@ -8,10 +8,10 @@ The staging stack of storix-api. Everything lives in `deploy/` plus the `Dockerf
 | ---------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mongo`                | `mongo:8.3`, by digest         | one-node replica set, auth on (keyfile from `MONGO_KEYFILE`)                                                                                              |
 | `mongo-init`           | `mongo:8.3`, by digest         | one-shot: the app user, and the backup user when `MONGO_BACKUP_PASSWORD` is set (re-applied on every `up`)                                                |
-| `redis`                | `redis:8.12`, pinned by digest | password, append-only. **Required**: rate limits, the renditions and mails queues, tokens                                                                 |
+| `redis`                | `redis:8.12`, pinned by digest | password, append-only. **Required**: rate limits, the renditions, extraction and mails queues, tokens                                                                 |
 | `seaweedfs`, `s3-init` | SeaweedFS and `mc`, by digest | the S3 store of the files: master, volume server and S3 gateway in one process; `s3-init` creates the private bucket                                      |
 | `api`                  | root `Dockerfile`             | the GraphQL API and the `/media` routes, port 3000, on the stack network and on `proxy`                                                                   |
-| `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews), the notices and their mails                                                                      |
+| `worker`               | the API's image               | `dist/worker.js`: the renditions (thumbnails, previews), the text of files, the notices and their mails                                                                      |
 | `jobs`                 | the API's image               | `deploy/jobs/jobs-loop`: storage sweep, retention and unfinished workspaces hourly, quota reconcile nightly (not scheduled by the worker)                  |
 | `migrate`              | the API's image               | profile `ops`, one-shot run by `deploy.ts` before the api and the worker roll: `db:sync`, then `db:migrate`                                               |
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
@@ -39,7 +39,7 @@ Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The
 
 ## Scheduled scripts
 
-The worker runs the renditions and mails queues; nothing in-process schedules the four maintenance scripts, so the `jobs` service does (`deploy/jobs/jobs-loop`, mounted read only into the API's image):
+The worker runs the renditions, extraction and mails queues (the sweep also queues files whose text was never read, 200 per workspace and run); nothing in-process schedules the four maintenance scripts, so the `jobs` service does (`deploy/jobs/jobs-loop`, mounted read only into the API's image):
 
 - `storage-sweep`, every `JOBS_SWEEP_EVERY` seconds (3600): removes the blobs nothing references and the objects of an unrecorded upload;
 - `retention`, every `JOBS_RETENTION_EVERY` (3600): purges the trash and the file versions past their limits;

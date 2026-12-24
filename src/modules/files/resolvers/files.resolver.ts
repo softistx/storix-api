@@ -130,6 +130,7 @@ export const filesResolvers: Resolvers = {
           workspacesMongo(ctx.tenancy.core),
           ctx.media,
           ctx.renditions,
+          ctx.extraction,
           {
             workspaceId: scope.tenant.id,
             accountId: await callerSeat(scope, principal.accountId),

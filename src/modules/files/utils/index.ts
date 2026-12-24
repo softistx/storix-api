@@ -6,4 +6,6 @@ export * from "./paging.utils";
 export * from "./personal.utils";
 export * from "./renditions.utils";
 export * from "./sweep.utils";
+export * from "./text.search.utils";
+export * from "./text.utils";
 export * from "./views.utils";

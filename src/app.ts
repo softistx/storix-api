@@ -44,7 +44,11 @@ import { graphqlPlugins } from "./http/graphql-plugins";
 import type { Limits } from "./http/rate-limits";
 import { schema } from "./http/schema";
 import type { TokenStore } from "./modules/client-apps/public";
-import { fileReader, type RenditionsQueue } from "./modules/files/public";
+import {
+  type ExtractionQueue,
+  fileReader,
+  type RenditionsQueue,
+} from "./modules/files/public";
 import { type LinkGate, linkMediaRoutes } from "./modules/links/public";
 import { Notifier } from "./modules/notifications/public";
 import {
@@ -82,6 +86,8 @@ export function createApp(
     // The `renditions` queue `addFile` adds to (`undefined`: a file has no
     // previews and is `READY` at once); specs inject one over their own Redis.
     renditions?: RenditionsQueue | undefined;
+    // The `extraction` queue (`undefined`: no text is read from a file).
+    extraction?: ExtractionQueue | undefined;
     // What the app hands down to the kernel (src/config/wiring.ts): the member
     // listeners and the audit port, which specs may replace, and the
     // translations `boot` loaded (without them `errorCatalogue` fails).
@@ -108,6 +114,8 @@ export function createApp(
   const bucket = options.media ? options.media.bucket : serverBucket;
   const renditions =
     "renditions" in options ? options.renditions : appRedis?.queues.renditions;
+  const extraction =
+    "extraction" in options ? options.extraction : appRedis?.queues.extraction;
   const identity = options.identity ?? serverIdentity;
   const notices = noticesOf(identity, options);
   const notify =
@@ -120,6 +128,7 @@ export function createApp(
   const publicOptions = {
     bucket,
     renditions,
+    extraction,
     databaseOf: members.databaseOf,
     tokens,
     auditor: options.audit ?? serverAuditor,
@@ -141,6 +150,7 @@ export function createApp(
           context: (_: { serverContext: ServerContext<Base["~context"]> }) => ({
             media: bucket,
             renditions,
+            extraction,
             members,
             teams: options.teams ?? serverTeams,
             audit: options.audit ?? serverAuditor,

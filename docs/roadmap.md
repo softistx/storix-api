@@ -4,12 +4,12 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Now
 
-Nothing is in progress.
+- **Search in the content of files**: find a file by the words inside it, text and code files first, then PDFs. ([issue](https://github.com/softistx/storix-api/issues/46))
 
 ## Next
 
-- **E6 Search, the rest**: find a file by its content or by what an AI reads in it (AI is opt-in per workspace). It waits for an upstream release. ([issue](https://github.com/softistx/storix-api/issues/18))
-- **E8 Release**: v1 is not declared yet. Text extraction ([#46](https://github.com/softistx/storix-api/issues/46)) and AI ([#47](https://github.com/softistx/storix-api/issues/47)) remain. The deploy stack and the end-to-end run on the real stack are in place. ([issue](https://github.com/softistx/storix-api/issues/20))
+- **E6 Search, the rest**: find a file by what an AI reads in it (AI is opt-in per workspace). It waits for an upstream release. ([issue](https://github.com/softistx/storix-api/issues/18))
+- **E8 Release**: v1 is not declared yet. AI ([#47](https://github.com/softistx/storix-api/issues/47)) remains. The deploy stack and the end-to-end run on the real stack are in place. ([issue](https://github.com/softistx/storix-api/issues/20))
 
 ## Later
 

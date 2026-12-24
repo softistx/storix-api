@@ -27,6 +27,7 @@ type WorldOptions = {
   limits?: Limits;
   media?: HarnessOptions["media"];
   renditions?: HarnessOptions["renditions"];
+  extraction?: HarnessOptions["extraction"];
   // A wiring other than the server's (specs: a listener that fails).
   members?: HarnessOptions["members"];
   teams?: HarnessOptions["teams"];
@@ -50,6 +51,7 @@ function identityHarness(options: WorldOptions) {
     ...(options.limits && { limits: options.limits }),
     ...(options.media && { media: options.media }),
     ...(options.renditions && { renditions: options.renditions }),
+    ...(options.extraction && { extraction: options.extraction }),
     ...(options.members && { members: options.members }),
     ...(options.teams && { teams: options.teams }),
     ...(options.audit && { audit: options.audit }),

@@ -1,7 +1,12 @@
 import type { NodeDoc } from "@/modules/nodes/public";
+import { extractionJobId } from "@/queues/extraction";
 import { type RenditionJob, renditionJobId } from "@/queues/renditions";
 import type { FilesMongo } from "../models";
-import type { RenditionsQueue } from "../rules";
+import {
+  type ExtractionQueue,
+  type RenditionsQueue,
+  textKindOf,
+} from "../rules";
 
 // Adds the node's `renditions` job (`redo` names a repeat of the same blob's
 // job, see `renditionJobId`). When Redis refuses it, the previews are given
@@ -35,5 +40,25 @@ export async function enqueue(
     return job.crops
       ? { ...node, cropsStatus: "FAILED" }
       : { ...node, status: "FAILED" };
+  }
+}
+
+// Adds the blob's `extraction` job, when its type can be read. A refusal is
+// logged and nothing else: the file, its status and its previews do not depend
+// on its text, and the sweep's backfill queues it again.
+export async function enqueueExtraction(
+  queue: ExtractionQueue | undefined,
+  workspaceId: string,
+  key: string,
+  mimeType: string,
+): Promise<void> {
+  if (!queue || !textKindOf(mimeType)) return;
+  const job = { workspaceId, key };
+  try {
+    await queue.add(job, { id: extractionJobId(job) });
+  } catch (error) {
+    console.error(
+      `storix-api: could not queue the text of ${key} in workspace ${workspaceId}: ${error instanceof Error ? error.message : error}`,
+    );
   }
 }

@@ -6,6 +6,7 @@ import { RedisClient } from "bun";
 import { store } from "@/config/tenancy";
 import { createUploadLimit, openBucket } from "@/core/storage";
 import {
+  type ExtractionQueue,
   filesMongo,
   type RenditionsQueue,
   renditionsHandler,
@@ -57,6 +58,8 @@ export type User = Awaited<ReturnType<World["h"]["account"]>>;
 export function filesWorld(
   options: {
     renditions?: true | RenditionsQueue;
+    // A fake `extraction` queue: nothing runs it, the spec reads its jobs.
+    extraction?: ExtractionQueue;
     client?: NonNullable<Parameters<typeof world>[0]>["client"];
     limits?: NonNullable<Parameters<typeof world>[0]>["limits"];
     // The scoped tokens' store, over this world's Redis.
@@ -96,6 +99,7 @@ export function filesWorld(
             ? ctx.appRedis?.queues.renditions
             : options.renditions,
       }),
+      ...(options.extraction && { extraction: options.extraction }),
       media: {
         bucket: ctx.bucket,
         limit: createUploadLimit(ctx.client, {

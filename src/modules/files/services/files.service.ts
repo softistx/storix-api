@@ -12,7 +12,11 @@ import {
 } from "@/modules/nodes/public";
 import { keyUnknown } from "../files.errors";
 import type { FilesMongo } from "../models";
-import { type RenditionsQueue, renditionKindOf } from "../rules";
+import {
+  type ExtractionQueue,
+  type RenditionsQueue,
+  renditionKindOf,
+} from "../rules";
 import {
   discardObject,
   isNameTaken,
@@ -20,7 +24,7 @@ import {
   storedObject,
 } from "../utils";
 import { KeyRecorded, recordBlob } from "./blob.service";
-import { enqueue } from "./enqueue.service";
+import { enqueue, enqueueExtraction } from "./enqueue.service";
 import { makeFirstVersion, pushVersion } from "./versions.service";
 
 // Tries `KEEP_BOTH` again when a writer took the free name first.
@@ -64,6 +68,8 @@ export interface AddInput {
 // once the transaction commits (the worker makes `thumb` and `preview`, plan
 // §3.14); any other type, or no queue, is `READY` at once. A job that cannot be
 // added leaves the file `FAILED` for its previews: the original stays readable.
+// A readable type also gets its `extraction` job, which changes nothing of the
+// file whether it works or not.
 // The workspace counters rise in the same transaction (`core` is the core
 // database, joined to it): a file that does not fit in the quota is
 // `quotas.errors.exceeded`, nothing is recorded, and the object is deleted.
@@ -72,6 +78,7 @@ export async function addFile(
   core: WorkspacesMongo,
   bucket: MediaBucket | undefined,
   renditions: RenditionsQueue | undefined,
+  extraction: ExtractionQueue | undefined,
   input: AddInput,
 ): Promise<Added> {
   const object = await storedObject(bucket, input.workspaceId, input.key);
@@ -95,6 +102,12 @@ export async function addFile(
             done.node,
           )
         : done.node;
+      await enqueueExtraction(
+        extraction,
+        input.workspaceId,
+        input.key,
+        object.mimeType,
+      );
       return { ...done, node };
     } catch (error) {
       if (error instanceof KeyRecorded) throw keyUnknown();

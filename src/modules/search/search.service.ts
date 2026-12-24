@@ -1,6 +1,7 @@
 import type { ObjectId } from "mongodb";
 import { accountOf, type Who } from "@/core/members";
 import { fail } from "@/i18n/fail";
+import { filesMongo, readPassages } from "@/modules/files/public";
 import {
   decodeCursor,
   encodeCursor,
@@ -12,13 +13,14 @@ import {
 import { grantedNodeIds } from "@/modules/shares/public";
 import { checkQuery } from "./search.rules";
 import {
+  matchedAs,
   matchOf,
   pipelineOf,
-  RANK_TAG,
+  RANK_CONTENT,
   readableBy,
   type SearchInput,
   type SearchPosition,
-  snippetOf,
+  wordPatterns,
 } from "./search.utils";
 
 export interface SearchRequest
@@ -90,6 +92,25 @@ const parentsOf = (
     { $and: [{ trashedAt: null }, readableBy(accountId, granted)] },
   );
 
+// The passages of the page's content matches: only these files' texts are read,
+// all of them files the query above found in the caller's scope.
+const passagesOf = (
+  mongo: NodesMongo,
+  rows: readonly SearchPosition[],
+  found: ReadonlyMap<string, NodeDoc>,
+  query: string,
+) =>
+  readPassages(
+    // The same workspace database, seen as the `files` module's handle.
+    filesMongo(mongo),
+    rows.flatMap((row) =>
+      row.rank === RANK_CONTENT
+        ? (found.get(row._id.toHexString())?.blobKey ?? [])
+        : [],
+    ),
+    wordPatterns(query),
+  );
+
 export async function searchNodes(mongo: NodesMongo, request: SearchRequest) {
   const input = await inputOf(mongo, request);
   const scope = JSON.stringify(["search", input]);
@@ -109,16 +130,15 @@ export async function searchNodes(mongo: NodesMongo, request: SearchRequest) {
   );
   const nodes = [...found.values()];
   const parents = await parentsOf(mongo, nodes, accountId, granted);
+  const passages = await passagesOf(mongo, page, found, input.query);
   return {
     hits: page.flatMap((row) => {
       const node = found.get(row._id.toHexString());
       if (!node) return [];
       const parent = parents.get(node.parentId?.toHexString() ?? "");
-      const byTag = row.rank === RANK_TAG;
       return {
         node: nodeView(node),
-        matchedIn: byTag ? ("TAG" as const) : ("NAME" as const),
-        snippet: byTag ? snippetOf(input.query, node.tags) : null,
+        ...matchedAs(row.rank, input.query, node, passages),
         parent: parent ? nodeView(parent) : null,
       };
     }),

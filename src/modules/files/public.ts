@@ -7,6 +7,8 @@ export type { FilesMongo } from "./models";
 export { filesMongo } from "./models";
 export { filesModule } from "./module";
 export {
+  type ExtractionQueue,
+  type PdfText,
   type RenditionsQueue,
   renditionKindOf,
 } from "./rules";
@@ -18,10 +20,12 @@ export type {
 export {
   accounted,
   addFile,
+  extractionHandler,
   fileReader,
   largestFiles,
   MAX_LARGEST,
   MAX_REQUEUES,
+  markExtractionFailed,
   markRenditionsFailed,
   type RetentionOptions,
   type RetentionReport,
@@ -36,4 +40,6 @@ export {
   sweepWorkspace,
 } from "./services";
 export { heldByKey } from "./services/access.service";
+export { readPassages } from "./services/texts.read.service";
 export { fileOf, isQuotaExceeded, recordFileAdd } from "./utils";
+export { passageOf, textHitsStage } from "./utils/text.search.utils";

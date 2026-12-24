@@ -20,6 +20,9 @@ export const blobs = defineCollection({
     // focal point they were made for (`cropsKeyOf`): the sweep and the read
     // check map them back to the blob.
     crops: z.array(z.string()).optional(),
+    // When the blob's text was read (or found unreadable, or given up on);
+    // missing until then, which is what the backfill looks for.
+    textAt: z.date().optional(),
   }),
   timestamps: true,
   indexes: [
@@ -27,7 +30,26 @@ export const blobs = defineCollection({
     // A key is recorded once: a second `addFile` of it is refused.
     { key: { key: 1 }, unique: true, name: "blobs_key_unique" },
     { key: { refs: 1, releasedAt: 1 }, name: "blobs_released" },
+    { key: { textAt: 1, _id: 1 }, name: "blobs_text" },
   ],
+});
+
+// The text of one blob, what the search reads of a file's content. A blob never
+// changes, so neither does its text: nodes, versions and copies that share the
+// blob share the row. The sweep removes it with the blob. Never on a node.
+export const fileTexts = defineCollection({
+  name: "fileTexts",
+  schema: z.object({
+    _id: id(),
+    key: z.string().min(1),
+    // `none`: there is nothing to read; `failed`: every attempt failed.
+    status: z.enum(["extracted", "none", "failed"]),
+    // At most `MAX_TEXT_BYTES` of UTF-8; empty unless `extracted`.
+    text: z.string(),
+    truncated: z.boolean(),
+  }),
+  timestamps: true,
+  indexes: [{ key: { key: 1 }, unique: true, name: "fileTexts_key_unique" }],
 });
 
 // A member's favourite: one document per account and node (plan §3.3), made

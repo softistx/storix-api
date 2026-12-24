@@ -5,6 +5,7 @@ import type { Notify } from "@/core/notify";
 import { activeWorkspaceName, workspacesMongo } from "@/core/workspaces";
 import {
   addFile,
+  type ExtractionQueue,
   filesMongo,
   type RenditionsQueue,
   recordFileAdd,
@@ -22,6 +23,7 @@ export interface WriteDeps {
   core: unknown;
   bucket: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
+  extraction: ExtractionQueue | undefined;
   auditor: Auditor;
   notify: Notify;
   ip: string | undefined;
@@ -56,6 +58,7 @@ export async function addUploaded(
     core,
     deps.bucket,
     deps.renditions,
+    deps.extraction,
     {
       workspaceId: grant.workspaceId,
       accountId: clientOwner(grant.bindingId),

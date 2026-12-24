@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { ObjectId } from "mongodb";
-import { matchOf, snippetOf, wordPatterns } from "./search.utils";
+import {
+  contentWordOf,
+  matchedAs,
+  matchOf,
+  snippetOf,
+  wordPatterns,
+} from "./search.utils";
 
 const input = {
   query: "report",
@@ -44,5 +50,26 @@ describe("the search query pieces", () => {
     );
     expect(snippetOf("fin", long)).toHaveLength(200);
     expect(snippetOf("zzz", ["finance"])).toBeNull();
+  });
+});
+
+describe("a hit found in the text of a file", () => {
+  const node = { name: "Bilan.txt", tags: ["finance"], blobKey: "k1" };
+
+  test("shows the first word neither the name nor a tag holds", () => {
+    expect(contentWordOf("bilan contrat", node.name, node.tags)).toBe(1);
+    expect(contentWordOf("bilan finan", node.name, node.tags)).toBe(-1);
+  });
+
+  test("answers the passage of that word, and null without one", () => {
+    const passages = new Map([["k1", [null, "le\ncontrat signé"]]]);
+    expect(matchedAs(4, "bilan contrat", node, passages)).toEqual({
+      matchedIn: "CONTENT",
+      snippet: "le contrat signé",
+    });
+    expect(matchedAs(4, "bilan contrat", node, new Map())).toEqual({
+      matchedIn: "CONTENT",
+      snippet: null,
+    });
   });
 });
