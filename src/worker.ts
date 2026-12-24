@@ -1,7 +1,7 @@
 import { serverAi } from "./config/ai";
 import { identity } from "./config/auth";
 import { bucket } from "./config/bucket";
-import { closeDatabases, core } from "./config/db";
+import { closeDatabases, core, mongoAnswers } from "./config/db";
 import { env } from "./config/env";
 import { serverMailer, startMailer } from "./config/mailer";
 import { noticesOf } from "./config/notices";
@@ -17,6 +17,7 @@ import {
 } from "./modules/files/public";
 import { startAiWorker } from "./workers/ai";
 import { startExtractionWorker } from "./workers/extraction";
+import { startHeartbeat } from "./workers/heartbeat";
 import { startMailsWorker } from "./workers/mails";
 import { startNoticesWorkers } from "./workers/notify";
 import { startRenditionsWorker } from "./workers/renditions";
@@ -27,7 +28,8 @@ import { startRenditionsWorker } from "./workers/renditions";
 // MAIL_* and VAPID_KEYS_FILE as the server. Any number may run; each job goes to
 // one of them. SIGTERM and SIGINT stop it gracefully: the running jobs
 // get 20 seconds to finish, then Redis and Mongo close.
-if (appRedis === undefined) {
+const redis = appRedis;
+if (redis === undefined) {
   console.error("the worker needs REDIS_URL");
   process.exit(1);
 }
@@ -37,32 +39,41 @@ if (bucket === undefined) {
 }
 // Without a provider nothing is ever queued and no AI worker starts.
 const provider = serverAi();
-const queue = appRedis.queues.ai;
+const queue = redis.queues.ai;
 const aiSettings: AiSettingsOf = (id) => settingsOf(workspacesMongo(core), id);
 const announce: AiAnnounce | undefined =
   provider && ((id, key) => enqueueAi(queue, aiSettings, id, key));
-startRenditionsWorker(appRedis, bucket, announce && { announce });
+startRenditionsWorker(redis, bucket, announce && { announce });
 console.log("renditions worker started");
-startExtractionWorker(appRedis, bucket, readPdfText, announce && { announce });
+startExtractionWorker(redis, bucket, readPdfText, announce && { announce });
 console.log("extraction worker started");
 if (provider) {
-  startAiWorker(appRedis, bucket, provider.adapter, aiSettings);
+  startAiWorker(redis, bucket, provider.adapter, aiSettings);
   console.log(`ai worker started: ${provider.provider}`);
 }
 await startMailer();
-startMailsWorker(appRedis, serverMailer(), env.MAIL_FROM);
+startMailsWorker(redis, serverMailer(), env.MAIL_FROM);
 console.log("mails worker started");
 const notices = noticesOf(identity, {
   translations: await loadTranslations(core),
   push: await serverPush(env.VAPID_KEYS_FILE),
 });
-const noticesWorkers = startNoticesWorkers(appRedis, notices);
+const noticesWorkers = startNoticesWorkers(redis, notices);
 console.log("notify workers started");
+// Read by the container's healthcheck (deploy/docker-compose.yaml).
+const stopHeartbeat = startHeartbeat({
+  answers: async () =>
+    (await mongoAnswers()) &&
+    Object.values(await redis.ping()).every((one) => one.ok),
+  stamp: (seconds) => Bun.write("/tmp/worker-alive", String(seconds)),
+  everyMs: 30_000,
+});
 
 let stopping = false;
 async function stop() {
   if (stopping) return;
   stopping = true;
+  stopHeartbeat();
   try {
     await noticesWorkers.stop({ grace: "20s" });
     await closeQueues({ grace: "20s" });

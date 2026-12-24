@@ -378,11 +378,13 @@ describe("limits sized to real use", () => {
       ).toContain("storix-seaweedfs:8333");
   });
 
-  test("jobs reports a heartbeat, not a process check; the worker has no healthcheck", () => {
+  test("jobs and the worker report a heartbeat, not a process check", () => {
     expect(
       JSON.stringify(compose.services["jobs"]?.healthcheck?.test),
     ).toContain("/tmp/jobs-alive");
-    expect(compose.services["worker"]?.healthcheck).toBeUndefined();
+    expect(
+      JSON.stringify(compose.services["worker"]?.healthcheck?.test),
+    ).toContain("/tmp/worker-alive");
   });
 
   test("redis and the UI use redis-cli and wget, the API a bash socket", () => {
@@ -397,8 +399,8 @@ describe("limits sized to real use", () => {
 });
 
 describe("boots get room", () => {
-  test("the API and the UI have a 120 s start_period", () => {
-    for (const name of ["api", "ui"])
+  test("the API, the worker and the UI have a 120 s start_period", () => {
+    for (const name of ["api", "worker", "ui"])
       expect(compose.services[name]?.healthcheck?.start_period, name).toBe(
         "120s",
       );

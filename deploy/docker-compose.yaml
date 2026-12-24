@@ -592,6 +592,17 @@ services:
       migrate:
         condition: service_completed_successfully
         required: false
+    healthcheck:
+      # Unhealthy when the worker has not beaten for 3 minutes: it beats every
+      # 30 s while MongoDB and Redis answer (src/workers/heartbeat.ts).
+      test:
+        - CMD-SHELL
+        - "[ $$(( $$(date +%s) - $$(cat /tmp/worker-alive) )) -lt 180 ]"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 5s
     environment:
       <<: *api-env
     labels:

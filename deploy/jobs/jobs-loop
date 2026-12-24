@@ -55,6 +55,8 @@ while [ "$stopping" -eq 0 ]; do
       $run "dist/scripts/${names[$i]}.js" &
       runner=$!
       trap 'stopping=1; kill -TERM "$runner" 2>/dev/null' TERM INT
+      # A TERM that came before this trap only set the flag: pass it on.
+      if [ "$stopping" -eq 1 ]; then kill -TERM "$runner" 2>/dev/null || true; fi
       rc=0
       wait "$runner" || rc=$?
       # A TERM interrupts the first wait: wait again for the script's own exit.
