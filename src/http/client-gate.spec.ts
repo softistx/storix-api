@@ -38,6 +38,7 @@ const refusedRoots = {
     "search",
     "shareLink",
     "sharedByMe",
+    "sharedCounts",
     "sharedWithMe",
     "starred",
     "storage",
@@ -47,6 +48,7 @@ const refusedRoots = {
     "version",
     "viewer",
     "workspace",
+    "workspaceAi",
   ],
   Mutation: [
     "acceptInvitation",
@@ -84,11 +86,12 @@ const refusedRoots = {
   ],
 };
 
-// Fields refused on the types a client does reach: they name people.
+// Fields refused on the types a client does reach: they name people, or
+// hold what an AI read in the file.
 const refusedNested: Record<string, string[]> = {
   Node: ["grants", "owner", "starred"],
   Folder: ["grants", "owner", "starred"],
-  File: ["grants", "owner", "starred"],
+  File: ["aiDescription", "aiTags", "grants", "owner", "starred"],
 };
 
 const fieldsOf = (name: string) => {
