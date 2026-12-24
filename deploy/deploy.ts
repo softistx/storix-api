@@ -54,6 +54,7 @@ import { BACKUP_OFF_LINE, deploySteps, envProblems, renderPlan } from "./plan";
 import { pruneImages } from "./prune";
 import { pushEnv, pushProblems } from "./push";
 import { bunIn, recreateUi, widgetCheckout } from "./widget";
+import { KEPT_DIR, restoreWidgetFiles, saveWidgetFiles } from "./widget-keep";
 
 // The bumail service key file, found or not (its content is never read here).
 function mailKeyFile(values: Record<string, string>, backup: boolean) {
@@ -216,9 +217,20 @@ step("migrate", "db:sync, then db:migrate (core and every workspace database)");
 await stack.compose("--profile", "ops", "run", "--rm", "migrate");
 
 // Just before `up`: the build empties the dist the running UI has mounted.
+// A host page's cached loader, or an open page, may still ask for the earlier
+// hashed files: they are set aside, and put back beside the new ones.
 if (widget) {
+  const dist = `${widget}/dist`;
+  const kept = `${DEPLOY_DIR}/${KEPT_DIR}`;
+  step("keep", "the current hashed widget files");
+  await saveWidgetFiles(dist, kept);
   step("widget", "the widget bundle");
   await bunIn(widget, "run", "build");
+  const { restored, dropped } = await restoreWidgetFiles(dist, kept);
+  step(
+    "restore",
+    `${restored} earlier files put back, ${dropped} no longer kept`,
+  );
 }
 
 step("up", "");

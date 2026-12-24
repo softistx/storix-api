@@ -148,7 +148,7 @@ export function deploySteps(input: {
         "db:sync then db:migrate (core and every workspace database) in the new image, before the api and the worker roll; a failure stops the deploy with the old containers still up",
       command: `${compose} --profile ops run --rm migrate`,
     },
-    ...(widget ? [widget.build] : []),
+    ...(widget ? [widget.keep, widget.build, widget.restore] : []),
     {
       name: "up",
       detail: `mongo, redis, seaweedfs, init one-shots, api, worker, jobs${options.backup ? ", backup" : ""}${options.ui ? ", ui" : ""}; waits up to ${options.timeout}s for healthy`,

@@ -9,5 +9,7 @@ generated
 
 # The bumail service key of deploy/ (docs/deployment.md, "Mail"): never committed.
 deploy/secrets/
+# The widget's earlier hashed files, kept across builds (docs/deployment.md)
+deploy/.widget-files/
 # Provisioned on the host (the feedback widget's project key)
 deploy/pulsarix.env

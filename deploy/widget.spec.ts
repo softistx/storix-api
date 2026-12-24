@@ -62,6 +62,17 @@ describe("the plan of a deploy with the widget", () => {
     expect(order).not.toContain(-1);
   });
 
+  test("lists the earlier files set aside before the build and put back after", () => {
+    const names = deploySteps(input).map((s) => s.name);
+    const build = names.indexOf("widget");
+
+    expect(names.slice(build - 1, build + 2)).toEqual([
+      "keep",
+      "widget",
+      "restore",
+    ]);
+  });
+
   test("--no-pull leaves the clone as it is and still builds it", () => {
     const all = commands({ options: { ...input.options, noPull: true } });
 
