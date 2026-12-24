@@ -50,16 +50,21 @@ One job at a time, and each new `jobs` container runs all four once at start (th
 
 ## The widget bundle
 
-storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). A missing folder fails `up` (the mount never creates it empty). storix-ui must read `WIDGET_DIST_DIR` for this to serve anything (it has no such route yet).
+storix-widget builds `dist/` (`loader.js`, a hashed bundle, `manifest.json`); storix-ui serves them. The compose file sets `WIDGET_DIST_DIR=/widget` on `ui` and bind-mounts the built `dist` there, read only, from `WIDGET_DIST` (default `../../storix-widget/dist`, relative to `deploy/`). A missing folder fails `up` (the mount never creates it empty).
 
 `bun deploy/deploy.ts --ui` builds the widget itself, in the sibling `storix-widget` checkout, under the same host lock:
 
 1. Unless `--no-pull`, it runs `git pull --ff-only` there, with the other checkouts.
 2. Before any image or migration, it runs `bun install --frozen-lockfile`, with the registry read token. A failed install stops the deploy: nothing is built on old `node_modules`.
-3. After `migrate`, just before `up`, it runs `bun run build`.
-4. After `up`, it recreates the `ui` container. The build deletes and recreates `dist`, so a container started before it keeps a mount of the deleted folder and answers 404 on `/widget/*`. This happens on every `--ui` deploy.
+3. After `migrate`, just before `up`, it copies the current `widget.*.js` and `chunk.*.js` aside into `deploy/.widget-files/` (git-ignored), and runs `bun run build`.
+4. It then puts back in `dist` the files set aside that the new build does not have, with their mtime, and deletes from the folder those older than 14 days (see "Earlier widget files").
+5. After `up`, it recreates the `ui` container. The build deletes and recreates `dist`, so a container started before it keeps a mount of the deleted folder and answers 404 on `/widget/*`. This happens on every `--ui` deploy.
 
 If the deploy stops after the build (a failed `up`), or the build itself fails, the running UI may answer 404 on `/widget/*`. Fix the cause and run the deploy again. By hand, after a `bun run build` of your own, recreate the container: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ui up -d --force-recreate --no-deps ui`.
+
+### Earlier widget files
+
+The build deletes `dist`, but a host page may still hold the loader that names the previous bundle, and an open page may load one of its chunks later. So the hashed files of earlier builds stay beside the new ones for 14 days, counted from each file's own mtime (the build that last wrote it, not the deploy that replaced it: after more than 14 days without a build, the previous files are dropped at once). The new build's files always win, and `loader.js`, `manifest.json` and the other un-hashed files are never kept. A failed build loses nothing: the files wait in `deploy/.widget-files/` for the next deploy. A build run by hand skips all this and leaves only its own files; the next deploy puts back what the folder still holds.
 
 With `WIDGET_DIST` set to another folder, the script builds nothing: you fill that folder, and you recreate the `ui` container when you replace it.
 
