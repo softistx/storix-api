@@ -1,6 +1,7 @@
 export * from "./accounting.utils";
 export * from "./audit.utils";
 export * from "./codes.utils";
+export * from "./insight.utils";
 export * from "./object.utils";
 export * from "./paging.utils";
 export * from "./pdf.utils";

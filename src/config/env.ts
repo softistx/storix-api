@@ -1,5 +1,6 @@
 import { defineEnv } from "@softistx/alxia-env";
 import { z } from "zod";
+import { aiEnv } from "./ai-env";
 import { readClavixSettings } from "./clavix.settings";
 import { mailEnv } from "./mail-env";
 
@@ -146,6 +147,7 @@ export const env = defineEnv({
   // MAIL_FROM: the address every mail is sent from.
   MAIL_FROM: inProduction(z.email(), "noreply@storix.test"),
   ...mailEnv(production),
+  ...aiEnv(),
   // VAPID_KEYS_FILE: the JSON file of the Web Push key pair
   // (docs/deployment.md, Web Push). Without it push is unavailable.
   VAPID_KEYS_FILE: unsetIfEmpty,

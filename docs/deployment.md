@@ -156,6 +156,39 @@ Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in 
 
 A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final and not retried, except a refusal of the key or of the sender's domain, which an operator can fix; an outage, rate limit or quota (`MailFailure`) is retried by the queue. Every notice mail carries an `idempotencyKey`, so a retry never sends it twice. The `worker` still drains the `mails` queue of mails queued by an earlier release.
 
+## AI tags and OCR
+
+Off unless `AI_PROVIDER` is set, and then still off for each workspace until someone who manages it turns it on in its settings.
+
+**What is sent, and when.** For a workspace that turned it on: the preview (never the original) of each JPEG, PNG or WebP picture, and the first 5 pages, drawn as pictures, of each PDF that holds no text. Nothing else: no file name, folder, person or id. Other files are never sent. One blob is read once; copies and versions share the answer. A new file is queued once its preview or its text extraction is done; older files are queued a few at a time by the storage sweep. Turning it off stops every further send, the jobs already queued included; what was stored stays.
+
+**What is stored**, in the workspace's database: up to 12 tags, a description of at most 300 characters and the language (`fileInsights`), the text read (the file's text row, so content search finds it) and the month's count of files and tokens (`aiUsage`). The answer is treated as untrusted data.
+
+**Cost.** Each workspace has a monthly number of files (500 by default, UTC calendar month). A file takes one call, plus one more if the answer has the wrong shape. Over the number, files wait for the next month.
+
+| Variable | Meaning |
+| -------- | ------- |
+| `AI_PROVIDER` | `anthropic` or `ollama`; unset: no AI |
+| `AI_MODEL` | required with a provider: a model that reads pictures and calls tools; no default |
+| `OLLAMA_BASE_URL` | required with `ollama`; the server must be reachable from the `api`, `worker` and `jobs` services |
+| `ANTHROPIC_KEY_PATH` | (`deploy/.env`) the host file of the Anthropic key, e.g. `./secrets/anthropic_api_key`, mounted read only as `ANTHROPIC_API_KEY_FILE` |
+
+A provider set halfway stops the boot of the `api`, the `worker` and the sweep.
+
+**Anthropic.** Write the key from a prompt, as for the [mail key](#mail):
+
+```sh
+mkdir -p deploy/secrets && chmod 700 deploy/secrets
+(umask 077; read -rs -p 'API key: ' k && printf '%s' "$k" > deploy/secrets/anthropic_api_key.new && mv -f deploy/secrets/anthropic_api_key.new deploy/secrets/anthropic_api_key; unset k)
+docker run --rm -v "$PWD/deploy/secrets:/s" alpine chown 1000:1000 /s/anthropic_api_key
+```
+
+Then set `AI_PROVIDER=anthropic`, `AI_MODEL` and `ANTHROPIC_KEY_PATH=./secrets/anthropic_api_key` in `deploy/.env` and redeploy.
+
+**Ollama** keeps the pictures on your own network: set `AI_PROVIDER=ollama`, `AI_MODEL` (a vision model that supports tools) and `OLLAMA_BASE_URL`, and redeploy.
+
+To turn AI off for the whole instance, unset `AI_PROVIDER` and redeploy.
+
 ## Web Push
 
 Optional. With a VAPID key pair the API sends notices to the browsers a person subscribed; without one `subscribePush` answers `push-unavailable`, `notificationPreferences` says push is not available, and everything else (in-app notices, mail) works. The API and the worker boot either way.

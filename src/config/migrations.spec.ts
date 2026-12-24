@@ -68,6 +68,8 @@ describe("the core migrations", () => {
     "2027-01-03-tokens-errors",
     "2027-01-04-public-errors",
     "2027-01-05-usages-errors",
+    "2027-01-06-ai-errors",
+    "2027-01-07-workspaces-ai-settings",
   ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",

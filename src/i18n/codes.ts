@@ -11,6 +11,7 @@ import { invitations } from "@/core/invitations/invitations.errors";
 import { members } from "@/core/members/members.errors";
 import { storage } from "@/core/storage/storage.errors";
 import { auth, validation } from "@/core/system/system.errors";
+import { ai } from "@/core/workspaces/ai.errors";
 import { workspaces } from "@/core/workspaces/workspaces.errors";
 import { files, versions } from "@/modules/files/files.errors";
 import { links } from "@/modules/links/links.errors";
@@ -28,6 +29,7 @@ export const errorCodes = [
   ...validation,
   ...identity,
   ...workspaces,
+  ...ai,
   ...members,
   ...invitations,
   ...shares,

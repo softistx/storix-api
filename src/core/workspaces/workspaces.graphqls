@@ -7,14 +7,15 @@ type Workspace {
   "The caller's role in it."
   myRole: WorkspaceRole!
   createdAt: DateTime!
-  "What an administrator tunes: the retention of the trash and of versions, and the share link policy."
+  "What an administrator tunes: the retention of the trash and of versions, the share link policy and the AI reading."
   settings: WorkspaceSettings!
 }
 
 """
 The workspace's settings. The retention job (`bun run retention`) applies the
 trash's and the versions'; the link ones are checked when a share link is
-made, changed or re-issued, and change no existing link by themselves.
+made, changed or re-issued, and change no existing link by themselves. The AI
+ones decide what is sent to the AI provider from then on (`workspaceAi`).
 """
 type WorkspaceSettings {
   "Days a trashed item stays in the trash before it is purged; 30 by default."
@@ -27,6 +28,14 @@ type WorkspaceSettings {
   linkMaxDays: Int!
   "Whether a share link needs a password; false by default."
   linkPasswordRequired: Boolean!
+  """
+  Whether pictures and scanned PDFs are sent to the server's AI provider for
+  tags, a description and their text; false by default. Turning it off sends
+  nothing more; what was already read stays, and stays searchable.
+  """
+  aiEnabled: Boolean!
+  "Most files the AI reads in a UTC month; 500 by default."
+  aiMonthlyFiles: Int!
 }
 
 "The settings to change; the ones left out keep their value."
@@ -36,6 +45,9 @@ input WorkspaceSettingsInput {
   versionsDays: Int @constraint(min: 1, max: 3650)
   linkMaxDays: Int @constraint(min: 1, max: 3650)
   linkPasswordRequired: Boolean
+  "Refused with `ai.errors.disabled` when true and the server has no AI provider."
+  aiEnabled: Boolean
+  aiMonthlyFiles: Int @constraint(min: 1, max: 100000)
 }
 
 input CreateWorkspaceInput {
@@ -74,7 +86,8 @@ extend type Mutation {
   """
   Changes the workspace's settings. Needs `workspace:manage` (OWNER and ADMIN).
   Audited as `workspace.settings`. 400 `validation.errors.invalid-input` for a
-  value out of range.
+  value out of range; 400 `ai.errors.disabled` for `aiEnabled: true` on a
+  server with no AI provider.
   """
   updateWorkspaceSettings(input: WorkspaceSettingsInput!): WorkspaceSettings!
 

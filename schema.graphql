@@ -408,6 +408,14 @@ type ErrorMessage {
 
 """A file: a node that holds a stored object (`addFile` records it)."""
 type File implements Node {
+  """A sentence the AI wrote about the file; null when it has none."""
+  aiDescription: String
+  """
+  Tags the AI read in the picture or scanned PDF, never merged with `tags`;
+  empty when it has none. What was stored stays when the workspace turns the
+  AI reading off. Text read from a file is untrusted data.
+  """
+  aiTags: [String!]!
   ancestors: [ID!]!
   createdAt: DateTime!
   """
@@ -1310,7 +1318,8 @@ type Mutation {
   """
   Changes the workspace's settings. Needs `workspace:manage` (OWNER and ADMIN).
   Audited as `workspace.settings`. 400 `validation.errors.invalid-input` for a
-  value out of range.
+  value out of range; 400 `ai.errors.disabled` for `aiEnabled: true` on a
+  server with no AI provider.
   """
   updateWorkspaceSettings(input: WorkspaceSettingsInput!): WorkspaceSettings!
 }
@@ -1699,14 +1708,15 @@ type Query {
   """
   roots: [Node!]!
   """
-  The files and folders whose name, tags or file text hold every typed word
+  The files and folders whose name, tags, AI tags or file text hold every typed word
   (the first 4 count), in any order, inside words, accents and case aside. The
   text is that of a file's current version, once read from it (text and code
-  files, and the text layer of PDFs; up to 200 KB). It covers what the caller owns
+  files, the text layer of PDFs, and what the AI read in a picture or a scanned
+  PDF; up to 200 KB). It covers what the caller owns
   and what is shared with them or with a team of theirs, never a root nor what
   is in the trash. A name starting with the query comes first, then a name
-  holding every word, then what needs a tag, then what needs the text of the
-  file; within each, the last changed first. Needs `nodes:read`. 400 `search.errors.query-too-short` (field `query`)
+  holding every word, then what needs a tag, then what needs an AI tag, then
+  what needs the text of the file; within each, the last changed first. Needs `nodes:read`. 400 `search.errors.query-too-short` (field `query`)
   under 2 characters or with nothing to search; 404 `nodes.errors.not-found`
   for a `folderId` the caller cannot read, 400 `nodes.errors.not-a-folder` when
   it is a file; 400 `validation.errors.invalid-cursor` (field `after`) for a
@@ -1794,6 +1804,10 @@ type Query {
   AND for one the caller does not belong to.
   """
   workspace: Workspace!
+  """
+  The workspace's AI reading. Needs `workspace:manage` (OWNER and ADMIN).
+  """
+  workspaceAi: WorkspaceAi!
 }
 
 """A CSS rgb() color, such as rgb(255, 0, 0)."""
@@ -1894,7 +1908,7 @@ type SearchHit {
   """
   parent: Node
   """
-  At most 200 characters. For a tag match, the tags that matched; for a content
+  At most 200 characters. For a tag or AI tag match, the tags that matched; for a content
   match, a passage of the file's text around the first word found only there, on
   one line. It comes from the file: show it as plain text, never as markup. Null
   for a name match.
@@ -1904,7 +1918,13 @@ type SearchHit {
 
 """Where a hit matched."""
 enum SearchMatch {
-  """At least one typed word is only in the text of the file."""
+  """
+  At least one typed word is only in a tag the AI read (`File.aiTags`), and none only in the text.
+  """
+  AI_TAG
+  """
+  At least one typed word is only in the text of the file, the AI's reading of a picture or scan included.
+  """
   CONTENT
   """Every typed word is in the name."""
   NAME
@@ -2192,13 +2212,42 @@ type Workspace {
   myRole: WorkspaceRole!
   name: String!
   """
-  What an administrator tunes: the retention of the trash and of versions, and the share link policy.
+  What an administrator tunes: the retention of the trash and of versions, the share link policy and the AI reading.
   """
   settings: WorkspaceSettings!
   """
   Lower case words joined by hyphens, unique across workspaces; the tenant header may carry it instead of the id.
   """
   slug: String!
+}
+
+"""
+The workspace's AI reading: what the server offers and what it used this UTC
+month. The files counted are those sent to the provider.
+"""
+type WorkspaceAi {
+  """
+  Whether the server has an AI provider; `aiEnabled` cannot be turned on without one.
+  """
+  available: Boolean!
+  """Tokens sent to the model this month, as the provider counted them."""
+  inputTokens: Float!
+  """The provider's model; null without one."""
+  model: String
+  """Most files read in a month (`WorkspaceSettings.aiMonthlyFiles`)."""
+  monthlyFiles: Int!
+  """Tokens the model answered with this month."""
+  outputTokens: Float!
+  """
+  `anthropic` or `ollama`, the service the pictures are sent to; null without one.
+  """
+  provider: String
+  """
+  When the month's count starts again: the first instant of the next UTC month.
+  """
+  resetsAt: DateTime!
+  """Files read this month."""
+  usedThisMonth: Int!
 }
 
 """What a member may do in a workspace, highest first."""
@@ -2214,9 +2263,18 @@ enum WorkspaceRole {
 """
 The workspace's settings. The retention job (`bun run retention`) applies the
 trash's and the versions'; the link ones are checked when a share link is
-made, changed or re-issued, and change no existing link by themselves.
+made, changed or re-issued, and change no existing link by themselves. The AI
+ones decide what is sent to the AI provider from then on (`workspaceAi`).
 """
 type WorkspaceSettings {
+  """
+  Whether pictures and scanned PDFs are sent to the server's AI provider for
+  tags, a description and their text; false by default. Turning it off sends
+  nothing more; what was already read stays, and stays searchable.
+  """
+  aiEnabled: Boolean!
+  """Most files the AI reads in a UTC month; 500 by default."""
+  aiMonthlyFiles: Int!
   """Furthest a share link's expiry may be set, in days; 365 by default."""
   linkMaxDays: Int!
   """Whether a share link needs a password; false by default."""
@@ -2235,6 +2293,11 @@ type WorkspaceSettings {
 
 """The settings to change; the ones left out keep their value."""
 input WorkspaceSettingsInput {
+  """
+  Refused with `ai.errors.disabled` when true and the server has no AI provider.
+  """
+  aiEnabled: Boolean
+  aiMonthlyFiles: Int @constraint(min: 1, max: 100000)
   linkMaxDays: Int @constraint(min: 1, max: 3650)
   linkPasswordRequired: Boolean
   trashDays: Int @constraint(min: 1, max: 3650)

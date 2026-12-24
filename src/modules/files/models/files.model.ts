@@ -23,6 +23,9 @@ export const blobs = defineCollection({
     // When the blob's text was read (or found unreadable, or given up on);
     // missing until then, which is what the backfill looks for.
     textAt: z.date().optional(),
+    // When the AI job had its say on the blob (analysed, or nothing to send);
+    // missing until then, which is what the AI backfill looks for.
+    aiAt: z.date().optional(),
   }),
   timestamps: true,
   indexes: [
@@ -31,6 +34,7 @@ export const blobs = defineCollection({
     { key: { key: 1 }, unique: true, name: "blobs_key_unique" },
     { key: { refs: 1, releasedAt: 1 }, name: "blobs_released" },
     { key: { textAt: 1, _id: 1 }, name: "blobs_text" },
+    { key: { aiAt: 1, _id: 1 }, name: "blobs_ai" },
   ],
 });
 
@@ -47,6 +51,8 @@ export const fileTexts = defineCollection({
     // At most `MAX_TEXT_BYTES` of UTF-8; empty unless `extracted`.
     text: z.string(),
     truncated: z.boolean(),
+    // `ai`: the text is the OCR of the AI job, not the file's own.
+    origin: z.enum(["ai"]).optional(),
   }),
   timestamps: true,
   indexes: [{ key: { key: 1 }, unique: true, name: "fileTexts_key_unique" }],
@@ -127,4 +133,34 @@ export const sweepLocks = defineCollection({
     heldBy: z.string().min(1),
     until: z.date(),
   }),
+});
+
+// What the AI said of a blob (plan §3.10): sanitised, never merged into the
+// user's tags. `failed`: a second try could not help.
+export const fileInsights = defineCollection({
+  name: "fileInsights",
+  schema: z.object({
+    _id: id(),
+    key: z.string().min(1),
+    status: z.enum(["done", "failed"]),
+    tags: z.array(z.string()),
+    description: z.string(),
+    language: z.string(),
+  }),
+  timestamps: true,
+  indexes: [{ key: { key: 1 }, unique: true, name: "fileInsights_key_unique" }],
+});
+
+// The AI budget of one UTC month: the files analysed and the tokens spent.
+export const aiUsage = defineCollection({
+  name: "aiUsage",
+  schema: z.object({
+    _id: id(),
+    month: z.string(),
+    files: z.number().int(),
+    inputTokens: z.number().int(),
+    outputTokens: z.number().int(),
+  }),
+  timestamps: true,
+  indexes: [{ key: { month: 1 }, unique: true, name: "aiUsage_month_unique" }],
 });

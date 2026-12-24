@@ -12,6 +12,7 @@ export {
   type RenditionsQueue,
   renditionKindOf,
 } from "./rules";
+export type { AiAnnounce, AiQueue, AiSettingsOf } from "./rules/ai.rules";
 export type {
   SweepBucket,
   SweepOptions,
@@ -20,6 +21,7 @@ export type {
 export {
   accounted,
   addFile,
+  aiHandler,
   extractionHandler,
   fileReader,
   largestFiles,
@@ -40,7 +42,13 @@ export {
   sweepWorkspace,
 } from "./services";
 export { heldByKey } from "./services/access.service";
+export { readInsights } from "./services/ai.store.service";
+export { enqueueAi } from "./services/enqueue.service";
 export { readPassages } from "./services/texts.read.service";
 export { fileOf, isQuotaExceeded, recordFileAdd } from "./utils";
 export { readPdfText } from "./utils/pdf.utils";
-export { passageOf, textHitsStage } from "./utils/text.search.utils";
+export {
+  insightHitsStage,
+  passageOf,
+  textHitsStage,
+} from "./utils/text.search.utils";

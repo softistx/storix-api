@@ -9,6 +9,7 @@ import {
   RELEASED_BRAKE,
   type RenditionsQueue,
 } from "../rules";
+import { AI_BATCH, type AiQueue, type AiSettingsOf } from "../rules/ai.rules";
 import {
   cannotAfford,
   jobKeyOf,
@@ -19,6 +20,7 @@ import {
   type SweepBucket,
   type SweepReport,
 } from "../utils";
+import { queueUnanalysed } from "./ai.requeue.service";
 import { queueUnreadTexts } from "./extraction.requeue.service";
 import {
   giveSweepLockBack,
@@ -51,6 +53,9 @@ export interface SweepOptions extends StuckOptions {
   // `extractionBatch` per workspace and run.
   extraction?: ExtractionQueue;
   extractionBatch?: number;
+  // Given (a provider is configured), the sweep also queues for the AI the
+  // blobs it had no say on, in the workspaces that opted in.
+  ai?: { queue: AiQueue; settingsOf: AiSettingsOf };
   log?: (message: string) => void;
   now?: () => Date;
   orphanMarginMs?: number;
@@ -351,6 +356,7 @@ async function sweepLocked(
   if (run.lost || !(await run.renew())) return { ...report, skipped: true };
   if (options.renditions) await requeueStep(run, options.renditions, options);
   if (options.extraction) await textStep(run, options.extraction, options);
+  if (options.ai) await aiStep(run, options.ai);
   return report;
 }
 
@@ -433,6 +439,28 @@ async function textStep(
   } catch (error) {
     run.log(
       `unread texts ${run.workspaceId}: not queued: ${error instanceof Error ? error.message : error}`,
+    );
+    run.report.failed += 1;
+  }
+}
+
+// After the texts: the AI backfill, paced and within the month's budget.
+async function aiStep(
+  run: Sweep,
+  ai: NonNullable<SweepOptions["ai"]>,
+): Promise<void> {
+  try {
+    const settings = await ai.settingsOf(run.workspaceId);
+    if (!settings) return;
+    run.report.analyses = await queueUnanalysed(
+      run.mongo,
+      ai.queue,
+      run.workspaceId,
+      { settings, batch: AI_BATCH, now: new Date() },
+    );
+  } catch (error) {
+    run.log(
+      `unread pictures ${run.workspaceId}: not queued: ${error instanceof Error ? error.message : error}`,
     );
     run.report.failed += 1;
   }

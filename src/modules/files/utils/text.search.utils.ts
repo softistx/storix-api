@@ -32,6 +32,37 @@ export const textHitsStage = (
   },
 });
 
+// The same for the tags the AI read in the blob, as `aiDoc[0].hits`.
+export const insightHitsStage = (
+  keyField: string,
+  patterns: readonly RegExp[],
+): Document => ({
+  $lookup: {
+    from: "fileInsights",
+    localField: keyField,
+    foreignField: "key",
+    pipeline: [
+      {
+        $project: {
+          _id: 0,
+          hits: patterns.map((regex) => ({
+            $anyElementTrue: [
+              {
+                $map: {
+                  input: { $ifNull: ["$tags", []] },
+                  as: "tag",
+                  in: { $regexMatch: { input: "$$tag", regex } },
+                },
+              },
+            ],
+          })),
+        },
+      },
+    ],
+    as: "aiDoc",
+  },
+});
+
 // The passages of the texts of these blobs: per pattern, the text around its
 // first match, or null.
 export const passagesPipeline = (

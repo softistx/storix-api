@@ -2,6 +2,7 @@ import { alxia, health } from "@softistx/alxia";
 import { graphql, type ServerContext } from "@softistx/alxia-graphql";
 import type { MediaBucket } from "@softistx/alxia-media";
 import type { Mailer } from "@softistx/mail";
+import { serverAi } from "./config/ai";
 import {
   identity as serverIdentity,
   webhooks as serverWebhooks,
@@ -38,6 +39,7 @@ import {
   type UploadLimit,
 } from "./core/storage";
 import type { Translations } from "./core/translations/translations.load";
+import type { AiInfo } from "./http/context";
 import { type Base, createBase } from "./http/context";
 import { clientHeader } from "./http/csrf";
 import { graphqlPlugins } from "./http/graphql-plugins";
@@ -88,6 +90,8 @@ export function createApp(
     renditions?: RenditionsQueue | undefined;
     // The `extraction` queue (`undefined`: no text is read from a file).
     extraction?: ExtractionQueue | undefined;
+    // The AI provider a workspace may turn on (`undefined`: no AI).
+    ai?: AiInfo | undefined;
     // What the app hands down to the kernel (src/config/wiring.ts): the member
     // listeners and the audit port, which specs may replace, and the
     // translations `boot` loaded (without them `errorCatalogue` fails).
@@ -116,6 +120,7 @@ export function createApp(
     "renditions" in options ? options.renditions : appRedis?.queues.renditions;
   const extraction =
     "extraction" in options ? options.extraction : appRedis?.queues.extraction;
+  const ai = "ai" in options ? options.ai : serverAi();
   const identity = options.identity ?? serverIdentity;
   const notices = noticesOf(identity, options);
   const notify =
@@ -151,6 +156,7 @@ export function createApp(
             media: bucket,
             renditions,
             extraction,
+            ai,
             members,
             teams: options.teams ?? serverTeams,
             audit: options.audit ?? serverAuditor,

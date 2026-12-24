@@ -1,4 +1,5 @@
 import type { NodeDoc } from "@/modules/nodes/public";
+import { aiJobId } from "@/queues/ai";
 import { extractionJobId } from "@/queues/extraction";
 import { type RenditionJob, renditionJobId } from "@/queues/renditions";
 import type { FilesMongo } from "../models";
@@ -7,6 +8,7 @@ import {
   type RenditionsQueue,
   textKindOf,
 } from "../rules";
+import type { AiQueue, AiSettingsOf } from "../rules/ai.rules";
 
 // Adds the node's `renditions` job (`redo` names a repeat of the same blob's
 // job, see `renditionJobId`). When Redis refuses it, the previews are given
@@ -59,6 +61,25 @@ export async function enqueueExtraction(
   } catch (error) {
     console.error(
       `storix-api: could not queue the text of ${key} in workspace ${workspaceId}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
+
+// Adds the blob's `ai` job when the workspace opted in. A refusal is logged and
+// nothing else: the sweep's backfill queues it again.
+export async function enqueueAi(
+  queue: AiQueue,
+  settingsOf: AiSettingsOf,
+  workspaceId: string,
+  key: string,
+): Promise<void> {
+  try {
+    if (!(await settingsOf(workspaceId))?.aiEnabled) return;
+    const job = { workspaceId, key };
+    await queue.add(job, { id: aiJobId(job) });
+  } catch (error) {
+    console.error(
+      `storix-api: could not queue the AI reading of ${key} in workspace ${workspaceId}: ${error instanceof Error ? error.message : error}`,
     );
   }
 }

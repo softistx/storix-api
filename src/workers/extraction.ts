@@ -2,6 +2,7 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import type { AppRedis } from "../config/redis";
 import { store } from "../config/tenancy";
 import {
+  type AiAnnounce,
   extractionHandler,
   filesMongo,
   markExtractionFailed,
@@ -19,6 +20,7 @@ export function startExtractionWorker(
   bucket: MediaBucket,
   pdfText: PdfText,
   options: {
+    announce?: AiAnnounce;
     concurrency?: number;
     log?: (message: string) => void;
   } = {},
@@ -26,6 +28,7 @@ export function startExtractionWorker(
   const log = options.log ?? ((message: string) => console.warn(message));
   const deps = {
     bucket,
+    ...(options.announce && { announce: options.announce }),
     mongoOf: async (workspaceId: string) =>
       filesMongo(await store.databaseOf(workspaceId)),
     pdfText,

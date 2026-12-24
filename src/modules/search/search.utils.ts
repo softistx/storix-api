@@ -4,16 +4,21 @@ import {
   searchWords,
 } from "@softistx/mongo/search";
 import type { Document, ObjectId } from "mongodb";
-import { passageOf, textHitsStage } from "@/modules/files/public";
+import {
+  insightHitsStage,
+  passageOf,
+  textHitsStage,
+} from "@/modules/files/public";
 
 // The query pieces of a search, none of them reading a collection.
 
 export const MAX_SNIPPET_LENGTH = 200;
 
 // 1: the name starts with the query; 2: it holds every word; 3: a tag is
-// needed; 4: the text of the file is needed.
+// needed; 4: a tag the AI read is needed; 5: the text of the file is needed.
 export const RANK_TAG = 3;
-export const RANK_CONTENT = 4;
+export const RANK_AI_TAG = 4;
+export const RANK_CONTENT = 5;
 
 export interface SearchInput {
   // Already checked (`checkQuery`).
@@ -93,14 +98,19 @@ const at = (array: unknown, index: number): Document => ({
   $arrayElemAt: [array, index],
 });
 
-// The nodes holding every word in their name, a tag or the text of their file,
-// with their rank. The text is looked up only when the name and the tags do not
+// The nodes holding every word in their name, a tag, an AI tag or the text of
+// their file, with their rank. The last two are looked up only when the name and the tags do not
 // hold every word, and is never carried: only which words it holds.
 export function wordStages(query: string): Document[] {
   const patterns = wordPatterns(query);
   const whole = foldedPattern(query);
   const starts = new RegExp(`^${whole.source}`, whole.flags);
   const textHits = { $ifNull: [{ $first: "$doc.hits" }, []] };
+  const aiHits = { $ifNull: [{ $first: "$aiDoc.hits" }, []] };
+  // Per word: in the name, a tag or an AI tag.
+  const tagged = patterns.map((_, i) => ({
+    $or: [at("$known", i), at(aiHits, i)],
+  }));
   return [
     {
       $project: {
@@ -121,12 +131,11 @@ export function wordStages(query: string): Document[] {
       },
     },
     textHitsStage("textKey", patterns),
+    insightHitsStage("textKey", patterns),
     {
       $match: {
         $expr: {
-          $and: patterns.map((_, i) => ({
-            $or: [at("$known", i), at(textHits, i)],
-          })),
+          $and: tagged.map((word, i) => ({ $or: [word, at(textHits, i)] })),
         },
       },
     },
@@ -145,7 +154,13 @@ export function wordStages(query: string): Document[] {
                   $cond: [
                     { $allElementsTrue: ["$known"] },
                     RANK_TAG,
-                    RANK_CONTENT,
+                    {
+                      $cond: [
+                        { $allElementsTrue: [tagged] },
+                        RANK_AI_TAG,
+                        RANK_CONTENT,
+                      ],
+                    },
                   ],
                 },
               ],
@@ -209,9 +224,11 @@ export function matchedAs(
   query: string,
   node: { name: string; tags: readonly string[]; blobKey?: string | null },
   passages: ReadonlyMap<string, (string | null)[]>,
+  insights: ReadonlyMap<string, { tags: readonly string[] }> = new Map(),
 ) {
+  const aiTags = insights.get(node.blobKey ?? "")?.tags ?? [];
   if (rank === RANK_CONTENT) {
-    const word = contentWordOf(query, node.name, node.tags);
+    const word = contentWordOf(query, node.name, [...node.tags, ...aiTags]);
     const raw = passages.get(node.blobKey ?? "")?.[word];
     return {
       matchedIn: "CONTENT" as const,
@@ -222,6 +239,12 @@ export function matchedAs(
     return {
       matchedIn: "TAG" as const,
       snippet: snippetOf(query, node.tags),
+    };
+  }
+  if (rank === RANK_AI_TAG) {
+    return {
+      matchedIn: "AI_TAG" as const,
+      snippet: snippetOf(query, aiTags),
     };
   }
   return { matchedIn: "NAME" as const, snippet: null };

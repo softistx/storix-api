@@ -114,11 +114,19 @@ export type Base = ReturnType<typeof createBase>;
 // and size from.
 // The `renditions` queue (`undefined` without Redis) takes the job of each
 // upload that has previews.
+// The server's AI provider, as the UI names it to a workspace's managers.
+export interface AiInfo {
+  provider: "anthropic" | "ollama";
+  model: string;
+}
+
 export interface Extras {
   media: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
   // The same for the text of each readable file.
   extraction: ExtractionQueue | undefined;
+  // The AI provider (`undefined` when none is configured).
+  ai: AiInfo | undefined;
   // What the app hands down to the kernel (src/config/wiring.ts): who is told
   // of a member joining or leaving, the audit log's port, and the translations
   // `boot` loaded (`undefined` until then).

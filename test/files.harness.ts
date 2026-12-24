@@ -61,6 +61,7 @@ export function filesWorld(
     // A fake `extraction` queue: nothing runs it, the spec reads its jobs.
     extraction?: ExtractionQueue;
     client?: NonNullable<Parameters<typeof world>[0]>["client"];
+    ai?: NonNullable<Parameters<typeof world>[0]>["ai"];
     limits?: NonNullable<Parameters<typeof world>[0]>["limits"];
     // The scoped tokens' store, over this world's Redis.
     tokens?: (
@@ -100,6 +101,7 @@ export function filesWorld(
             : options.renditions,
       }),
       ...(options.extraction && { extraction: options.extraction }),
+      ...(options.ai && { ai: options.ai }),
       media: {
         bucket: ctx.bucket,
         limit: createUploadLimit(ctx.client, {

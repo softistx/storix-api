@@ -29,3 +29,4 @@ export {
   workspaceOf,
   workspaceRegistry,
 } from "./services";
+export { notFound as workspaceNotFound } from "./workspaces.errors";
