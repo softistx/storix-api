@@ -205,7 +205,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
 
 ### 3.6 Access model
 
-- **Workspace roles**: `OWNER` (everything, deletes the workspace), `ADMIN` (members, teams,
+- **Workspace roles**: `OWNER` (everything, the only role that makes or changes an owner), `ADMIN` (members, teams,
   settings, client apps, audit, storage), `MEMBER` (own files and what is shared with them).
 - **Ownership (Q2)**: each member has a private root ("My files"). A node belongs to the owner
   of its root. Nothing is visible to another member until shared. An admin does not browse
@@ -530,7 +530,7 @@ are edited in place; peer sections are tabs (pill bar, `?tab=`, short labels wit
 | S15f | Settings › Audit | filterable log (actor, action, target, date), export CSV | empty, large range |
 | S16 | `/account/security` | Password, second factor, sessions | read-only with in-place edit |
 | S17 | `/s/:token` | **Public link**: password form; a file (preview, Download); a folder (read-only browser); a drop zone (`DROP`) with a per-file list and a "sent" confirmation | one identical "link not available" page for unknown, expired, revoked; locked with wait; no app chrome, no session, `noindex` |
-| S18 | resource routes | `/media/*` (proxy), `/s/:token/media/*` (link proxy), `/widget/v1/*` (widget files), `/help/guide.pdf`, `/health` | not screens; in `help:check`'s ignore list |
+| S18 | resource routes | `/media/*` (proxy), `/s/:token/media/*` (link proxy), `/widget/*` (widget files), `/help/guide.pdf`, `/health` | not screens; in `help:check`'s ignore list |
 
 Each signed-in screen is covered by a flow doc per role and opens from the help button
 (`write-flow-docs-and-help`; `help:check` in `verify`). Captures at 360 and 1440 px, light and
@@ -572,7 +572,7 @@ const source = createStorixSource({
 ### 5.2 The script: `loader.js` and `<storix-widget>`
 
 ```html
-<script src="https://<storix-host>/widget/v1/loader.js" async></script>
+<script src="https://<storix-host>/widget/loader.js" async></script>
 <script>
   StorixWidget.init({ getToken: () => fetch("/api/storix-token").then((r) => r.json()) });
   const files = await StorixWidget.pick({ multiple: true, kinds: ["image", "pdf"] });
@@ -594,7 +594,7 @@ const source = createStorixSource({
   `storix:error` (`{ code }`).
 - **npm form of the same**: `import { mount, pick } from "@softistx/storix-widget"`, browser
   only, `apiBase` required.
-- **Versioning**: `/widget/v1/` keeps its contract; a breaking change is `/v2/` and a major.
+- **Versioning**: `/widget/` keeps its contract; a breaking change is `/v2/` and a major.
   storix-ui serves the widget's `dist` from `WIDGET_DIST_DIR` (`loader.js` `max-age=300`,
   hashed bundles `immutable`).
 - **For the integrator**: `script-src` and `connect-src` for the storix host; the origin must
@@ -738,7 +738,7 @@ workflows are disabled, a new repository's `ci.yml` is disabled at creation
 | A30 | `feat(usages): where a file is used` | `usages`, `setFileUsage`, `removeFileUsage`, `File.usages`, `usageCount`, the in-use rule on trash | ported `media.usage.spec.ts` cases; `force` trashes a used file | A27 |
 | U21 | `feat(client-apps): the client apps tab` | S15e, "Open folder" on an app space | captures; step-up; no secret field | U5, A27 |
 | U22 | `feat(audit): the audit tab` | S15f | captures; filters in the URL; CSV export | U5, A6 |
-| U23 | `feat(widget): serve the widget files` | `/widget/v1/*` from `WIDGET_DIST_DIR` | traversal specs; cache headers; 404 when unset in production | U0, W0 |
+| U23 | `feat(widget): serve the widget files` | `/widget/*` from `WIDGET_DIST_DIR` | traversal specs; cache headers; 404 when unset in production | U0, W0 |
 | W1 | `feat(source): the storix file source` | `createStorixSource` (§5.1), token refresh, blob-URL cache, `storixRef` | unit tests against a stub of `/public`; an expired token is renewed once, then surfaces `tokens.errors.invalid` | W0, A29 |
 | W2 | `feat(widget): the picker` | `pick()`, config, events, locales, theme seed; `FilePickerDialog` in the shadow root | host-fixture test picks a file; captures at 360 and 1440, light and dark; the leak test stays green | W1, UP-10 |
 | W3 | `feat(widget): the inline manager and the drop zone` | `mount()` in `manager` and `dropzone` modes with uploads | upload in the fixture ends with `storix:upload`; refusals worded | W2 |
