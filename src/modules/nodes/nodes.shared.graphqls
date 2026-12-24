@@ -1,13 +1,23 @@
+"How many nodes the caller's two shared lists hold, under one filter."
+type SharedCounts {
+  "What `sharedWithMe` lists."
+  withMe: Int!
+  "What `sharedByMe` lists."
+  byMe: Int!
+}
+
 extend type Query {
   """
   What is shared with the caller, by a grant to them or to one of their teams,
   one page, folders first then by name. Only the topmost shared node is
   listed: a node under a folder that is shared with the caller too is reached
-  through it. The caller's own nodes and trashed ones are left out. Needs
+  through it. The caller's own nodes and trashed ones are left out. `filter`
+  narrows the nodes listed; it does not look inside a shared folder. Needs
   `nodes:read`. 400 `validation.errors.invalid-cursor` (field `after`) for a
-  cursor of another listing.
+  cursor of another listing or filter.
   """
   sharedWithMe(
+    filter: NodeFilter
     first: Int! = 50 @constraint(min: 1, max: 100)
     after: String @constraint(maxLength: 500)
   ): NodePage!
@@ -16,11 +26,18 @@ extend type Query {
   (to a member or a team), one page, folders first then by name. Only the
   topmost node is listed, not one under a node that is listed too. A node an
   owner shared and an editor shared again is the editor's here, not the
-  owner's. Needs `nodes:read`. 400 `validation.errors.invalid-cursor` (field
-  `after`).
+  owner's. `filter` narrows the nodes listed; it does not look inside a shared
+  folder. Needs `nodes:read`. 400 `validation.errors.invalid-cursor` (field
+  `after`) for a cursor of another listing or filter.
   """
   sharedByMe(
+    filter: NodeFilter
     first: Int! = 50 @constraint(min: 1, max: 100)
     after: String @constraint(maxLength: 500)
   ): NodePage!
+  """
+  How many nodes `sharedWithMe` and `sharedByMe` list under a filter. Needs
+  `nodes:read`.
+  """
+  sharedCounts(filter: NodeFilter): SharedCounts!
 }

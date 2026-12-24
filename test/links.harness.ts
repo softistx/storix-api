@@ -12,7 +12,7 @@ export const CREATE_LINK = `mutation($input: CreateShareLinkInput!) { createShar
 export const UPDATE_LINK = `mutation($id: ID!, $input: UpdateShareLinkInput!) { updateShareLink(id: $id, input: $input) { ${LINK} } }`;
 export const REISSUE_LINK = `mutation($id: ID!) { reissueShareLink(id: $id) { token link { ${LINK} } } }`;
 export const REVOKE_LINK = `mutation($id: ID!) { revokeShareLink(id: $id) { ${LINK} } }`;
-export const LIST_LINKS = `query($first: Int, $after: String) { shareLinks(first: $first, after: $after) { links { ${LINK} } pageInfo { endCursor hasNextPage hasPreviousPage } } }`;
+export const LIST_LINKS = `query($status: ShareLinkStatus, $first: Int, $after: String) { shareLinks(status: $status, first: $first, after: $after) { links { ${LINK} } pageInfo { endCursor hasNextPage hasPreviousPage } } }`;
 export const NODE_LINKS =
   "query($id: ID!) { node(id: $id) { links { id status } } }";
 export const SHARE =

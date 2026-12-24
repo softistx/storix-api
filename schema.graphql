@@ -1395,6 +1395,8 @@ input NodeFilter {
   name: String @constraint(maxLength: 255)
   """Files that carry all of these tags. Leaves the folders out."""
   tags: [String!] @constraint(maxItems: 20)
+  """Folders only, or files only."""
+  type: NodeType
 }
 
 """
@@ -1679,7 +1681,8 @@ type Query {
   nodePath(id: ID!): [Node!]!
   """
   The nodes directly under a folder, one page, folders first. `filter` keeps
-  the files of a family or with tags, and the nodes whose name contains a text;
+  the folders or the files, the files of a family or with tags, and the nodes
+  whose name contains a text;
   `sort` is by name (the default), date, size or kind, ascending or descending,
   folders always first; the cursor of `pageInfo.endCursor` gives the next page
   and is stable under every sort (the position ends in the id). Needs
@@ -1732,28 +1735,36 @@ type Query {
   """
   The share links the caller manages, newest first, revoked ones included: those
   they made or re-issued and those on the nodes of their own tree; an OWNER or
-  an ADMIN lists every link of the workspace. Needs `nodes:read`. 400
-  `validation.errors.invalid-cursor` (field `after`).
+  an ADMIN lists every link of the workspace. `status` keeps the links that
+  have it now. Needs `nodes:read`. 400 `validation.errors.invalid-cursor`
+  (field `after`), for a cursor of another status too.
   """
-  shareLinks(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): ShareLinkPage!
+  shareLinks(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100), status: ShareLinkStatus): ShareLinkPage!
   """
   What the caller shares: the live nodes that carry a grant the caller made
   (to a member or a team), one page, folders first then by name. Only the
   topmost node is listed, not one under a node that is listed too. A node an
   owner shared and an editor shared again is the editor's here, not the
-  owner's. Needs `nodes:read`. 400 `validation.errors.invalid-cursor` (field
-  `after`).
+  owner's. `filter` narrows the nodes listed; it does not look inside a shared
+  folder. Needs `nodes:read`. 400 `validation.errors.invalid-cursor` (field
+  `after`) for a cursor of another listing or filter.
   """
-  sharedByMe(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
+  sharedByMe(after: String @constraint(maxLength: 500), filter: NodeFilter, first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
+  """
+  How many nodes `sharedWithMe` and `sharedByMe` list under a filter. Needs
+  `nodes:read`.
+  """
+  sharedCounts(filter: NodeFilter): SharedCounts!
   """
   What is shared with the caller, by a grant to them or to one of their teams,
   one page, folders first then by name. Only the topmost shared node is
   listed: a node under a folder that is shared with the caller too is reached
-  through it. The caller's own nodes and trashed ones are left out. Needs
+  through it. The caller's own nodes and trashed ones are left out. `filter`
+  narrows the nodes listed; it does not look inside a shared folder. Needs
   `nodes:read`. 400 `validation.errors.invalid-cursor` (field `after`) for a
-  cursor of another listing.
+  cursor of another listing or filter.
   """
-  sharedWithMe(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
+  sharedWithMe(after: String @constraint(maxLength: 500), filter: NodeFilter, first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
   """
   The caller's favourites, the most recently starred first, one page: nodes of
   their tree that are still live (a trashed node leaves the list and returns
@@ -2030,6 +2041,14 @@ enum ShareLinkStatus {
   ACTIVE
   EXPIRED
   REVOKED
+}
+
+"""How many nodes the caller's two shared lists hold, under one filter."""
+type SharedCounts {
+  """What `sharedByMe` lists."""
+  byMe: Int!
+  """What `sharedWithMe` lists."""
+  withMe: Int!
 }
 
 """

@@ -1,6 +1,7 @@
 import { toObjectId } from "@softistx/mongo";
 import { nodesMongo } from "@/modules/nodes/public";
 import { type LinkDoc, linksMongo } from "../models";
+import { type LinkStatus, statusClause } from "../rules";
 
 // The live and expired links of nodes, newest first, one list per id.
 export async function linksOnNodes(
@@ -37,12 +38,14 @@ async function filterOf(database: unknown, accountId: string) {
 }
 
 // One page of the links the caller manages, newest first: every link of the
-// workspace for an administrator. Revoked ones are kept in the list.
+// workspace for an administrator. Revoked ones are kept in the list, unless a
+// status leaves them out.
 export async function listLinks(
   database: unknown,
   input: {
     accountId: string;
     admin: boolean;
+    status?: LinkStatus | null | undefined;
     first: number;
     before: string | null;
   },
@@ -51,6 +54,7 @@ export async function listLinks(
   const found = await linksMongo(database).db.links.findMany({
     filter: {
       ...scoped,
+      ...(input.status && statusClause(input.status, new Date())),
       ...(input.before && { _id: { $lt: toObjectId(input.before) } }),
     },
     sort: { _id: -1 },

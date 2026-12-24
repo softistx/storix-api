@@ -124,10 +124,12 @@ extend type Query {
   """
   The share links the caller manages, newest first, revoked ones included: those
   they made or re-issued and those on the nodes of their own tree; an OWNER or
-  an ADMIN lists every link of the workspace. Needs `nodes:read`. 400
-  `validation.errors.invalid-cursor` (field `after`).
+  an ADMIN lists every link of the workspace. `status` keeps the links that
+  have it now. Needs `nodes:read`. 400 `validation.errors.invalid-cursor`
+  (field `after`), for a cursor of another status too.
   """
   shareLinks(
+    status: ShareLinkStatus
     first: Int! = 50 @constraint(min: 1, max: 100)
     after: String @constraint(maxLength: 500)
   ): ShareLinkPage!
