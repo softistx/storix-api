@@ -46,6 +46,8 @@ The worker runs the renditions, extraction and mails queues (the sweep also queu
 - `quota-reconcile`, every `JOBS_RECONCILE_EVERY` (86400): recounts each workspace's usage;
 - `provisioning-finish`, every `JOBS_PROVISIONING_EVERY` (3600): opens the workspaces a crash left in `provisioning` for more than an hour (database synced, then marked `active`). It removes nothing.
 
+The worker beats every 30 seconds while MongoDB and Redis answer (`/tmp/worker-alive`); its container turns unhealthy after 3 minutes without a beat, and `deploy.ts` waits for the first one.
+
 One job at a time, and each new `jobs` container runs all four once at start (the quota reconcile is idempotent). Keep one `jobs` container per stack. A job that fails is logged and tried again at its next due time; the others still run. The sweep also holds its own per-workspace lock. The loop stamps `/tmp/jobs-alive` every tick and the healthcheck turns unhealthy after ten minutes without one. When the worker takes these schedules over, the `jobs` service is removed.
 
 ## The widget bundle

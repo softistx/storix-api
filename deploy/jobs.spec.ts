@@ -121,4 +121,17 @@ describe("jobs-loop", () => {
     expect(code).toBe(0);
     expect(Date.now() - t0).toBeLessThan(10_000);
   });
+
+  test("a TERM that comes as a script starts still reaches it", async () => {
+    // The script asks its own loop to stop at once, then would run 30 s.
+    await writeFile(
+      join(dir, "run.sh"),
+      `echo started >> "${dir}/calls"\nkill -TERM $PPID\nexec sleep 30 >/dev/null 2>&1\n`,
+    );
+    const t0 = Date.now();
+    const { out, calls } = await loop({ JOBS_MAX_TICKS: "0" });
+    expect(calls).toEqual(["started"]);
+    expect(out).toContain("jobs: stopped");
+    expect(Date.now() - t0).toBeLessThan(10_000);
+  });
 });
