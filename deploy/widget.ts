@@ -81,7 +81,7 @@ export function widgetSteps(input: {
     },
     restore: {
       name: "restore",
-      detail: `puts back in dist the earlier widget.*.js and chunk.*.js younger than ${KEPT_DAYS} days that the new build lacks; drops older ones`,
+      detail: `puts back in dist the widget.*.js and chunk.*.js replaced less than ${KEPT_DAYS} days ago that the new build lacks; drops the others`,
     },
     recreate: {
       name: "remount",

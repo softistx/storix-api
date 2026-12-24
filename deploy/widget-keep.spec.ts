@@ -5,7 +5,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -25,10 +24,10 @@ describe("keptPlan", () => {
       expect(plan(name, 13)).toEqual({ restore: [name], drop: [] });
   });
 
-  test("leaves the new build's own file", () => {
+  test("the new build's own file wins", () => {
     expect(plan("chunk.c3d4.js", 1, ["chunk.c3d4.js"])).toEqual({
       restore: [],
-      drop: [],
+      drop: ["chunk.c3d4.js"],
     });
   });
 
@@ -55,6 +54,12 @@ describe("the files across builds", () => {
     const at = new Date(now - days * DAY);
     utimesSync(join(dist, name), at, at);
   };
+  /** One deploy, `day` days after the first. */
+  const deploy = async (day: number, files: Record<string, string>) => {
+    await saveWidgetFiles(dist, kept, now + day * DAY);
+    rebuild(files);
+    return restoreWidgetFiles(dist, kept, now + day * DAY);
+  };
   /** As the widget's build does: `dist` deleted, then written again. */
   const rebuild = (files: Record<string, string>) => {
     rmSync(dist, { recursive: true, force: true });
@@ -70,26 +75,39 @@ describe("the files across builds", () => {
     write("loader.js", "old loader");
     write("widget.old1.js", "old bundle", 3);
     write("chunk.same.js", "old copy", 3);
-    write("chunk.ancient.js", "ancient", 20);
   });
   afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-  test("puts the earlier hashed files back with their mtime; the new ones win", async () => {
-    await saveWidgetFiles(dist, kept);
-    rebuild({ "widget.new2.js": "new bundle", "chunk.same.js": "new copy" });
+  test("puts the earlier hashed files back; the new ones win", async () => {
+    const files = { "widget.new2.js": "new bundle", "chunk.same.js": "new" };
 
-    expect(await restoreWidgetFiles(dist, kept, now)).toEqual({
-      restored: 1,
-      dropped: 1,
-    });
+    expect(await deploy(0, files)).toEqual({ restored: 1, dropped: 1 });
     expect(readdirSync(dist).sort()).toEqual([
       "chunk.same.js",
       "widget.new2.js",
       "widget.old1.js",
     ]);
-    expect(readFileSync(join(dist, "chunk.same.js"), "utf8")).toBe("new copy");
-    const age = now - statSync(join(dist, "widget.old1.js")).mtimeMs;
-    expect(Math.round(age / DAY)).toBe(3);
+    expect(readFileSync(join(dist, "chunk.same.js"), "utf8")).toBe("new");
+  });
+
+  test("keeps the files just replaced, however old their build is", async () => {
+    write("widget.old1.js", "old bundle", 60);
+
+    await deploy(0, { "widget.new2.js": "new bundle" });
+    expect(readdirSync(dist)).toContain("widget.old1.js");
+  });
+
+  test("drops a file 14 days after it was replaced, not after a later deploy", async () => {
+    await deploy(0, { "widget.new2.js": "2" });
+    await deploy(10, { "widget.new3.js": "3" });
+    expect(readdirSync(dist)).toContain("widget.old1.js");
+
+    await deploy(15, { "widget.new4.js": "4" });
+    expect(readdirSync(dist).sort()).toEqual([
+      "widget.new2.js",
+      "widget.new3.js",
+      "widget.new4.js",
+    ]);
   });
 
   test("a failed build loses nothing for the next deploy", async () => {

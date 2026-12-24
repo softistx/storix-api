@@ -3,8 +3,8 @@
  * deletes `dist`, while a host page may still hold the loader that names the
  * previous bundle, or an open page may still load one of its chunks later. So a
  * deploy copies `widget.*.js` and `chunk.*.js` aside before the build and puts
- * back, after it, those the new build does not have, for 14 days by their own
- * mtime. The folder they wait in outlives a failed build.
+ * back, after it, those the new build does not have, for 14 days from the deploy
+ * that replaced them. The folder they wait in outlives a failed build.
  */
 
 import { existsSync } from "node:fs";
@@ -21,9 +21,11 @@ const HASHED = /^(?:widget|chunk)\.[^./]+\.js$/;
 
 /**
  * What to do with the files set aside: `restore` into `dist` those young enough
- * that the new build lacks (its own files always win), `drop` the older ones.
+ * that the new build lacks, `drop` the older ones and those the new build has
+ * (its own files always win, and count again from the deploy that replaces them).
  */
 export function keptPlan(input: {
+  /** `mtimeMs`: when the file was set aside, not when it was built. */
   saved: { name: string; mtimeMs: number }[];
   /** The names in `dist` after the build. */
   built: string[];
@@ -34,27 +36,31 @@ export function keptPlan(input: {
   const drop: string[] = [];
   for (const { name, mtimeMs } of input.saved) {
     if (!HASHED.test(name)) continue;
-    if (input.now - mtimeMs > KEPT_MS) drop.push(name);
-    else if (!built.has(name)) restore.push(name);
+    if (built.has(name) || input.now - mtimeMs > KEPT_MS) drop.push(name);
+    else restore.push(name);
   }
   return { restore, drop };
-}
-
-/** Copies one file with its mtime, which is what its age is counted from. */
-async function copyDated(from: string, to: string) {
-  const { atime, mtime } = await stat(from);
-  await copyFile(from, to);
-  await utimes(to, atime, mtime);
 }
 
 const hashedIn = async (dir: string) =>
   existsSync(dir) ? (await readdir(dir)).filter((n) => HASHED.test(n)) : [];
 
-/** Before the build: copies the hashed files of `dist` into `kept`. */
-export async function saveWidgetFiles(dist: string, kept: string) {
+/**
+ * Before the build: copies the hashed files of `dist` into `kept`, dated now. One
+ * already there was replaced by an earlier deploy: it keeps that date.
+ */
+export async function saveWidgetFiles(
+  dist: string,
+  kept: string,
+  now = Date.now(),
+) {
   await mkdir(kept, { recursive: true });
-  const names = await hashedIn(dist);
-  for (const name of names) await copyDated(join(dist, name), join(kept, name));
+  const known = new Set(await hashedIn(kept));
+  for (const name of await hashedIn(dist)) {
+    if (known.has(name)) continue;
+    await copyFile(join(dist, name), join(kept, name));
+    await utimes(join(kept, name), new Date(now), new Date(now));
+  }
 }
 
 /** After the build: applies {@link keptPlan} and says how many came back. */
@@ -75,7 +81,7 @@ export async function restoreWidgetFiles(
     now,
   });
   for (const name of restore)
-    await copyDated(join(kept, name), join(dist, name));
+    await copyFile(join(kept, name), join(dist, name));
   for (const name of drop) await rm(join(kept, name));
   return { restored: restore.length, dropped: drop.length };
 }

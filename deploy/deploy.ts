@@ -227,7 +227,10 @@ if (widget) {
   step("widget", "the widget bundle");
   await bunIn(widget, "run", "build");
   const { restored, dropped } = await restoreWidgetFiles(dist, kept);
-  step("restore", `${restored} earlier files put back, ${dropped} too old`);
+  step(
+    "restore",
+    `${restored} earlier files put back, ${dropped} no longer kept`,
+  );
 }
 
 step("up", "");
