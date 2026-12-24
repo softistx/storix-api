@@ -1,0 +1,19 @@
+# Journal d'audit
+
+## À quoi ça sert
+
+Savoir qui a fait quoi dans l'espace : membres et invitations, réglages,
+partages, liens, applications, suppressions, etc.
+
+## Qui peut faire quoi
+
+| Action | Propriétaire | Administrateur | Membre |
+| --- | --- | --- | --- |
+| Consulter le journal | oui | oui | non |
+
+## Les règles
+
+- Le journal ne se modifie pas. Les entrées sont gardées 1 an.
+- L'auteur peut être un membre, une application, un jeton ou un visiteur venu
+  par un lien.
+- L'adresse réseau n'est pas gardée en clair, seulement une empreinte.

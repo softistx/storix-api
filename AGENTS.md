@@ -16,6 +16,7 @@ Global rules: `~/.claude/CLAUDE.md`. The product's: `~/workspace/dev/storix/AGEN
 - Files are split by responsibility, one role per file named for it (`csrf.ts`, `client-ip.ts`), about 250 lines at most, a service excepted (see "Modules" for the layout of a module). Generated code lives in `src/generated/` (git-ignored, written by `bun run generate`), never next to the sources.
 - Conventions every slice keeps: a workspace database is typed through its module's one handle function (`filesMongo`, `nodesMongo`: no `as` cast at a call site); no module-global state, a check or hook a kernel module needs is handed in by the app (`createApp`'s options, as `media.fileReader`); a spec file stays near 250 lines, split by what it checks (see "Modules"; `services/focal.rules.service.spec.ts`); an index that carries a name sort carries the name collation, and changing an index comes with a migration.
 - A new migration's id must sort after the last shipped id (dates may run ahead of the calendar), and its id goes into the shipped list of `src/config/migrations.spec.ts` when it ships.
+- The French feature sheets (`docs/fonctionnalites/`) are kept current with `schema.graphql`, in the same PR.
 
 ## Modules
 

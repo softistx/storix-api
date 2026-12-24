@@ -221,7 +221,7 @@ retention job purges entries older than `trashDays` (30 by default). `Workspace.
 
 ### File usages
 
-A client app with `usages:write` records where it uses a file with `setFileUsage` (its own `refType`, `refId`, a
+A client app with `USAGES_WRITE` records where it uses a file with `setFileUsage` (its own `refType`, `refId`, a
 `label` and a `url`; one record per file and reference, set again at will) and forgets it with `removeFileUsage`.
 `File.usages`, `File.usageCount` and `usages` read them: a client sees its own, a person who reads the file sees those
 of every app that is not revoked. While such a record exists, `trashNodes` refuses the file, or a folder holding it,
