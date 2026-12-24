@@ -4,7 +4,7 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Now
 
-- **Search in the content of files**: find a file by the words inside it, text and code files first, then PDFs. ([issue](https://github.com/softistx/storix-api/issues/46))
+- **Search in the content of files**: find a file by the words inside it, text and code files, and the text layer of PDFs. ([issue](https://github.com/softistx/storix-api/issues/46))
 
 ## Next
 

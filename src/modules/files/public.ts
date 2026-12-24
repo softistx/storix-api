@@ -42,4 +42,5 @@ export {
 export { heldByKey } from "./services/access.service";
 export { readPassages } from "./services/texts.read.service";
 export { fileOf, isQuotaExceeded, recordFileAdd } from "./utils";
+export { readPdfText } from "./utils/pdf.utils";
 export { passageOf, textHitsStage } from "./utils/text.search.utils";

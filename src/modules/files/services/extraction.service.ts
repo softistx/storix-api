@@ -3,6 +3,7 @@ import {
   type MediaBucket,
   mediaPlace,
 } from "@softistx/alxia-media";
+import { ImageError } from "@softistx/image";
 import { type Handler, JobError } from "@softistx/redis";
 import { FILES_MAX_BYTES } from "@/core/storage";
 import { type extractionJob, parseExtractionJobId } from "@/queues/extraction";
@@ -20,8 +21,7 @@ import {
 export interface ExtractionWorkDeps {
   bucket: MediaBucket;
   mongoOf: (workspaceId: string) => Promise<FilesMongo>;
-  // Absent: a PDF is left unread, not marked done (the backfill meets it again).
-  pdfText?: PdfText | undefined;
+  pdfText: PdfText;
 }
 
 class OriginalMissing extends Error {}
@@ -53,12 +53,12 @@ async function saveText(
 // The text of one stored object. A text file is read up to the cap; a PDF
 // larger than a file may be is not loaded.
 async function extract(
-  deps: ExtractionWorkDeps & { pdfText?: PdfText | undefined },
+  deps: ExtractionWorkDeps,
   workspaceId: string,
   blob: { key: string; size: number; mimeType: string },
 ): Promise<Extracted | null> {
   const kind = textKindOf(blob.mimeType);
-  if (!kind || (kind === "pdf" && !deps.pdfText)) return null;
+  if (!kind) return null;
   if (kind === "pdf" && blob.size > FILES_MAX_BYTES) return NOTHING;
   const place = mediaPlace("files", `workspaces/${workspaceId}`);
   const opened = await deps.bucket.open({ key: place(blob.key) });
@@ -66,7 +66,7 @@ async function extract(
   const max = kind === "pdf" ? FILES_MAX_BYTES : TEXT_READ_BYTES;
   const head = await readHead(opened.stream, max);
   if (kind === "text") return textOf(head.bytes, head.complete);
-  if (!head.complete || !deps.pdfText) return NOTHING;
+  if (!head.complete) return NOTHING;
   const read = await deps.pdfText(head.bytes, { maxBytes: MAX_TEXT_BYTES });
   return textResult(read.text, read.truncated);
 }
@@ -108,7 +108,9 @@ export function extractionHandler(
       const result = await extract(deps, workspaceId, blob);
       if (result) await saveText(mongo, key, result);
     } catch (error) {
-      const permanent = error instanceof OriginalMissing;
+      // A damaged or protected PDF reads no better a second time.
+      const permanent =
+        error instanceof OriginalMissing || error instanceof ImageError;
       if (permanent || attempt >= attempts)
         await saveText(mongo, key, {
           status: "failed",
@@ -116,7 +118,7 @@ export function extractionHandler(
           truncated: false,
         });
       if (!permanent) throw error;
-      throw new JobError(error.message, { retry: false });
+      throw new JobError((error as Error).message, { retry: false });
     }
   };
 }

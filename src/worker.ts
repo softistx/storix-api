@@ -7,6 +7,7 @@ import { noticesOf } from "./config/notices";
 import { serverPush } from "./config/push";
 import { appRedis, closeQueues } from "./config/redis";
 import { loadTranslations } from "./core/translations/translations.load";
+import { readPdfText } from "./modules/files/public";
 import { startExtractionWorker } from "./workers/extraction";
 import { startMailsWorker } from "./workers/mails";
 import { startNoticesWorkers } from "./workers/notify";
@@ -28,7 +29,7 @@ if (bucket === undefined) {
 }
 startRenditionsWorker(appRedis, bucket);
 console.log("renditions worker started");
-startExtractionWorker(appRedis, bucket);
+startExtractionWorker(appRedis, bucket, readPdfText);
 console.log("extraction worker started");
 await startMailer();
 startMailsWorker(appRedis, serverMailer(), env.MAIL_FROM);

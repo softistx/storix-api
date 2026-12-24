@@ -354,8 +354,9 @@ A recorded version enqueues jobs (`@softistx/redis` queues, the worker):
    keep their family icon in v1 (UP-6). A picture that cannot be decoded is `FAILED` for its
    previews only.
 2. **Text extraction** (queue `extraction`, one job per blob): text and code files as they are;
-   a PDF's text layer (UP-5), once the extractor is wired; nothing else in v1. Capped at 200 KB of
-   text per blob. Blobs are immutable, so their text is kept by blob key: versions and copies that
+   a PDF's text layer (`@softistx/image/pdf`, over `pdfjs-dist`); nothing else in v1. Capped at
+   200 KB of text per blob. A scan has no text layer (`none`, until OCR); a protected or damaged
+   PDF is `failed` at once. Blobs are immutable, so their text is kept by blob key: versions and copies that
    share a blob share it. A failure after the last attempt marks the row `failed` and leaves the
    file, its status and its previews alone. The orphan sweep removes the row with its blob, and
    queues, 200 at a time per workspace and run, the blobs that have not been read.

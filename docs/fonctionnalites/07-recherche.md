@@ -3,8 +3,8 @@
 ## À quoi ça sert
 
 Retrouver un fichier ou un dossier par son **nom**, ses **étiquettes** ou le
-**contenu** du fichier (fichiers texte et code ; les autres formats ne sont pas
-encore lus).
+**contenu** du fichier (fichiers texte, code et PDF contenant du texte ; les
+scans et les autres formats ne sont pas encore lus).
 
 ## Les règles
 

@@ -10,10 +10,12 @@ import {
   filesWorld,
 } from "../../../../test/files.harness";
 import { setup } from "../../../../test/nodes.harness";
+import { smallPdf } from "../../../../test/pdf.fixture";
 import { SEARCH } from "../../../../test/search.harness";
 import { ADD_VERSION, RESTORE } from "../../../../test/versions.harness";
 import { filesMongo } from "../models";
 import type { ExtractionQueue, PdfText } from "../rules";
+import { readPdfText } from "../utils/pdf.utils";
 import type { SweepBucket } from "../utils/sweep.utils";
 import { queueUnreadTexts } from "./extraction.requeue.service";
 import { extractionHandler, markExtractionFailed } from "./extraction.service";
@@ -61,7 +63,7 @@ async function area() {
     const handler = extractionHandler({
       bucket,
       mongoOf: async () => mongo,
-      pdfText: options.pdfText,
+      pdfText: options.pdfText ?? readPdfText,
     });
     await handler({
       data: { workspaceId: workspace.id, key },
@@ -146,12 +148,22 @@ describe("the extraction of a file's text", () => {
     expect(sweep.texts).toBe(2);
   });
 
-  test("a PDF is read through the port, and waits while there is none", async () => {
+  test("a real PDF is found by its text, a scan holds none", async () => {
+    const a = await area();
+    const real = await a.add(
+      "lettre.pdf",
+      smallPdf("Facture acquittee"),
+      "application/pdf",
+    );
+    const scan = await a.add("vide.pdf", smallPdf(""), "application/pdf");
+    for (const file of [real, scan]) await a.run(file.key);
+    expect(await a.hits("acquittee")).toEqual(["lettre.pdf:CONTENT"]);
+    expect(await a.row(scan.key)).toMatchObject({ status: "none", text: "" });
+  });
+
+  test("a PDF is read through the port, capped", async () => {
     const a = await area();
     const file = await a.add("d.pdf", "%PDF-1.7 x", "application/pdf");
-    await a.run(file.key);
-    expect(await a.row(file.key)).toBeNull();
-    expect((await a.blob(file.key))?.["textAt"]).toBeUndefined();
     const seen: number[] = [];
     await a.run(file.key, {
       pdfText: async (bytes, { maxBytes }) => {
@@ -164,6 +176,13 @@ describe("the extraction of a file's text", () => {
       text: "facture",
       truncated: true,
     });
+  });
+
+  test("a damaged PDF fails at once, without a retry", async () => {
+    const a = await area();
+    const file = await a.add("casse.pdf", "%PDF-1.7 x", "application/pdf");
+    await expect(a.run(file.key)).rejects.toMatchObject({ retry: false });
+    expect((await a.row(file.key))?.["status"]).toBe("failed");
   });
 
   test("a failure is recorded after the last attempt only, and the name still finds the file", async () => {
@@ -188,6 +207,7 @@ describe("the extraction of a file's text", () => {
     const handler = extractionHandler({
       bucket: { open: async () => null } as never,
       mongoOf: async () => a.mongo,
+      pdfText: readPdfText,
     });
     await expect(
       handler({

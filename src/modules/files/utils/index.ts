@@ -3,6 +3,7 @@ export * from "./audit.utils";
 export * from "./codes.utils";
 export * from "./object.utils";
 export * from "./paging.utils";
+export * from "./pdf.utils";
 export * from "./personal.utils";
 export * from "./renditions.utils";
 export * from "./sweep.utils";
