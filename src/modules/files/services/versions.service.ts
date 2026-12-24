@@ -25,11 +25,15 @@ import {
 } from "../files.errors";
 import type { FilesMongo } from "../models";
 import { filesMongo } from "../models";
-import { type RenditionsQueue, renditionKindOf } from "../rules";
+import {
+  type ExtractionQueue,
+  type RenditionsQueue,
+  renditionKindOf,
+} from "../rules";
 import { discardObject, isQuotaExceeded, storedObject } from "../utils";
 import { accounted } from "./accounting.service";
 import { KeyRecorded, recordBlob, releaseBlob } from "./blob.service";
-import { enqueue } from "./enqueue.service";
+import { enqueue, enqueueExtraction } from "./enqueue.service";
 
 // The row for the blob a file holds now, as its version 1, made in the caller's transaction. A file that
 // `addFile` recorded gets it at once; a file recorded before versions existed,
@@ -210,6 +214,7 @@ export async function addVersion(
   core: WorkspacesMongo,
   bucket: MediaBucket | undefined,
   renditions: RenditionsQueue | undefined,
+  extraction: ExtractionQueue | undefined,
   input: {
     workspaceId: string;
     accountId: Who;
@@ -245,6 +250,12 @@ export async function addVersion(
           done.node,
         )
       : done.node;
+    await enqueueExtraction(
+      extraction,
+      input.workspaceId,
+      input.key,
+      object.mimeType,
+    );
     return { ...done, node };
   } catch (error) {
     if (error instanceof KeyRecorded) throw keyUnknown();

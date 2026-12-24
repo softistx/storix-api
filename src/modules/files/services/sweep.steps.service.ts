@@ -99,6 +99,8 @@ export async function releaseOne(
     releasedAt: { $lt: cutoff },
   });
   if (gone.deletedCount === 0) return "done";
+  // The text goes with its blob.
+  await run.mongo.db.fileTexts.raw.deleteOne({ key });
   const failed = await removeObjects(run, objects);
   run.report.failed += failed;
   if (failed === 0) run.report.released += 1;

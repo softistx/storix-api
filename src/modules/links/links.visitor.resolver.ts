@@ -38,6 +38,7 @@ export const linksVisitorResolvers: Resolvers = {
           ...visitDepsOf(ctx),
           bucket: ctx.media,
           renditions: ctx.renditions,
+          extraction: ctx.extraction,
           auditor: ctx.audit,
           notify: ctx.notify,
         },

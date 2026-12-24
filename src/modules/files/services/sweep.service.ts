@@ -3,6 +3,7 @@ import type { WorkspacesMongo } from "@/core/workspaces";
 import type { FilesMongo } from "../models";
 import { filesMongo } from "../models";
 import {
+  type ExtractionQueue,
   type Focal,
   RELEASE_GRACE_MS,
   RELEASED_BRAKE,
@@ -18,6 +19,7 @@ import {
   type SweepBucket,
   type SweepReport,
 } from "../utils";
+import { queueUnreadTexts } from "./extraction.requeue.service";
 import {
   giveSweepLockBack,
   renewSweepLock,
@@ -45,6 +47,10 @@ export const SWEEP_MAX_DELETES = 1_000;
 export interface SweepOptions extends StuckOptions {
   // Given, the sweep also queues the files stuck `PROCESSING` again.
   renditions?: RenditionsQueue;
+  // Given, the sweep also queues the text of the files not read yet, at most
+  // `extractionBatch` per workspace and run.
+  extraction?: ExtractionQueue;
+  extractionBatch?: number;
   log?: (message: string) => void;
   now?: () => Date;
   orphanMarginMs?: number;
@@ -344,6 +350,7 @@ async function sweepLocked(
   if (!report.braked) await sweepOrphans(run);
   if (run.lost || !(await run.renew())) return { ...report, skipped: true };
   if (options.renditions) await requeueStep(run, options.renditions, options);
+  if (options.extraction) await textStep(run, options.extraction, options);
   return report;
 }
 
@@ -407,4 +414,26 @@ export async function sweepAll(
     }
   }
   return { done, failed };
+}
+
+// The last step: the backfill of the texts, paced. A failing scan or queue is
+// logged and counted in `failed`; it never throws.
+async function textStep(
+  run: Sweep,
+  extraction: ExtractionQueue,
+  options: SweepOptions,
+): Promise<void> {
+  try {
+    run.report.texts = await queueUnreadTexts(
+      run.mongo,
+      extraction,
+      run.workspaceId,
+      options.extractionBatch,
+    );
+  } catch (error) {
+    run.log(
+      `unread texts ${run.workspaceId}: not queued: ${error instanceof Error ? error.message : error}`,
+    );
+    run.report.failed += 1;
+  }
 }

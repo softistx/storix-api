@@ -1,11 +1,13 @@
 extend type Query {
   """
-  The files and folders whose name or tags hold every typed word (the first 4
-  count), in any order, accents and case aside. It covers what the caller owns
+  The files and folders whose name, tags or file text hold every typed word
+  (the first 4 count), in any order, inside words, accents and case aside. The
+  text is that of a file's current version, once read from it (text and code
+  files, and the text layer of PDFs; up to 200 KB). It covers what the caller owns
   and what is shared with them or with a team of theirs, never a root nor what
   is in the trash. A name starting with the query comes first, then a name
-  holding every word, then what needs a tag; within each, the last changed
-  first. Needs `nodes:read`. 400 `search.errors.query-too-short` (field `query`)
+  holding every word, then what needs a tag, then what needs the text of the
+  file; within each, the last changed first. Needs `nodes:read`. 400 `search.errors.query-too-short` (field `query`)
   under 2 characters or with nothing to search; 404 `nodes.errors.not-found`
   for a `folderId` the caller cannot read, 400 `nodes.errors.not-a-folder` when
   it is a file; 400 `validation.errors.invalid-cursor` (field `after`) for a
@@ -46,15 +48,22 @@ enum SearchOwnership {
 enum SearchMatch {
   "Every typed word is in the name."
   NAME
-  "At least one typed word is only in a tag."
+  "At least one typed word is only in a tag, and none only in the text."
   TAG
+  "At least one typed word is only in the text of the file."
+  CONTENT
 }
 
 "One result of a search."
 type SearchHit {
   node: Node!
   matchedIn: SearchMatch!
-  "The tags that matched, at most 200 characters; null for a name match."
+  """
+  At most 200 characters. For a tag match, the tags that matched; for a content
+  match, a passage of the file's text around the first word found only there, on
+  one line. It comes from the file: show it as plain text, never as markup. Null
+  for a name match.
+  """
   snippet: String
   "The folder the node sits in; null when the caller cannot read that folder."
   parent: Node

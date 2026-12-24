@@ -17,7 +17,7 @@ const SET_TEAM = `mutation($id: ID!, $ids: [ID!]!) { setTeamMembers(id: $id, mem
 
 export interface Hit {
   node: { id: string; name: string };
-  matchedIn: "NAME" | "TAG";
+  matchedIn: "NAME" | "TAG" | "CONTENT";
   snippet: string | null;
   parent: { id: string; name: string } | null;
 }

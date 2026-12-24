@@ -35,6 +35,8 @@ export interface SweepReport {
   braked: boolean;
   // True when the per-run delete cap left work for the next run.
   capped: boolean;
+  // Blobs whose text was queued to be read (the backfill).
+  texts?: number;
 }
 
 export interface Sweep {

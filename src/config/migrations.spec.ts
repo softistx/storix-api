@@ -79,6 +79,7 @@ describe("the core migrations", () => {
     "2026-11-28-blobs-crops-index",
     "2026-11-28-nodes-crops-redo",
     "2026-12-22-nodes-names-nfc",
+    "2026-12-23-blobs-text-index",
   ];
 
   test("the core ids a database already ran are a frozen prefix of the list", () => {

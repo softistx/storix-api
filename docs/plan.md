@@ -141,7 +141,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 | `recents` | `accountId`, `nodeId`, `at` (capped at 200 per account) | `{accountId, at}`; `{accountId, nodeId}` unique |
 | `links` | `nodeId`, `mode` (`VIEW`, `DROP`), `tokenHash`, `hint`, `passwordHash`, `expiresAt`, `revokedAt`, `maxDownloads`, `downloads`, drop: `maxFiles`, `maxBytes`, `accept[]`, `received {files, bytes}`, `label`, `lastUsedAt` | `{nodeId}`; `{createdBy}`; `{expiresAt}` |
 | `usages` | `fileId`, `app`, `refType`, `refId`, `label`, `url` | `{fileId}`; `{app, refType, refId, fileId}` unique |
-| extracted text (A25, its own collection) | `nodeId`, `text` (extracted, at most 200 KB), `aiTags[]`, `language`, `extraction {state, at, source}` | `nodeId` unique; names, tags and the tree stay on `nodes`, which search reads directly |
+| `fileTexts` (the extracted text, its own collection) | `key` (the blob's), `status` (`extracted`, `none`, `failed`), `text` (at most 200 KB), `truncated`; `blobs.textAt` marks a blob that has been read | `{key}` unique; `blobs` `{textAt, _id}` for the backfill; names, tags and the tree stay on `nodes` |
 | `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | owned by `@softistx/notify-mongo`; the recipient is `(issuer, account)` | the package's own |
 | `auditEvents` | `at`, `actor {type: MEMBER, CLIENT, TOKEN, LINK; id; label}` (`API_KEY` is deprecated and never written), `action`, `target {type, id, name}`, `ipHash`, `meta` | `{at, _id}`; `{target.id, at}`; `{actor.id, at}`; TTL 365 days |
 
@@ -353,8 +353,13 @@ A recorded version enqueues jobs (`@softistx/redis` queues, the worker):
    `thumb` and `preview` of page 1 (`@softistx/image/pdf`). Animated images, video and audio
    keep their family icon in v1 (UP-6). A picture that cannot be decoded is `FAILED` for its
    previews only.
-2. **Text extraction**: text and code files as they are; a PDF's text layer (UP-5); nothing
-   else in v1. Capped at 200 KB of text per file.
+2. **Text extraction** (queue `extraction`, one job per blob): text and code files as they are;
+   a PDF's text layer (`@softistx/image/pdf`, over `pdfjs-dist`); nothing else in v1. Capped at
+   200 KB of text per blob. A scan has no text layer (`none`, until OCR); a protected or damaged
+   PDF is `failed` at once. Blobs are immutable, so their text is kept by blob key: versions and copies that
+   share a blob share it. A failure after the last attempt marks the row `failed` and leaves the
+   file, its status and its previews alone. The orphan sweep removes the row with its blob, and
+   queues, 200 at a time per workspace and run, the blobs that have not been read.
 3. **AI tags and OCR**, only when the workspace opted in (Q3) and its monthly budget holds:
    `generate` of `@softistx/ai-core` with a structured output (zod: `tags` up to 12,
    `text`, `language`, `description`) over an `image` part (the `preview` rendition) or the
@@ -365,16 +370,17 @@ A recorded version enqueues jobs (`@softistx/redis` queues, the worker):
    and never shown as markup.
 
 **Search**: `search(query, filter, first, after)` reads the `nodes` collection itself, with no
-search document and no `$text` index. Every word typed (four at most) must be somewhere in the
-name or in a tag, inside a word too, in any order, accents and case folded; a query under 2
+search document and no `$text` index, then looks up by blob key the text of the files already in
+the caller's scope. Every word typed (four at most) must be somewhere in the
+name, in a tag or in the text of the current version, inside a word too, in any order, accents and case folded; a query under 2
 characters is refused. The caller's scope is part of the same query: a live node that is not a
 root, whose `ownerId` is the caller, or whose `_id` or `ancestors` are in the caller's granted
 set (an admin gets nothing more). Filters: family, tags, owned by me or shared with me, folder
 subtree, modified range. Hits are ranked (name starting with the query, then every word in the
-name, then a tag needed), then by recency, and paged by cursor; each says whether it matched by
-name or by tag, with the matching tags as the snippet (at most 200 characters), and gives its
-folder when the caller can read it. The text extracted from files gets its own collection with
-A25, and the content and AI tags then join the match sources. The file-name substring filter of
+name, then a tag needed, then the text needed), then by recency, and paged by cursor; each says whether it matched by
+name or by tag, with the matching tags, or a passage of the text, as the snippet (at most 200 characters), and gives its
+folder when the caller can read it. The AI tags join the match sources with
+A26. The file-name substring filter of
 a folder listing stays a separate, cheap path (collation index).
 
 ### 3.11 Identity seam (the shared identity provider)
@@ -489,7 +495,8 @@ CONTEXT.md row. Shared namespaces: `auth.errors.*`, `validation.errors.*`.
 | Job | Trigger | Does |
 | --- | --- | --- |
 | `renditions` | a recorded version; a focal change | makes and stores the sizes, sets `status` |
-| `extraction`, `ai` | a recorded version; AI opt-in turned on (backfill, paced) | stores the extracted text and the AI tags |
+| `extraction` | a recorded version; the sweep, for blobs not read yet (paced) | stores the text of the blob |
+| `ai` | a recorded version; AI opt-in turned on (backfill, paced) | stores the AI tags and the OCR text |
 | `mails` | invitations, janus mails | sends through `@softistx/mail-smtp` |
 | `notify` (deliver, push, mail) | a notice | delivers it by preference: in-app, Web Push, mail |
 | `retention` | hourly | purges trash and old versions per workspace settings |

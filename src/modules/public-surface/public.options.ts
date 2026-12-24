@@ -2,13 +2,14 @@ import type { MediaBucket } from "@softistx/alxia-media";
 import type { Auditor } from "@/core/audit";
 import type { Context } from "@/http/context";
 import type { TokenStore } from "@/modules/client-apps/public";
-import type { RenditionsQueue } from "@/modules/files/public";
+import type { ExtractionQueue, RenditionsQueue } from "@/modules/files/public";
 import type { GrantDeps } from "./services/grant.service";
 
 // What the public routes take from the app, besides the request.
 export interface PublicOptions {
   bucket: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
+  extraction: ExtractionQueue | undefined;
   databaseOf: GrantDeps["databaseOf"];
   tokens: TokenStore;
   auditor: Auditor;

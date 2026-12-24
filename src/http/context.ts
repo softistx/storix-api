@@ -18,7 +18,7 @@ import type { Notify } from "../core/notify";
 import type { Translations } from "../core/translations/translations.load";
 import { i18n } from "../i18n";
 import type { TokenStore } from "../modules/client-apps/public";
-import type { RenditionsQueue } from "../modules/files/public";
+import type { ExtractionQueue, RenditionsQueue } from "../modules/files/public";
 import type { LinkGate } from "../modules/links/public";
 import type { NoticeCentre } from "../modules/notifications/public";
 import type { TeamsWiring } from "../modules/teams/public";
@@ -117,6 +117,8 @@ export type Base = ReturnType<typeof createBase>;
 export interface Extras {
   media: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
+  // The same for the text of each readable file.
+  extraction: ExtractionQueue | undefined;
   // What the app hands down to the kernel (src/config/wiring.ts): who is told
   // of a member joining or leaving, the audit log's port, and the translations
   // `boot` loaded (`undefined` until then).

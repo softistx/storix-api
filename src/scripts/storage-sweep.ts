@@ -25,6 +25,7 @@ try {
       (id) => store.databaseOf(id),
       bucket,
       appRedis?.queues.renditions,
+      appRedis?.queues.extraction,
     );
     console.log(summary);
     process.exitCode = exitCode;

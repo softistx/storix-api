@@ -28,6 +28,7 @@ async function run(ctx: PublicRequest, options: PublicOptions) {
       core: deps.core,
       bucket: options.bucket,
       renditions: options.renditions,
+      extraction: options.extraction,
       auditor: options.auditor,
       notify: options.notify,
       ip: ctx.ip,
