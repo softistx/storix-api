@@ -35,11 +35,13 @@ import {
   recordQuotaRefusal,
   recordVersion,
 } from "../utils";
+import { aiQueries, fileAiResolvers } from "./ai.resolver";
 import { fileRenditionResolvers, setFocalPoint } from "./focal.resolver";
 import { fileVersionResolvers, versionMutations } from "./versions.resolver";
 
 export const filesResolvers: Resolvers = {
   Query: {
+    ...aiQueries,
     starred: async (_, { first, after }, ctx) => {
       const { principal, scope } = await requireWorkspacePermission(
         ctx,
@@ -69,6 +71,7 @@ export const filesResolvers: Resolvers = {
     starred: (node, _, ctx) => starredOf(node, ctx),
     ...fileRenditionResolvers,
     ...fileVersionResolvers,
+    ...fileAiResolvers,
     owner: (node, _, ctx) => ownerOf(node, ctx),
     ...nodeRoleFields,
   },

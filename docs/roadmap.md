@@ -4,12 +4,11 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Now
 
-- **Search in the content of files**: find a file by the words inside it, text and code files, and the text layer of PDFs. ([issue](https://github.com/softistx/storix-api/issues/46))
+Nothing in progress.
 
 ## Next
 
-- **E6 Search, the rest**: find a file by what an AI reads in it (AI is opt-in per workspace). It waits for an upstream release. ([issue](https://github.com/softistx/storix-api/issues/18))
-- **E8 Release**: v1 is not declared yet. AI ([#47](https://github.com/softistx/storix-api/issues/47)) remains. The deploy stack and the end-to-end run on the real stack are in place. ([issue](https://github.com/softistx/storix-api/issues/20))
+- **E8 Release**: v1 is not declared yet. The deploy stack and the end-to-end run on the real stack are in place. ([issue](https://github.com/softistx/storix-api/issues/20))
 
 ## Later
 
@@ -25,6 +24,8 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Shipped
 
+- **AI tags and OCR**: a workspace can have its pictures and scanned PDFs tagged and read by an AI, and found by search. Off until a provider is configured and the workspace turns it on. ([issue](https://github.com/softistx/storix-api/issues/47))
+- **Search in the content of files**: find a file by the words inside it, text and code files, and the text layer of PDFs. ([issue](https://github.com/softistx/storix-api/issues/46))
 - **E7 For integrators**: machine clients of the identity provider bound to a workspace, short-lived scoped tokens for the widget, and where each file is used. ([issue](https://github.com/softistx/storix-api/issues/19))
 - **Client apps**: a workspace admin binds a consumer's machine client to the workspace, with scopes and a folder of its own; the client then manages files there through the same API, without any key stored by storix. ([issue](https://github.com/softistx/storix-api/issues/48))
 - **Scoped tokens**: a consumer's server hands its pages a token limited to one folder, one origin, reading or uploading, for an hour at most, and can end it; disabling the app or removing an origin ends them too. ([issue](https://github.com/softistx/storix-api/issues/49))

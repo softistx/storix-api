@@ -123,7 +123,8 @@ describe("docker-compose.yaml", () => {
   // copied, and dist/server.js and dist/scripts/* are not where they are run.
   test("the bundle is rooted at src, where the image and migrate look for it", () => {
     const pkg = readFileSync(join(dir, "..", "package.json"), "utf8");
-    expect(pkg).toContain("--root src --target=bun --outdir=dist");
+    expect(pkg).toContain("--root src --target=bun");
+    expect(pkg).toContain("--outdir=dist");
   });
 
   test("the UI reaches the API inside and names it outside", () => {

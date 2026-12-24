@@ -104,6 +104,11 @@ secrets:
   # `push-unavailable`. Read by the api and the worker only.
   vapid_keys:
     file: ${VAPID_KEYS_FILE:-/dev/null}
+  # The Anthropic key of AI tags, one line, mode 600, owned by uid 1000:
+  # docs/deployment.md, "AI tags and OCR". Optional: /dev/null when unset. Read by
+  # the api, the worker and the jobs only.
+  anthropic_api_key:
+    file: ${ANTHROPIC_KEY_PATH:-/dev/null}
   # The identity provider's secrets, one line each, mode 400, owned by uid 1000,
   # in the host folder CLAVIX_SECRETS_DIR (docs/deployment.md, "Identity
   # provider"). Each service mounts only its own, read only. Without the
@@ -142,6 +147,11 @@ x-api-env: &api-env
   BUMAIL_URL: ${BUMAIL_URL:-http://bumail-app:8090/graphql}
   BUMAIL_API_KEY_FILE: /run/secrets/mail_api_key
   VAPID_KEYS_FILE: /run/secrets/vapid_keys
+  # AI tags and OCR: off while AI_PROVIDER is empty.
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  AI_MODEL: ${AI_MODEL:-}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+  ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@${STACK_PREFIX:+${STACK_PREFIX}-}storix-redis:6379
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
   API_PROXY_SECRET: ${API_PROXY_SECRET:?}
@@ -496,6 +506,7 @@ services:
     secrets:
       - mail_api_key
       - vapid_keys
+      - anthropic_api_key
       - clavix_webhook_secret
       - clavix_machine_secret
     deploy:
@@ -557,6 +568,7 @@ services:
     secrets:
       - mail_api_key
       - vapid_keys
+      - anthropic_api_key
       - clavix_webhook_secret
       - clavix_machine_secret
     deploy:
@@ -598,7 +610,7 @@ services:
           memory: 512M
     image: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-api:${TAG:-local}
     container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-jobs
-    secrets: [clavix_webhook_secret, clavix_machine_secret]
+    secrets: [clavix_webhook_secret, clavix_machine_secret, anthropic_api_key]
     init: true
     stop_grace_period: 60s
     entrypoint: ["bash", "/jobs/jobs-loop"]

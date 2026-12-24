@@ -107,6 +107,7 @@ export async function harness(
     media?: AppOptions["media"];
     renditions?: AppOptions["renditions"];
     extraction?: AppOptions["extraction"];
+    ai?: AppOptions["ai"];
     members?: AppOptions["members"];
     teams?: AppOptions["teams"];
     audit?: AppOptions["audit"];
@@ -122,6 +123,7 @@ export async function harness(
     media,
     renditions,
     extraction,
+    ai,
     members,
     teams,
     audit,
@@ -165,6 +167,7 @@ export async function harness(
     ...(media && { media }),
     ...(renditions && { renditions }),
     ...(extraction && { extraction }),
+    ...(ai && { ai }),
     ...(members && { members }),
     ...(teams && { teams }),
     ...(audit && { audit }),

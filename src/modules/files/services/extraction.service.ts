@@ -8,7 +8,12 @@ import { type Handler, JobError } from "@softistx/redis";
 import { FILES_MAX_BYTES } from "@/core/storage";
 import { type extractionJob, parseExtractionJobId } from "@/queues/extraction";
 import type { FilesMongo } from "../models";
-import { MAX_TEXT_BYTES, type PdfText, textKindOf } from "../rules";
+import {
+  type AiAnnounce,
+  MAX_TEXT_BYTES,
+  type PdfText,
+  textKindOf,
+} from "../rules";
 import {
   type Extracted,
   NOTHING,
@@ -22,6 +27,8 @@ export interface ExtractionWorkDeps {
   bucket: MediaBucket;
   mongoOf: (workspaceId: string) => Promise<FilesMongo>;
   pdfText: PdfText;
+  // Told of a PDF with no text of its own; absent without an AI provider.
+  announce?: AiAnnounce;
 }
 
 class OriginalMissing extends Error {}
@@ -107,6 +114,9 @@ export function extractionHandler(
     try {
       const result = await extract(deps, workspaceId, blob);
       if (result) await saveText(mongo, key, result);
+      if (result?.status === "none" && textKindOf(blob.mimeType) === "pdf") {
+        await deps.announce?.(workspaceId, key);
+      }
     } catch (error) {
       // A damaged or protected PDF reads no better a second time.
       const permanent =

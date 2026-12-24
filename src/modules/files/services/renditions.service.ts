@@ -21,6 +21,7 @@ import {
   sameFocal,
   targetSize,
 } from "../rules";
+import type { AiAnnounce } from "../rules/ai.rules";
 import { fitSide, limits, type MadeRendition, makeFromPdf } from "../utils";
 import { pruneCrops, storeRenditions } from "./crops.service";
 
@@ -100,6 +101,8 @@ export async function makeRenditions(
 // the file is not `READY`.
 
 export interface RenditionsWorkDeps {
+  // Told of a picture whose previews are ready; absent without an AI provider.
+  announce?: AiAnnounce;
   // The workspace's database, typed for the files module.
   mongoOf(workspaceId: string): Promise<FilesMongo>;
   bucket: MediaBucket;
@@ -252,6 +255,9 @@ export function renditionsHandler(
       authoritative: true,
       rendered: { focal: focal ?? null },
     });
+    if (scope === "file" && kind === "image") {
+      await deps.announce?.(workspaceId, key);
+    }
     await pruneCrops({ ...deps, mongo }, workspaceId, key).catch((error) =>
       console.warn(`renditions ${key}: crops not pruned: ${error}`),
     );

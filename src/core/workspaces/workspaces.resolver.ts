@@ -1,6 +1,7 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAccountSession, requireWorkspacePermission } from "../access";
 import { memberActor } from "../audit";
+import { aiDisabled } from "./ai.errors";
 import { settingsOfWorkspace } from "./data-loaders";
 import { isObjectIdLike, workspacesMongo } from "./models";
 import {
@@ -84,6 +85,7 @@ export const workspacesResolvers: Resolvers = {
         ctx,
         "workspace:manage",
       );
+      if (input.aiEnabled === true && !ctx.ai) throw aiDisabled();
       const core = workspacesMongo(ctx.tenancy.core);
       const patch = {
         ...(typeof input.trashDays === "number" && {
@@ -100,6 +102,12 @@ export const workspacesResolvers: Resolvers = {
         }),
         ...(typeof input.linkPasswordRequired === "boolean" && {
           linkPasswordRequired: input.linkPasswordRequired,
+        }),
+        ...(typeof input.aiEnabled === "boolean" && {
+          aiEnabled: input.aiEnabled,
+        }),
+        ...(typeof input.aiMonthlyFiles === "number" && {
+          aiMonthlyFiles: input.aiMonthlyFiles,
         }),
       };
       const settings = await updateSettings(core, scope.tenant.id, patch);

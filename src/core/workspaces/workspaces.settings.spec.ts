@@ -68,4 +68,62 @@ describe("workspace settings", () => {
     );
     expect(JSON.stringify(audit.data)).toContain("linkProtectionRequired");
   });
+
+  test("AI is off by default, refused without a provider", async () => {
+    const w = await world();
+    const { id, owner } = await w.workspaceOf();
+    const at = { workspace: id };
+    const read = `query { workspace { settings { aiEnabled aiMonthlyFiles } } }`;
+    const update = `mutation($input: WorkspaceSettingsInput!) { updateWorkspaceSettings(input: $input) { aiEnabled } }`;
+    expect((await w.send(owner, read, at)).data?.["workspace"]).toEqual({
+      settings: { aiEnabled: false, aiMonthlyFiles: 500 },
+    });
+    const refused = await w.send(owner, update, {
+      ...at,
+      variables: { input: { aiEnabled: true } },
+    });
+    expect(refused.errors?.[0]?.extensions?.["code"]).toBe(
+      "ai.errors.disabled",
+    );
+    for (const aiMonthlyFiles of [0, 100_001]) {
+      const out = await w.send(owner, update, {
+        ...at,
+        variables: { input: { aiMonthlyFiles } },
+      });
+      expect(out.errors?.[0]?.extensions?.["code"]).toBe(
+        "validation.errors.invalid-input",
+      );
+    }
+    const status = await w.send(
+      owner,
+      `query { workspaceAi { available provider model usedThisMonth } }`,
+      at,
+    );
+    expect(status.data?.["workspaceAi"]).toEqual({
+      available: false,
+      provider: null,
+      model: null,
+      usedThisMonth: 0,
+    });
+  });
+
+  test("with a provider, a manager turns AI on and a stranger cannot", async () => {
+    const w = await world({ ai: { provider: "ollama", model: "vision" } });
+    const { id, owner } = await w.workspaceOf();
+    const other = await w.workspaceOf();
+    const at = { workspace: id };
+    const update = `mutation { updateWorkspaceSettings(input: { aiEnabled: true }) { aiEnabled } }`;
+    const status = `query { workspaceAi { available provider model monthlyFiles } }`;
+    const refused = await w.send(other.owner, update, at);
+    expect(refused.errors).toBeDefined();
+    expect((await w.send(other.owner, status, at)).errors).toBeDefined();
+    const on = await w.send(owner, update, at);
+    expect(on.data?.["updateWorkspaceSettings"]).toEqual({ aiEnabled: true });
+    expect((await w.send(owner, status, at)).data?.["workspaceAi"]).toEqual({
+      available: true,
+      provider: "ollama",
+      model: "vision",
+      monthlyFiles: 500,
+    });
+  });
 });

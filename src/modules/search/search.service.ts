@@ -1,7 +1,7 @@
 import type { ObjectId } from "mongodb";
 import { accountOf, type Who } from "@/core/members";
 import { fail } from "@/i18n/fail";
-import { filesMongo, readPassages } from "@/modules/files/public";
+import { filesMongo, readInsights, readPassages } from "@/modules/files/public";
 import {
   decodeCursor,
   encodeCursor,
@@ -16,6 +16,7 @@ import {
   matchedAs,
   matchOf,
   pipelineOf,
+  RANK_AI_TAG,
   RANK_CONTENT,
   readableBy,
   type SearchInput,
@@ -92,6 +93,21 @@ const parentsOf = (
     { $and: [{ trashedAt: null }, readableBy(accountId, granted)] },
   );
 
+// The AI tags of the page's matches that needed them or a passage.
+const insightsOf = (
+  mongo: NodesMongo,
+  rows: readonly SearchPosition[],
+  found: ReadonlyMap<string, NodeDoc>,
+) =>
+  readInsights(
+    filesMongo(mongo),
+    rows.flatMap((row) =>
+      row.rank >= RANK_AI_TAG
+        ? (found.get(row._id.toHexString())?.blobKey ?? [])
+        : [],
+    ),
+  );
+
 // The passages of the page's content matches: only these files' texts are read,
 // all of them files the query above found in the caller's scope.
 const passagesOf = (
@@ -131,6 +147,7 @@ export async function searchNodes(mongo: NodesMongo, request: SearchRequest) {
   const nodes = [...found.values()];
   const parents = await parentsOf(mongo, nodes, accountId, granted);
   const passages = await passagesOf(mongo, page, found, input.query);
+  const insights = await insightsOf(mongo, page, found);
   return {
     hits: page.flatMap((row) => {
       const node = found.get(row._id.toHexString());
@@ -138,7 +155,7 @@ export async function searchNodes(mongo: NodesMongo, request: SearchRequest) {
       const parent = parents.get(node.parentId?.toHexString() ?? "");
       return {
         node: nodeView(node),
-        ...matchedAs(row.rank, input.query, node, passages),
+        ...matchedAs(row.rank, input.query, node, passages, insights),
         parent: parent ? nodeView(parent) : null,
       };
     }),

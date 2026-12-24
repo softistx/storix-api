@@ -3,8 +3,10 @@
 ## À quoi ça sert
 
 Retrouver un fichier ou un dossier par son **nom**, ses **étiquettes** ou le
-**contenu** du fichier (fichiers texte, code et PDF contenant du texte ; les
-scans et les autres formats ne sont pas encore lus).
+**contenu** du fichier (fichiers texte, code et PDF contenant du texte). Si
+l'espace a activé la lecture par IA, les images et les PDF scannés sont aussi
+retrouvés par les étiquettes et le texte que l'IA y lit ; les autres formats ne
+sont pas lus.
 
 ## Les règles
 
@@ -16,6 +18,9 @@ scans et les autres formats ne sont pas encore lus).
   ceux dont le nom contient tous les mots, puis ceux trouvés grâce à une
   étiquette, puis ceux trouvés grâce au contenu ; à rang égal, les plus récents.
 - Un résultat trouvé dans le contenu en montre un court extrait.
+- Les étiquettes proposées par l'IA viennent après les vôtres et avant le
+  contenu. Elles restent distinctes de vos étiquettes et ne les modifient jamais.
+  Ni les liens de partage ni le widget ne les montrent.
 - Seuls les 200 premiers Ko de texte d'un fichier sont lus, et c'est la version
   actuelle qui compte. La lecture suit l'envoi de quelques instants.
 - Filtres : type de fichier, étiquettes, dossier, « à moi » ou « partagés avec

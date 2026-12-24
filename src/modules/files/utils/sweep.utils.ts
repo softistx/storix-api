@@ -37,6 +37,7 @@ export interface SweepReport {
   capped: boolean;
   // Blobs whose text was queued to be read (the backfill).
   texts?: number;
+  analyses?: number;
 }
 
 export interface Sweep {

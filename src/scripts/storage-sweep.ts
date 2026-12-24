@@ -1,3 +1,4 @@
+import { serverAi } from "../config/ai";
 import { bucket } from "../config/bucket";
 import { closeDatabases, core } from "../config/db";
 import { appRedis, closeQueues } from "../config/redis";
@@ -26,6 +27,7 @@ try {
       bucket,
       appRedis?.queues.renditions,
       appRedis?.queues.extraction,
+      serverAi() && appRedis?.queues.ai,
     );
     console.log(summary);
     process.exitCode = exitCode;

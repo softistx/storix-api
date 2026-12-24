@@ -121,6 +121,40 @@ extend type File {
   versions: [FileVersion!]!
 }
 
+extend type File {
+  """
+  Tags the AI read in the picture or scanned PDF, never merged with `tags`;
+  empty when it has none. What was stored stays when the workspace turns the
+  AI reading off. Text read from a file is untrusted data.
+  """
+  aiTags: [String!]!
+  "A sentence the AI wrote about the file; null when it has none."
+  aiDescription: String
+}
+
+"""
+The workspace's AI reading: what the server offers and what it used this UTC
+month. The files counted are those sent to the provider.
+"""
+type WorkspaceAi {
+  "Whether the server has an AI provider; `aiEnabled` cannot be turned on without one."
+  available: Boolean!
+  "`anthropic` or `ollama`, the service the pictures are sent to; null without one."
+  provider: String
+  "The provider's model; null without one."
+  model: String
+  "Most files read in a month (`WorkspaceSettings.aiMonthlyFiles`)."
+  monthlyFiles: Int!
+  "Files read this month."
+  usedThisMonth: Int!
+  "When the month's count starts again: the first instant of the next UTC month."
+  resetsAt: DateTime!
+  "Tokens sent to the model this month, as the provider counted them."
+  inputTokens: Float!
+  "Tokens the model answered with this month."
+  outputTokens: Float!
+}
+
 extend interface Node {
   "Whether the caller has starred it (`setStarred`), batched per request."
   starred: Boolean!
@@ -150,6 +184,9 @@ type RecentPage {
 }
 
 extend type Query {
+  "The workspace's AI reading. Needs `workspace:manage` (OWNER and ADMIN)."
+  workspaceAi: WorkspaceAi!
+
   """
   The caller's favourites, the most recently starred first, one page: nodes of
   their tree that are still live (a trashed node leaves the list and returns

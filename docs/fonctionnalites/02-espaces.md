@@ -48,3 +48,15 @@ partager en une seule fois.
 | Âge maximal des versions | 90 jours | 1 à 3 650 |
 | Durée maximale d'un lien | 365 jours | 1 à 3 650 |
 | Mot de passe obligatoire sur les liens | non | oui / non |
+| Lecture par IA (étiquettes et texte des images) | non | oui / non |
+| Fichiers lus par l'IA par mois | 500 | 1 à 100 000 |
+
+### La lecture par IA
+
+Elle n'est proposée que si le serveur a un fournisseur d'IA. Une fois activée par
+une personne qui gère l'espace, sont envoyés à ce fournisseur : l'aperçu des
+images (JPEG, PNG, WebP) et les 5 premières pages des PDF sans texte, et rien
+d'autre (ni nom de fichier, ni dossier, ni personne). L'écran indique le
+fournisseur, le modèle, le nombre de fichiers lus ce mois-ci et la date de remise
+à zéro. Au-delà du nombre mensuel, les fichiers attendent le mois suivant.
+Désactiver la lecture arrête tout nouvel envoi ; ce qui a déjà été lu reste.

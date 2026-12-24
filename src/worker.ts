@@ -1,3 +1,4 @@
+import { serverAi } from "./config/ai";
 import { identity } from "./config/auth";
 import { bucket } from "./config/bucket";
 import { closeDatabases, core } from "./config/db";
@@ -7,7 +8,14 @@ import { noticesOf } from "./config/notices";
 import { serverPush } from "./config/push";
 import { appRedis, closeQueues } from "./config/redis";
 import { loadTranslations } from "./core/translations/translations.load";
-import { readPdfText } from "./modules/files/public";
+import { settingsOf, workspacesMongo } from "./core/workspaces";
+import {
+  type AiAnnounce,
+  type AiSettingsOf,
+  enqueueAi,
+  readPdfText,
+} from "./modules/files/public";
+import { startAiWorker } from "./workers/ai";
 import { startExtractionWorker } from "./workers/extraction";
 import { startMailsWorker } from "./workers/mails";
 import { startNoticesWorkers } from "./workers/notify";
@@ -27,10 +35,20 @@ if (bucket === undefined) {
   console.error("the worker needs S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY");
   process.exit(1);
 }
-startRenditionsWorker(appRedis, bucket);
+// Without a provider nothing is ever queued and no AI worker starts.
+const provider = serverAi();
+const queue = appRedis.queues.ai;
+const aiSettings: AiSettingsOf = (id) => settingsOf(workspacesMongo(core), id);
+const announce: AiAnnounce | undefined =
+  provider && ((id, key) => enqueueAi(queue, aiSettings, id, key));
+startRenditionsWorker(appRedis, bucket, announce && { announce });
 console.log("renditions worker started");
-startExtractionWorker(appRedis, bucket, readPdfText);
+startExtractionWorker(appRedis, bucket, readPdfText, announce && { announce });
 console.log("extraction worker started");
+if (provider) {
+  startAiWorker(appRedis, bucket, provider.adapter, aiSettings);
+  console.log(`ai worker started: ${provider.provider}`);
+}
 await startMailer();
 startMailsWorker(appRedis, serverMailer(), env.MAIL_FROM);
 console.log("mails worker started");

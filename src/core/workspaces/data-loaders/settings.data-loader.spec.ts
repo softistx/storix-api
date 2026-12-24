@@ -3,7 +3,7 @@ import { world } from "../../../../test/workspaces.harness";
 import type { Settings } from "../services";
 import * as services from "../services";
 
-const MINE = `{ myWorkspaces { id settings { trashDays versionsMax versionsDays linkMaxDays linkPasswordRequired } } }`;
+const MINE = `{ myWorkspaces { id settings { trashDays versionsMax versionsDays linkMaxDays linkPasswordRequired aiEnabled aiMonthlyFiles } } }`;
 const UPDATE = `mutation($input: WorkspaceSettingsInput!) { updateWorkspaceSettings(input: $input) { trashDays } }`;
 
 describe("Workspace.settings loader", () => {
@@ -36,6 +36,8 @@ describe("Workspace.settings loader", () => {
       versionsDays: 90,
       linkMaxDays: 365,
       linkPasswordRequired: false,
+      aiEnabled: false,
+      aiMonthlyFiles: 500,
     });
   });
 
@@ -57,6 +59,8 @@ describe("Workspace.settings loader", () => {
           versionsDays: 90,
           linkMaxDays: 365,
           linkPasswordRequired: false,
+          aiEnabled: false,
+          aiMonthlyFiles: 500,
         },
       },
     ]);

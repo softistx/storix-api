@@ -479,3 +479,23 @@ the centre.
 - `tokens.errors.outside-folder` (403): the target is not inside the token's folder, or that folder is in the trash.
 - `tokens.errors.client-inactive` (403): the client app is disabled, revoked or no longer holds `TOKENS_MINT`.
 - `client-apps.errors.forbidden` (403) on `mintAccessToken`: the client app lacks `TOKENS_MINT`. A person calling it gets `auth.errors.forbidden`.
+
+## `AI_PROVIDER=<provider> needs <NAME>`
+
+The API, the worker or the sweep stops at startup.
+
+**When:** `AI_PROVIDER` is set without `AI_MODEL`, `ollama` without `OLLAMA_BASE_URL`, or `anthropic` without `ANTHROPIC_API_KEY_FILE`.
+
+**Fix:** set the named variable, or unset `AI_PROVIDER` to run without AI ([deployment.md](deployment.md#ai-tags-and-ocr)).
+
+## `ANTHROPIC_API_KEY_FILE cannot be read` or `does not hold a key`
+
+**When:** the file is missing, not readable by uid 1000, empty or holds more than one word. In the deploy stack, `ANTHROPIC_KEY_PATH` unset mounts `/dev/null`.
+
+**Fix:** write the key file (mode 600, owned by uid 1000) and set `ANTHROPIC_KEY_PATH`.
+
+## A workspace turned AI on and files get no tags
+
+**When:** the `worker` does not run, the month's number of files is used up (`workspaceAi.usedThisMonth`), the files are not pictures or PDFs without text, or older files still wait for the storage sweep.
+
+**Fix:** read the `worker` logs for `ai job ... failed`. A blob the model could not read is marked `failed` and is not sent again.

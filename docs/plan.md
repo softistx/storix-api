@@ -369,6 +369,18 @@ A recorded version enqueues jobs (`@softistx/redis` queues, the worker):
    `fakeModel`. The model's output is data: it is stored as `aiTags` and `text`, never executed
    and never shown as markup.
 
+**AI tags and OCR (decided, A26).** Off by default, twice: the server needs a provider
+(`AI_PROVIDER` = `anthropic` or `ollama`), then each workspace opts in (`aiEnabled`). Sent to the
+provider: the `preview` rendition of a picture, or the first 5 pages of a PDF without text, drawn
+as pictures; never an original, a name, a folder, a person or an id. When: one `ai` job per blob,
+queued by the worker after the renditions or the extraction, and by the sweep for older blobs; the
+setting is read again right before the call. Budget: a number of files per UTC month
+(`aiMonthlyFiles`), reserved by one conditional update. Stored: `fileInsights` (tags, description,
+language), the text in `fileTexts`, the month's usage; all untrusted, sanitised, shared by the
+nodes holding the blob and removed with it. Opting out stops further sends and keeps what is
+stored. Not in v1: text files, PDFs with text, and `@softistx/ai-telemetry` (it observes agent
+runs, not `generateObject`).
+
 **Search**: `search(query, filter, first, after)` reads the `nodes` collection itself, with no
 search document and no `$text` index, then looks up by blob key the text of the files already in
 the caller's scope. Every word typed (four at most) must be somewhere in the
@@ -379,8 +391,8 @@ set (an admin gets nothing more). Filters: family, tags, owned by me or shared w
 subtree, modified range. Hits are ranked (name starting with the query, then every word in the
 name, then a tag needed, then the text needed), then by recency, and paged by cursor; each says whether it matched by
 name or by tag, with the matching tags, or a passage of the text, as the snippet (at most 200 characters), and gives its
-folder when the caller can read it. The AI tags join the match sources with
-A26. The file-name substring filter of
+folder when the caller can read it. AI tags are a match source of
+their own (`AI_TAG`), ranked after the user's tags and before content. The file-name substring filter of
 a folder listing stays a separate, cheap path (collation index).
 
 ### 3.11 Identity seam (the shared identity provider)

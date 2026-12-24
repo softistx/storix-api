@@ -1,5 +1,6 @@
-import type { WorkspacesMongo } from "../core/workspaces";
+import { settingsOf, type WorkspacesMongo } from "../core/workspaces";
 import {
+  type AiQueue,
   type ExtractionQueue,
   type RenditionsQueue,
   type SweepBucket,
@@ -20,10 +21,13 @@ export async function runStorageSweep(
   bucket: SweepBucket,
   renditions?: RenditionsQueue,
   extraction?: ExtractionQueue,
+  // Given with a provider configured.
+  ai?: AiQueue,
 ): Promise<{ summary: string; exitCode: 0 | 1 | 2 }> {
   const { done, failed } = await sweepAll(core, databaseOf, bucket, {
     ...(renditions && { renditions }),
     ...(extraction && { extraction }),
+    ...(ai && { ai: { queue: ai, settingsOf: (id) => settingsOf(core, id) } }),
   });
   for (const f of failed) {
     console.error(`workspace ${f.workspaceId}: not swept:`, f.error);

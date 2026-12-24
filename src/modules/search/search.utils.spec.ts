@@ -63,11 +63,11 @@ describe("a hit found in the text of a file", () => {
 
   test("answers the passage of that word, and null without one", () => {
     const passages = new Map([["k1", [null, "le\ncontrat signé"]]]);
-    expect(matchedAs(4, "bilan contrat", node, passages)).toEqual({
+    expect(matchedAs(5, "bilan contrat", node, passages)).toEqual({
       matchedIn: "CONTENT",
       snippet: "le contrat signé",
     });
-    expect(matchedAs(4, "bilan contrat", node, new Map())).toEqual({
+    expect(matchedAs(5, "bilan contrat", node, new Map())).toEqual({
       matchedIn: "CONTENT",
       snippet: null,
     });
