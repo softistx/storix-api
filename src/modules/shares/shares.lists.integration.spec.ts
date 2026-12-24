@@ -66,6 +66,45 @@ describe("sharedWithMe and sharedByMe", () => {
     expect(await a.withMe(a.workspace.owner)).toEqual([]);
   });
 
+  test("a filter narrows both lists and their counts the same way", async () => {
+    const a = await area();
+    const root = await a.owner.root();
+    const solo = await a.owner.folder(root.id, "Solo");
+    await a.share(solo.id, "MEMBER", a.memberIds.viewer, "VIEWER");
+    const query = `query($filter: NodeFilter) {
+      sharedWithMe(filter: $filter) { nodes { name } }
+      sharedByMe(filter: $filter) { nodes { name } }
+      sharedCounts(filter: $filter) { withMe byMe }
+    }`;
+    const read = async (
+      user: typeof a.workspace.owner,
+      filter: Record<string, unknown>,
+    ) => {
+      const { data } = await a.sendAs(user, query, { filter });
+      const names = (page: Page) => page.nodes.map((n) => n.name);
+      return {
+        withMe: names(data?.["sharedWithMe"]),
+        byMe: names(data?.["sharedByMe"]),
+        counts: data?.["sharedCounts"],
+      };
+    };
+    expect(await read(a.users.viewer, { name: "olo" })).toEqual({
+      withMe: ["Solo"],
+      byMe: [],
+      counts: { withMe: 1, byMe: 0 },
+    });
+    expect(await read(a.workspace.owner, { type: "FOLDER" })).toEqual({
+      withMe: [],
+      byMe: ["Shared", "Solo"],
+      counts: { withMe: 0, byMe: 2 },
+    });
+    expect(await read(a.workspace.owner, { type: "FILE" })).toEqual({
+      withMe: [],
+      byMe: [],
+      counts: { withMe: 0, byMe: 0 },
+    });
+  });
+
   test("a revoked grant leaves the list at once", async () => {
     const a = await area();
     expect(await a.withMe(a.users.viewer)).toEqual(["Shared"]);

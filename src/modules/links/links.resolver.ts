@@ -35,12 +35,17 @@ export const linksResolvers: Resolvers = {
     },
   },
   Query: {
-    shareLinks: async (_, { first, after }, ctx) => {
+    shareLinks: async (_, { status, first, after }, ctx) => {
       const who = await linkCaller(ctx, "nodes:read");
-      const cursorScope = `links:${who.stores.workspaceId}:${who.accountId}`;
+      // The status is added only when asked, so other cursors keep their scope.
+      const cursorScope = [
+        `links:${who.stores.workspaceId}:${who.accountId}`,
+        ...(status ? [status] : []),
+      ].join(":");
       const page = await listLinks(who.stores.database, {
         accountId: who.accountId,
         admin: who.admin,
+        status,
         first,
         before: after ? afterOf(cursorScope, after) : null,
       });

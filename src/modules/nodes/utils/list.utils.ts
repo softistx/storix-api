@@ -6,17 +6,17 @@ import { decodeCursor, encodeCursor, type FileFamily } from "../rules";
 
 export type SortBy = "NAME" | "DATE" | "SIZE" | "KIND";
 
+export interface NodeFilter {
+  type?: "FOLDER" | "FILE" | null | undefined;
+  families?: readonly FileFamily[] | null | undefined;
+  tags?: readonly string[] | null | undefined;
+  name?: string | null | undefined;
+}
+
 export interface ListInput {
   parentId: string;
   accountId: Who;
-  filter?:
-    | {
-        families?: readonly FileFamily[] | null | undefined;
-        tags?: readonly string[] | null | undefined;
-        name?: string | null | undefined;
-      }
-    | null
-    | undefined;
+  filter?: NodeFilter | null | undefined;
   sort?:
     | {
         by?: SortBy | null | undefined;
@@ -70,26 +70,36 @@ export interface Order {
   dir: 1 | -1;
 }
 
-// The filter a listing applies under a folder: live children, narrowed by
-// family (any of), tags (all of) and the typed name: every word (4 at most)
-// found anywhere inside the name, in any order, case and accents ignored. The
-// name is matched as stored (NFC, `checkName`), within the one parent the
-// index narrows to. Folders have neither a family nor tags, so those two leave
-// them out.
-export function filterOf(
-  parentId: unknown,
-  families: readonly string[],
-  tags: readonly string[],
-  name: string,
-): Filter<Record<string, unknown>>[] {
-  const base: Filter<Record<string, unknown>>[] = [
-    { parentId, trashedAt: null },
-  ];
-  if (families.length > 0) base.push({ family: { $in: families } });
-  if (tags.length > 0) base.push({ tags: { $all: tags } });
+// What a filter narrows a list of nodes to, as clauses: the type, the family
+// (any of), tags (all of) and the typed name: every word (4 at most) found
+// anywhere inside the name, in any order, case and accents ignored. The name
+// is matched as stored (NFC, `checkName`), within the nodes the list is
+// already bound to. Folders have neither a family nor tags, so those two leave
+// them out. `scope` binds a cursor to the filter: the type is added only when
+// set, so the cursors of other listings keep their scope.
+export function narrowingOf(filter: NodeFilter | null | undefined): {
+  clauses: Filter<Record<string, unknown>>[];
+  scope: unknown[];
+} {
+  const families = familiesOf(filter?.families);
+  const tags = [...new Set(filter?.tags ?? [])];
+  const name = filter?.name?.trim() ?? "";
+  const type = filter?.type;
   const search = searchFilter(name, { field: "name", mode: "raw" });
-  if (Object.keys(search).length > 0) base.push(search);
-  return base;
+  return {
+    clauses: [
+      ...(type ? [{ type }] : []),
+      ...(families.length > 0 ? [{ family: { $in: families } }] : []),
+      ...(tags.length > 0 ? [{ tags: { $all: tags } }] : []),
+      ...(Object.keys(search).length > 0 ? [search] : []),
+    ],
+    scope: [
+      families.toSorted(),
+      tags.toSorted(),
+      name,
+      ...(type ? [`type:${type}`] : []),
+    ],
+  };
 }
 
 // The families of a filter that exist, each once.

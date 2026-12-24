@@ -150,6 +150,8 @@ enum SortDirection {
 }
 
 input NodeFilter {
+  "Folders only, or files only."
+  type: NodeType
   "Files of any of these families. Leaves the folders out."
   families: [FileFamily!] @constraint(maxItems: 20)
   "Files that carry all of these tags. Leaves the folders out."
@@ -197,7 +199,8 @@ extend type Query {
   node(id: ID!): Node!
   """
   The nodes directly under a folder, one page, folders first. `filter` keeps
-  the files of a family or with tags, and the nodes whose name contains a text;
+  the folders or the files, the files of a family or with tags, and the nodes
+  whose name contains a text;
   `sort` is by name (the default), date, size or kind, ascending or descending,
   folders always first; the cursor of `pageInfo.endCursor` gives the next page
   and is stable under every sort (the position ends in the id). Needs

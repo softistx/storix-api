@@ -435,9 +435,9 @@ storage: Storage!         # used, quota, breakdown
 File.versions: [FileVersion!]!   addFileVersion / restoreFileVersion / deleteFileVersion
 trash(first, after): NodePage!   trashNodes / restoreNodes / purgeNodes / emptyTrash
 # sharing
-Node.grants: [Grant!]!    Node.myRole: Role!    sharedWithMe / sharedByMe
+Node.grants: [Grant!]!    Node.myRole: Role!    sharedWithMe / sharedByMe (filter)   sharedCounts(filter)
 shareNode(id, principal, role) / changeGrant / unshareNode
-# links (team side)       Node.links: [ShareLink!]!   shareLinks(first, after)
+# links (team side)       Node.links: [ShareLink!]!   shareLinks(status, first, after)
 createShareLink(input): ShareLinkCreated!   # the only answer that carries the token
 updateShareLink / reissueShareLink / revokeShareLink
 # links (visitor side, anonymous, counted and throttled)

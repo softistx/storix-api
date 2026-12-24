@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { after, familiesOf, filterOf, orderOf, pageNodes } from "./list.utils";
+import {
+  after,
+  familiesOf,
+  narrowingOf,
+  orderOf,
+  pageNodes,
+} from "./list.utils";
 
 describe("familiesOf", () => {
   test("keeps the known families, once each", () => {
@@ -11,29 +17,42 @@ describe("familiesOf", () => {
   });
 });
 
-describe("filterOf", () => {
-  test("is the live children when nothing narrows it", () => {
-    expect(filterOf("p", [], [], "")).toEqual([
-      { parentId: "p", trashedAt: null },
-    ]);
+describe("narrowingOf", () => {
+  test("has no clause when nothing narrows the list", () => {
+    const none = { clauses: [], scope: [[], [], ""] };
+    expect(narrowingOf(null)).toEqual(none);
+    expect(narrowingOf({ families: [], tags: [], name: "  " })).toEqual(none);
   });
 
-  test("adds one clause per family, tags and name", () => {
-    const [, family, tags, name] = filterOf("p", ["IMAGE"], ["a"], "x");
+  test("adds one clause per type, family, tags and name", () => {
+    const [type, family, tags, name] = narrowingOf({
+      type: "FILE",
+      families: ["IMAGE"],
+      tags: ["a"],
+      name: "x",
+    }).clauses;
+    expect(type).toEqual({ type: "FILE" });
     expect(family).toEqual({ family: { $in: ["IMAGE"] } });
     expect(tags).toEqual({ tags: { $all: ["a"] } });
     expect(name).toEqual({ $and: [{ $or: [{ name: expect.any(RegExp) }] }] });
   });
 
   test("a name of punctuation alone narrows nothing", () => {
-    expect(filterOf("p", [], [], ".*(")).toHaveLength(1);
+    expect(narrowingOf({ name: ".*(" }).clauses).toEqual([]);
+  });
+
+  test("the scope ignores the order of the filter and tells types apart", () => {
+    const scope = (filter: Parameters<typeof narrowingOf>[0]) =>
+      narrowingOf(filter).scope;
+    expect(scope({ tags: ["b", "a", "b"] })).toEqual([[], ["a", "b"], ""]);
+    expect(scope({ type: "FILE" })).toEqual([[], [], "", "type:FILE"]);
   });
 });
 
-describe("filterOf, the typed name", () => {
+describe("narrowingOf, the typed name", () => {
   // Whether a stored name passes the name clause.
   const finds = (typed: string, name: string) => {
-    const clause = filterOf("p", [], [], typed)[1] as {
+    const clause = narrowingOf({ name: typed }).clauses[0] as {
       $and: { $or: { name: RegExp }[] }[];
     };
     return clause.$and.every((word) =>

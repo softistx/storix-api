@@ -113,4 +113,25 @@ describe("who manages a share link", () => {
     const bad = await area.owner.send(LIST_LINKS, { after: "nonsense" });
     expect(codeOf(bad)).toBe("validation.errors.invalid-cursor");
   });
+
+  test("the list keeps the links of one status, and binds its cursor to it", async () => {
+    const area = await linksArea();
+    const kept = await area.create(area.owner, { label: "kept" });
+    const other = await area.create(area.owner, { label: "other" });
+    const gone = await area.create(area.owner, { label: "gone" });
+    await area.owner.send(REVOKE_LINK, { id: gone.link.id });
+    const list = async (variables: Record<string, unknown>) =>
+      (await area.owner.send(LIST_LINKS, variables)).data?.["shareLinks"];
+    const ids = async (status: string) =>
+      (await list({ status })).links.map((link: { id: string }) => link.id);
+    expect(await ids("ACTIVE")).toEqual([other.link.id, kept.link.id]);
+    expect(await ids("REVOKED")).toEqual([gone.link.id]);
+    expect(await ids("EXPIRED")).toEqual([]);
+    const page = await list({ status: "ACTIVE", first: 1 });
+    const crossed = await area.owner.send(LIST_LINKS, {
+      status: "REVOKED",
+      after: page.pageInfo.endCursor,
+    });
+    expect(codeOf(crossed)).toBe("validation.errors.invalid-cursor");
+  });
 });

@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { sharesMongo } from "@/modules/shares/public";
 import { roleArea } from "../../../../test/roles.harness";
-import { sharedByMe, sharedWithMe } from "./shared.service";
+import { encodeCursor } from "../rules";
+import type { NodeFilter } from "../utils";
+import { sharedByMe, sharedCounts, sharedWithMe } from "./shared.service";
 
 const seat = (
   user: { principal: { accountId: string } },
@@ -172,5 +174,54 @@ describe("sharedWithMe and sharedByMe", () => {
       items: [],
       endCursor: null,
     });
+  });
+});
+
+describe("the shared lists under a filter", () => {
+  // A guest who is granted the folder of the area, and nothing else.
+  const guestArea = async () => {
+    const a = await roleArea();
+    const guest = await a.w.join(a.workspace, "MEMBER");
+    await a.grant(
+      a.folder.id,
+      { type: "MEMBER", id: guest.memberId },
+      "VIEWER",
+    );
+    return { a, who: seat(guest.user, guest.memberId) };
+  };
+
+  test("the type and the name narrow the topmost nodes, and the counts", async () => {
+    const { a, who } = await guestArea();
+    const found = async (filter: NodeFilter) => {
+      const { items } = await sharedWithMe(a.database, {
+        who,
+        filter,
+        first: 10,
+      });
+      const { withMe, byMe } = await sharedCounts(a.database, { who, filter });
+      expect(withMe).toBe(items.length);
+      expect(byMe).toBe(0);
+      return items.map((n) => n._id.toHexString());
+    };
+    const inside = a.folder.name.slice(1);
+    expect(await found({})).toEqual([a.folder.id]);
+    expect(await found({ type: "FOLDER" })).toEqual([a.folder.id]);
+    expect(await found({ type: "FILE" })).toEqual([]);
+    expect(await found({ name: inside })).toEqual([a.folder.id]);
+    expect(await found({ name: "nothing-like-it" })).toEqual([]);
+  });
+
+  test("a cursor of the unfiltered list is refused under a filter", async () => {
+    const { a, who } = await guestArea();
+    const cursor = encodeCursor(JSON.stringify(["shared", "with-me"]), [
+      "FOLDER",
+      a.folder.name,
+      a.folder.id,
+    ]);
+    const page = { who, first: 10, after: cursor };
+    expect((await sharedWithMe(a.database, page)).items).toEqual([]);
+    await expect(
+      sharedWithMe(a.database, { ...page, filter: { type: "FOLDER" } }),
+    ).rejects.toThrow();
   });
 });

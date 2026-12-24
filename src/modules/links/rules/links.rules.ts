@@ -30,3 +30,12 @@ export function statusOf(
   if (link.revokedAt) return "REVOKED";
   return link.expiresAt.getTime() <= now.getTime() ? "EXPIRED" : "ACTIVE";
 }
+
+// The links `statusOf` gives a status, as a filter on the stored fields.
+export function statusClause(status: LinkStatus, now: Date) {
+  if (status === "REVOKED") return { revokedAt: { $ne: null } };
+  return {
+    revokedAt: null,
+    expiresAt: status === "EXPIRED" ? { $lte: now } : { $gt: now },
+  };
+}
