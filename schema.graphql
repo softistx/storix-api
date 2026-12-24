@@ -201,7 +201,7 @@ One thing that happened in the workspace. Never holds an address, a code, a pass
 """
 type AuditEvent {
   """
-  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, file.add, file.update, file.focal, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, quota.exceeded, link.create, link.update, link.reissue, link.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove.
+  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, node.share, node.unshare, node.grant-change, file.add, file.update, file.focal, file.version-add, file.version-restore, file.version-delete, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, quota.exceeded, link.create, link.update, link.reissue, link.revoke, client-app.create, client-app.update, client-app.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove.
   """
   action: String!
   actor: AuditActor!
@@ -477,7 +477,7 @@ type File implements Node {
   Where the file is used, the newest first, 100 at most (`usageCount` counts
   them all; `usages` pages them). A client app sees its own references only; a
   person who reads the file sees those of every app that is not revoked. A
-  client needs `usages:write`.
+  client needs `USAGES_WRITE`.
   """
   usages: [FileUsage!]!
   version: Int!
@@ -1107,7 +1107,7 @@ type Mutation {
   reissueShareLink(id: ID!): ShareLinkCreated!
   """
   Forgets one of the calling app's references to a file, trashed or not.
-  Answers whether there was one. Client apps only (`usages:write`): a person is
+  Answers whether there was one. Client apps only (`USAGES_WRITE`): a person is
   403 `auth.errors.forbidden`. 404 `nodes.errors.not-found`.
   """
   removeFileUsage(input: RemoveFileUsageInput!): Boolean!
@@ -1201,7 +1201,7 @@ type Mutation {
   Records that the calling client app uses a file it reaches, under its own
   reference. Idempotent: the same file and reference is one record, whose
   `label` and `url` are replaced (a `url` left out is removed). Client apps
-  only (`usages:write`): a person is 403 `auth.errors.forbidden`. 404
+  only (`USAGES_WRITE`): a person is 403 `auth.errors.forbidden`. 404
   `nodes.errors.not-found` (also for a trashed file), 400
   `files.errors.not-a-file`.
   """
@@ -1775,7 +1775,7 @@ type Query {
   """
   trash(after: String @constraint(maxLength: 500), first: Int! = 50 @constraint(min: 1, max: 100)): NodePage!
   """
-  References to files, newest first. A client app (`usages:write`) gets its own
+  References to files, newest first. A client app (`USAGES_WRITE`) gets its own
   only, all of them or those `fileId`, `refType` and `refId` match. A person
   must give `fileId` and be able to read that file (`nodes:read`): 400
   `validation.errors.invalid-input`, 404 `nodes.errors.not-found`. 400
@@ -2194,13 +2194,11 @@ type Workspace {
 
 """What a member may do in a workspace, highest first."""
 enum WorkspaceRole {
-  """Members, teams, settings, API keys, audit and storage."""
+  """Members, teams, settings, client apps, audit and storage."""
   ADMIN
   """Their own files and what is shared with them."""
   MEMBER
-  """
-  Everything, deletes the workspace, and the only role that makes or changes an owner.
-  """
+  """Everything, and the only role that makes or changes an owner."""
   OWNER
 }
 

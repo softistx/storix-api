@@ -44,7 +44,7 @@ extend type File {
   Where the file is used, the newest first, 100 at most (`usageCount` counts
   them all; `usages` pages them). A client app sees its own references only; a
   person who reads the file sees those of every app that is not revoked. A
-  client needs `usages:write`.
+  client needs `USAGES_WRITE`.
   """
   usages: [FileUsage!]!
   "How many references `usages` would list."
@@ -53,7 +53,7 @@ extend type File {
 
 extend type Query {
   """
-  References to files, newest first. A client app (`usages:write`) gets its own
+  References to files, newest first. A client app (`USAGES_WRITE`) gets its own
   only, all of them or those `fileId`, `refType` and `refId` match. A person
   must give `fileId` and be able to read that file (`nodes:read`): 400
   `validation.errors.invalid-input`, 404 `nodes.errors.not-found`. 400
@@ -73,7 +73,7 @@ extend type Mutation {
   Records that the calling client app uses a file it reaches, under its own
   reference. Idempotent: the same file and reference is one record, whose
   `label` and `url` are replaced (a `url` left out is removed). Client apps
-  only (`usages:write`): a person is 403 `auth.errors.forbidden`. 404
+  only (`USAGES_WRITE`): a person is 403 `auth.errors.forbidden`. 404
   `nodes.errors.not-found` (also for a trashed file), 400
   `files.errors.not-a-file`.
   """
@@ -81,7 +81,7 @@ extend type Mutation {
 
   """
   Forgets one of the calling app's references to a file, trashed or not.
-  Answers whether there was one. Client apps only (`usages:write`): a person is
+  Answers whether there was one. Client apps only (`USAGES_WRITE`): a person is
   403 `auth.errors.forbidden`. 404 `nodes.errors.not-found`.
   """
   removeFileUsage(input: RemoveFileUsageInput!): Boolean!

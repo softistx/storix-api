@@ -17,3 +17,5 @@ partages, liens, applications, suppressions, etc.
 - L'auteur peut être un membre, une application, un jeton ou un visiteur venu
   par un lien.
 - L'adresse réseau n'est pas gardée en clair, seulement une empreinte.
+- L'application web peut télécharger en CSV les entrées filtrées, les 10 000
+  plus récentes au plus.

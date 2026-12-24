@@ -79,7 +79,8 @@ client's name); without it the refusal is 403 `auth.errors.client-header-require
 query { viewer { id email name locale emailVerified hasSecondFactor sessionConfirmedUntil } }
 ```
 
-A sensitive operation (a role change, a member removal, issuing or revoking an invitation) needs a sign-in less than
+A sensitive operation (a role change, a member removal, issuing or revoking an invitation, creating, changing or
+revoking a client app) needs a sign-in less than
 10 minutes old at the provider (the token's `auth_time`); otherwise it is 403 `auth.errors.step-up-required`, and the
 client sends the person to sign in again. `sessionConfirmedUntil` says until when the current sign-in counts.
 
@@ -190,7 +191,8 @@ query { nodes(parentId: "<folder id>", filter: { families: [IMAGE], name: "png" 
 
 `nodes` lists folders first, then the files sorted by `NAME`, `DATE`, `SIZE` or `KIND` (either direction); `after` takes the
 last page's `endCursor` with the same folder, filter and sort. `node(id)` answers one folder or file. Once recorded, a
-`files` object is readable at `/media/files/<key>` by its owner only; an unrecorded one is 404.
+`files` object is readable at `/media/files/<key>` by its owner and by whoever holds a grant on the file or a folder
+above it; an unrecorded one is 404.
 
 ### Storage quota
 
@@ -254,9 +256,9 @@ A consumer's page calls storix from its own origin with a scoped token its serve
 
 ### Orphan sweep
 
-Details: [docs/development.md](docs/development.md#orphan-sweep-storagesweep), failures: [docs/troubleshooting.md](docs/troubleshooting.md). Run one sweep at a time (for example `flock -n /tmp/storix-sweep.lock bun run storage:sweep` hourly from cron).
+Details: [docs/development.md](docs/development.md#orphan-sweep-storagesweep), failures: [docs/troubleshooting.md](docs/troubleshooting.md). Run one sweep at a time (for example `flock -n /tmp/storix-sweep.lock bun run storage:sweep` hourly from cron). The deploy stack's `jobs` service already does it.
 
-Storage that nothing references is removed by `bun run storage:sweep` (the `sweep` job; the worker does not run it yet: schedule it hourly from the host). Per active workspace it removes the blobs whose `refs` is 0 with their object and sizes, and the objects of an upload that `addFile` never recorded once they are 75 minutes old. A recorded object is never removed, and usage is not touched (it counts only blobs with `refs` above 0, as `quota:reconcile` recounts). It needs the bucket (`S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) and exits 1 when a workspace failed or an object could not be removed (the next run retries).
+Storage that nothing references is removed by `bun run storage:sweep` (the `sweep` job; the worker does not run it: the deploy stack's `jobs` service runs it hourly, elsewhere schedule it hourly yourself). Per active workspace it removes the blobs whose `refs` has been 0 for 24 hours (a grace period) with their object and sizes, and the objects of an upload that `addFile` never recorded once they are 75 minutes old. A recorded object is never removed, and usage is not touched (it counts only blobs with `refs` above 0, as `quota:reconcile` recounts). It needs the bucket (`S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) and exits 1 when a workspace failed or an object could not be removed (the next run retries).
 
 ### Rename, move, copy, tags and metadata
 

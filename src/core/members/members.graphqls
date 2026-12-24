@@ -1,8 +1,8 @@
 "What a member may do in a workspace, highest first."
 enum WorkspaceRole {
-  "Everything, deletes the workspace, and the only role that makes or changes an owner."
+  "Everything, and the only role that makes or changes an owner."
   OWNER
-  "Members, teams, settings, API keys, audit and storage."
+  "Members, teams, settings, client apps, audit and storage."
   ADMIN
   "Their own files and what is shared with them."
   MEMBER
