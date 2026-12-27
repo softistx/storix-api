@@ -17,6 +17,9 @@ export const FRESH_FOR_MS = 10 * 60 * 1000;
 // stores.
 export interface Principal {
   accountId: string;
+  // Who the provider signed in: `subject` is only unique within `issuer`.
+  issuer: string;
+  subject: string;
   email: string;
   name: string;
   locale: Locale;

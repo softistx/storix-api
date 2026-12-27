@@ -39,6 +39,10 @@ function mailReaders(mailer: Mailer) {
   return { mailsTo, invitationCodeFor };
 }
 
+// The spec provider's issuer, and the subject it knows an account by.
+export const SPEC_ISSUER = "https://id.spec.test";
+export const specSubject = (accountId: string) => `sub-${accountId}`;
+
 // Stands for the identity provider: the specs' own bearer tokens, each one a
 // signed-in account and the date it last proved who it is. The provider's real
 // adapter has specs of its own (services/identity.clavix.spec.ts).
@@ -51,6 +55,8 @@ function specProvider(accounts: Accounts, clock: Clock) {
     if (!user?.active) throw unauthenticated();
     return {
       ...accountOf(user),
+      issuer: SPEC_ISSUER,
+      subject: specSubject(accountId),
       secondFactor: false,
       authenticatedAt: at,
     };
