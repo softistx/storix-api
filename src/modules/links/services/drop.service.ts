@@ -5,7 +5,11 @@ import { isClientOwner } from "@/core/clients/owner";
 import { membersMongo, seatOf } from "@/core/members";
 import type { Notify } from "@/core/notify";
 import { sniffable } from "@/core/storage";
-import { activeWorkspaceName, workspacesMongo } from "@/core/workspaces";
+import {
+  activeWorkspaceName,
+  assertWritableWorkspace,
+  workspacesMongo,
+} from "@/core/workspaces";
 import {
   addFile,
   type ExtractionQueue,
@@ -99,6 +103,10 @@ export async function addDroppedFile(
   const held = await dropGrant(deps, input.grant);
   const { link, node, workspaceId } = held;
   if (held.record.tokenHash !== hashToken(input.token)) throw linkNotFound();
+  await assertWritableWorkspace(
+    workspacesMongo(deps.core as never),
+    workspaceId,
+  );
   if ((await deps.gate.uploader(input.key)) !== held.grantHash) {
     throw keyUnknown();
   }

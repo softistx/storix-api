@@ -1,8 +1,10 @@
 import { requireMember } from "@softistx/alxia-access";
 import type { MediaDenial } from "@softistx/alxia-media";
 import { GraphQLError } from "graphql";
+import type { WorkspaceScope } from "@/core/access/ports";
 import { apiRefusal } from "@/core/access/refusals";
 import { clientMediaKinds } from "@/core/clients";
+import { isSuspended } from "@/core/workspaces";
 import type { MediaRequires } from "./storage.context";
 import type { FileReader } from "./storage.keys";
 
@@ -15,6 +17,8 @@ export type Access =
       ok: true;
       workspaceId: string;
       accountId: string;
+      // Read-only: the platform's operators suspended it.
+      suspended: boolean;
       // The workspace's scope: its database, for the module that knows keys.
       scope: { readonly mongo: unknown; readonly core: unknown };
     }
@@ -27,6 +31,7 @@ export async function accessOf(ctx: MediaRequires): Promise<Access> {
       ok: true,
       workspaceId: ctx.client.scope.tenant.id,
       accountId: ctx.client.accountId,
+      suspended: isSuspended(ctx.client.scope.tenant),
       scope: ctx.client.scope,
     };
   }
@@ -38,6 +43,7 @@ export async function accessOf(ctx: MediaRequires): Promise<Access> {
       ok: true,
       workspaceId: scope.tenant.id,
       accountId: viewer.accountId,
+      suspended: isSuspended((scope as WorkspaceScope).tenant),
       scope,
     };
   } catch (error) {
@@ -58,12 +64,25 @@ const lacks = (ctx: MediaRequires, use: "read" | "write") =>
 
 const noScope = { code: "forbidden", status: 403 };
 
+// A write in a suspended workspace (storage.refusal.ts words it).
+export const suspendedDenial = { code: "suspended", status: 403 } as const;
+
 // Uploads of `files`: any member, or a client with the write scope; what may be
 // recorded is `addFile`'s to check.
 export async function authorizeWrite(ctx: MediaRequires) {
   if (lacks(ctx, "write")) return noScope;
   const access = await accessOf(ctx);
-  return access.ok ? true : access.denial;
+  if (!access.ok) return access.denial;
+  return access.suspended ? suspendedDenial : true;
+}
+
+// Uploads of a kind that is not recorded as files (avatars): who may read it,
+// outside a suspended workspace.
+export async function authorizeAvatarWrite(ctx: MediaRequires) {
+  if (ctx.client) return noScope;
+  const access = await accessOf(ctx);
+  if (!access.ok) return access.denial;
+  return access.suspended ? suspendedDenial : true;
 }
 
 // Reads of a kind that is not recorded as files (avatars): a member of the

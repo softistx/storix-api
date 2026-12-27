@@ -4,6 +4,7 @@ import {
   requirePermission,
 } from "@softistx/alxia-access";
 import type { Principal } from "@/core/identity";
+import { assertNotSuspended } from "@/core/workspaces";
 import type { Context } from "@/http/context";
 import { unauthenticated } from "@/i18n/fail";
 import type { WorkspaceScope } from "./ports";
@@ -22,13 +23,26 @@ function sessionOf(ctx: Context): Principal {
   return ctx.viewer;
 }
 
+// A mutation writes: a suspended workspace refuses it. A query, and what a
+// loader reads for it, stays open.
+function assertWritable(
+  ctx: Context,
+  { tenant }: Pick<WorkspaceScope, "tenant">,
+): void {
+  if (ctx.mutating) assertNotSuspended(tenant);
+}
+
 async function guarded(ctx: Context, check: () => Promise<WorkspaceScope>) {
   const principal = sessionOf(ctx);
+  let scope: WorkspaceScope;
   try {
-    return { principal, scope: await check() } satisfies Guarded;
+    scope = await check();
   } catch (error) {
     throw apiRefusal(error);
   }
+  // Last, after 401, 400, 404 and 403.
+  assertWritable(ctx, scope);
+  return { principal, scope } satisfies Guarded;
 }
 
 // Guard first in every resolver of a workspace: the request's workspace (the
@@ -66,6 +80,7 @@ export async function requireNodeAccess(
 ): Promise<NodeGuarded> {
   if (!ctx.client) return requireWorkspacePermission(ctx, permission);
   const { accountId, name, scope } = ctx.client;
+  assertWritable(ctx, scope);
   return { principal: { accountId, name }, scope };
 }
 

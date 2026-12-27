@@ -1,4 +1,5 @@
 import { tryObjectId } from "@softistx/mongo";
+import { assertWritableWorkspace, workspacesMongo } from "@/core/workspaces";
 import { rateLimited } from "@/i18n/fail";
 import { listChildren, nodesMongo } from "@/modules/nodes/public";
 import { linkLocked, linkNotFound, wrongPassword } from "../links.errors";
@@ -70,6 +71,9 @@ export async function openLink(
 ) {
   const visit = await resolved(deps, visitor);
   const { link } = visit;
+  // A new grant is a visitor's write: none in a suspended workspace.
+  const core = workspacesMongo(deps.core as never);
+  await assertWritableWorkspace(core, visit.workspaceId);
   if (link.passwordHash !== null) {
     const { password, ip } = visitor;
     if (!password) throw wrongPassword();

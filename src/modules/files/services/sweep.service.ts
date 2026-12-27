@@ -406,7 +406,8 @@ export async function sweepAll(
   failed: { workspaceId: string; error: unknown }[];
 }> {
   const workspaces = await core.db.workspaces.findMany({
-    filter: { status: "active" },
+    // A suspended workspace keeps everything.
+    filter: { status: "active", suspendedAt: null },
   });
   const done: ({ workspaceId: string } & SweepReport)[] = [];
   const failed: { workspaceId: string; error: unknown }[] = [];

@@ -2,7 +2,11 @@ import type { BaseContext } from "@softistx/alxia";
 import type { MediaDenial, MediaUploadIntent } from "@softistx/alxia-media";
 import { GraphQLError } from "graphql";
 import { FILES_MAX_BYTES } from "@/core/storage";
-import { hasRoom, workspacesMongo } from "@/core/workspaces";
+import {
+  hasRoom,
+  isWorkspaceSuspended,
+  workspacesMongo,
+} from "@/core/workspaces";
 import type { Context } from "@/http/context";
 import { LINK_GRANT_HEADER } from "./links.visitor.support";
 import { accepts, capPassed } from "./rules";
@@ -19,6 +23,7 @@ interface Options {
 const NOT_FOUND: MediaDenial = { code: "not_found", status: 404 };
 const LIMIT: MediaDenial = { code: "drop_limit", status: 409 };
 const CLOSED: MediaDenial = { code: "drop_closed", status: 409 };
+const SUSPENDED: MediaDenial = { code: "suspended", status: 403 };
 
 // The request's drop grant, checked as every use of a grant is; a refusal when
 // there is none, and 503 when it cannot be checked.
@@ -52,7 +57,12 @@ async function withGrant<T>(
 export const dropUploadHooks = (options: Options) => ({
   authorizeWrite: (ctx: UploadContext) =>
     options.bucket
-      ? withGrant(options, ctx, async () => true)
+      ? withGrant(options, ctx, async ({ workspaceId }) => {
+          const core = workspacesMongo(ctx.tenancy.core);
+          return (await isWorkspaceSuspended(core, workspaceId))
+            ? SUSPENDED
+            : true;
+        })
       : { code: "unavailable" },
   // 30 uploads an hour per address and link.
   throttle: async (ctx: UploadContext) => {

@@ -9,6 +9,7 @@ import {
   memberJoined,
 } from "../../members";
 import { slugTaken } from "../workspaces.errors";
+import { assertNotSuspended, isSuspended } from "../workspaces.rules";
 import { type Workspace, workspaceOf } from "./workspaces.registry";
 
 // The module's handle on the core database: its own collection and `members`.
@@ -79,6 +80,24 @@ export async function activeWorkspaceName(
 ): Promise<string | null> {
   const doc = await mongo.db.workspaces.findById(id);
   return doc?.status === "active" ? doc.name : null;
+}
+
+// The same question for a write path that holds only the workspace's id.
+export async function isWorkspaceSuspended(
+  mongo: WorkspacesMongo,
+  id: string,
+): Promise<boolean> {
+  const doc = await mongo.db.workspaces.findById(id);
+  return doc ? isSuspended(doc) : false;
+}
+
+// Refuses a write in a suspended workspace named by its id.
+export async function assertWritableWorkspace(
+  mongo: WorkspacesMongo,
+  id: string,
+): Promise<void> {
+  const doc = await mongo.db.workspaces.findById(id);
+  if (doc) assertNotSuspended(doc);
 }
 
 // Removes what a failed creation left, best effort: the database it may have

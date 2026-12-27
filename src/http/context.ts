@@ -122,6 +122,8 @@ export interface AiInfo {
 }
 
 export interface Extras {
+  // Set by the mutation marker (src/http/mutation-marker.ts).
+  mutating?: boolean;
   media: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
   // The same for the text of each readable file.

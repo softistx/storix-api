@@ -11,9 +11,11 @@ export { workspacesModule } from "./module";
 export {
   activeWorkspaceName,
   addUsage,
+  assertWritableWorkspace,
   createWorkspace,
   finishStuckProvisioning,
   hasRoom,
+  isWorkspaceSuspended,
   type Provisioner,
   type ProvisioningReport,
   quotaExceeded,
@@ -38,3 +40,4 @@ export {
   notFound as workspaceNotFound,
   suspended as workspaceSuspended,
 } from "./workspaces.errors";
+export { assertNotSuspended, isSuspended } from "./workspaces.rules";

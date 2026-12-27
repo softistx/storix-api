@@ -1,6 +1,7 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireSession } from "../../identity";
 import { membershipOf, membersMongo } from "../../members";
+import { assertWritableWorkspace, workspacesMongo } from "../../workspaces";
 import { invalidInvitation } from "../invitations.errors";
 import { invitationHooks } from "../invitations.hooks";
 import { recordInvitationAccept } from "../services";
@@ -29,6 +30,8 @@ export const invitationsResolvers = {
         async (scope) => {
           const open = await invitationHooks.describeScope(scope, ctx);
           if (!open) throw invalidInvitation();
+          const core = workspacesMongo(ctx.tenancy.core);
+          await assertWritableWorkspace(core, scope);
         },
       );
       const { scope } = accepted;
