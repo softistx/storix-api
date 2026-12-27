@@ -116,7 +116,7 @@ describe("the compose file", () => {
     const names = [...compose.matchAll(/container_name: (\S+)/g)].map(
       (m) => m[1] as string,
     );
-    expect(names.length).toBe(11);
+    expect(names.length).toBe(12);
     const prefix = `${v(`STACK_PREFIX:+${v("STACK_PREFIX")}-`)}storix-`;
     for (const n of names) expect(n.startsWith(prefix)).toBe(true);
   });

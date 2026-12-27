@@ -25,6 +25,9 @@ ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules/pdfjs-dist ./node_modules/pdfjs-dist
 COPY --from=build /app/node_modules/@napi-rs ./node_modules/@napi-rs
+# Where the on-host backup job writes: a named volume mounted there takes this
+# owner and mode on first use.
+RUN mkdir -p /backups && chown bun:bun /backups && chmod 700 /backups
 USER bun
 EXPOSE 3000
 CMD ["bun", "--no-install", "dist/server.js"]

@@ -31,7 +31,7 @@ One public hostname, `UI_HOSTNAME` (`storix.softistx.com`). Traffic comes visito
 
 ## The API image
 
-Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`, `provisioning-finish.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs and migrate services all use this one image.
+Bun 1.5.0 (the version CI uses), `oven/bun:1.5.0-slim`, linux x64 and arm64. The image holds `dist/` only: `bun run build` bundles `dist/server.js`, `dist/worker.js` and the operational scripts (`dist/scripts/db-sync.js`, `db-migrate.js`, `storage-sweep.js`, `retention.js`, `quota-reconcile.js`, `provisioning-finish.js`, `local-backup.js`), so the stack runs them with `bun --no-install dist/scripts/<name>.js`, with no TypeScript and no `node_modules`. The api, worker, jobs, migrate and local-backup services all use this one image.
 
 ## Migrations
 
@@ -266,7 +266,9 @@ Removing the account's row in `clavixLinks` whose subject the provider does not 
 
 ## Backups
 
-The offsite backup is **opt-in**: the `backup` service is in the compose profile `backup`, so a plain deploy neither builds nor starts it and `BACKUP_S3_*` and `MONGO_BACKUP_PASSWORD` are not required (the deploy prints "backup off"). `bun deploy/deploy.ts --backup` requires the four `BACKUP_S3_*` settings and `MONGO_BACKUP_PASSWORD` (checked before anything is built). Until it is on there is no offsite copy and `restore.ts` and `restore-drill.ts` (which run inside the `backup` container) are unavailable.
+Two backups, independent of each other: the offsite one below, and the one [kept on the server](#backup-kept-on-the-server).
+
+The offsite backup is **opt-in**: the `backup` service is in the compose profile `backup`, so a plain deploy neither builds nor starts it and `BACKUP_S3_*` and `MONGO_BACKUP_PASSWORD` are not required (the deploy prints "backup off"). `bun deploy/deploy.ts --backup` requires the four `BACKUP_S3_*` settings and `MONGO_BACKUP_PASSWORD` (checked before anything is built). Until it is on there is no offsite copy (the [backup kept on the server](#backup-kept-on-the-server) is not one) and `restore.ts` and `restore-drill.ts` (which run inside the `backup` container) are unavailable.
 
 When enabled, the service dumps the whole Mongo instance with its oplog (one consistent moment) every night at `BACKUP_HOUR` (UTC) to the `backup-data` volume, copies the dump and a mirror of the files bucket offsite, keeps `BACKUP_RETENTION_DAYS` days locally, and mails `BACKUP_ALERT_TO` when a run fails or none succeeded for 26 h (see [Backup alert](#backup-alert)). Its healthcheck turns unhealthy at 26 h. The offsite key writes and reads only: it cannot delete or create a bucket. The 14-day offsite retention is an expiry rule set once on the bucket.
 
@@ -284,7 +286,93 @@ docker exec <the backup container> backup-alert failed "test"
 
 Create a private bucket at the provider, a key limited to it (read and write objects, list), and an expiry rule of 14 days. Put the endpoint, bucket and key in `deploy/.env` (`BACKUP_S3_*`), then deploy with `--backup`.
 
+## Backup kept on the server
+
+The `local-backup` service is an encrypted backup kept on the machine that runs the stack. It needs no other provider. **It does not survive the loss of that server or of its disk**: that is what the offsite job above is for. It protects against a bad migration, a mistaken deletion or corrupted data.
+
+One run backs up, one part at a time, so a part that fails does not stop the others:
+
+- the core database (`MONGO_CORE_DATABASE`);
+- every workspace's database: the prefix followed by a workspace id. Restored copies, drill databases and any other name are left out;
+- the files bucket, with every version, rendition and crop it holds.
+
+Each part is a full backup once a week and incremental in between, encrypted with a key of yours, and kept on the packages' default retention (the last 24 runs, then 14 daily, 8 weekly and 12 monthly backups) with a size cap of 1 GiB per database and 10 GiB for the files. A part does not start with less than 5 GiB free. Redis (queues, rate limits, tokens), the secret files and `deploy/.env` are not in it.
+
+### One-time setup
+
+Deploy first, so the image holds the job. Then make the key, on a machine with Bun:
+
+```sh
+bunx --package @softistx/mongo-backup@^0.8 nxgt-mongo-backup keygen local-backup.key
+```
+
+On the server, keep it in a folder of mode 0700, **outside the backups**, owned by uid 1000 (the image's user), the file 0600:
+
+```sh
+install -d -m 700 -o 1000 -g 1000 /path/to/keys
+install -m 600 -o 1000 -g 1000 local-backup.key /path/to/keys/local-backup.key
+```
+
+Keep a copy of the key somewhere off the server, never beside a copy of the backups: without it they cannot be read, and with it anyone can read them. Then set in `deploy/.env`:
+
+```sh
+LOCAL_BACKUP_KEY_PATH=/path/to/keys/local-backup.key
+# Optional: a folder of the server instead of the named volume. Mode 0700, owned by uid 1000.
+# LOCAL_BACKUP_DIR=/path/to/backups
+```
+
+Without a key the stack starts as before and the job refuses to run.
+
+### First run, drill and cron
+
+From the repository's folder:
+
+```sh
+run="docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ops run --rm local-backup"
+$run                                                      # backup
+$run bun --no-install dist/scripts/local-backup.js drill  # read the newest backup of every part back
+```
+
+Each part prints one JSON line with `ok`. The exit code is 0 when every part is, 1 when one failed or the settings are wrong, 2 on a wrong command. The drill restores each database into a scratch database it drops, and the files into the container's `/tmp`; it never writes to live data, and it fails for a database that has no backup. Run it after the first backup and then monthly: it needs as much free disk as the files take.
+
+Nothing schedules the job inside the stack. Add it to the server's crontab (times in UTC), with `flock -n` so that two runs never overlap, and watch its log or exit code: **it sends no alert**.
+
+```cron
+10 6 * * * cd /path/to/storix-api && flock -n /tmp/storix-local-backup.lock docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ops run --rm local-backup >>/path/to/local-backup.log 2>&1
+```
+
+### Restore
+
+A restore never writes over anything: it refuses a database name that exists or that the application uses, a folder that is not empty, and a folder among the backups. `$run` is the command above; a last argument takes an older backup by its id.
+
+```sh
+$run bun --no-install dist/scripts/local-backup.js restore core core_restored
+$run bun --no-install dist/scripts/local-backup.js restore workspace:<id> ws_restored
+```
+
+To put a restored database back into service, stop `api`, `worker` and `jobs`, then copy it over the live name with the database tools in the `mongo` container, as a user that may (the root user): `mongodump --archive --db=<restored>` piped into `mongorestore --archive --drop --nsFrom='<restored>.*' --nsTo='<live>.*'`. `--drop` replaces the live collections; take a backup first.
+
+The files go into a folder you mount, writable by uid 1000 (a folder that does not exist yet inside it):
+
+```sh
+install -d -m 700 -o 1000 -g 1000 /path/to/restore
+docker compose -f deploy/docker-compose.yaml --env-file deploy/.env --profile ops run --rm \
+  -v /path/to/restore:/restore local-backup \
+  bun --no-install dist/scripts/local-backup.js restore files /restore/files
+```
+
+Each object is a file named **its key followed by `.blob`** (a key such as `.../<uuid>` and its sizes `.../<uuid>/<size>` could not otherwise both be files). To put objects back, upload each under its key without that suffix. **The backup holds no content type**, and the API serves a file with the type stored on the object in the bucket, not with the one in the database: uploaded without one, a file is served as `application/octet-stream`, downloaded instead of shown. Set it when uploading: an original's is `mimeType` in the workspace database's `blobs` collection (matched by `key`); renditions and crops are `image/webp` or `image/jpeg`.
+
+### Limits
+
+- One server: losing it loses these backups.
+- The files are not taken at the same instant as the databases: a file added or removed during a run can be in one and not the other.
+- The backups of a deleted workspace stay in the backups folder and are no longer drilled or pruned: remove its folder by hand.
+- A run that is killed leaves a lock that blocks its part for about ten minutes.
+
 ## Restore and drill
+
+For the offsite backup.
 
 ```sh
 bun deploy/restore-drill.ts                      # proves the latest dump restores, into scratch databases
