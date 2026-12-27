@@ -2,6 +2,7 @@ import type { ModuleCoreHandle } from "@softistx/alxia-modules";
 import type { Tenant, TenantRegistry } from "@softistx/alxia-tenancy";
 import { ConflictError } from "@softistx/mongo";
 import type { core } from "@/config/db";
+import type { Plan } from "../models/workspaces.model";
 import { slugTaken } from "../workspaces.errors";
 
 type WorkspacesMongo = ModuleCoreHandle<"workspaces", typeof core>;
@@ -9,6 +10,9 @@ type WorkspacesMongo = ModuleCoreHandle<"workspaces", typeof core>;
 // A workspace as `@softistx/alxia-tenancy` reads it: the tenant, with its lock.
 export interface Workspace extends Tenant {
   version: number;
+  // Set while the platform holds the workspace read-only.
+  suspendedAt: Date | null;
+  plan: Plan;
   createdAt: Date;
 }
 
@@ -19,6 +23,8 @@ export const workspaceOf = (doc: Doc): Workspace => ({
   slug: doc.slug,
   name: doc.name,
   status: doc.status,
+  suspendedAt: doc.suspendedAt,
+  plan: doc.plan,
   version: doc.version,
   createdAt: doc.createdAt,
 });

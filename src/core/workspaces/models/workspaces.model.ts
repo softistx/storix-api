@@ -12,9 +12,16 @@ export const isObjectIdLike = (value: string) => /^[0-9a-f]{24}$/.test(value);
 // workspace answers a request. `quotaBytes` is the storage the workspace may
 // hold (default 10 GiB, set by `bun run workspace:quota`) and `usage` its
 // counters, kept by `workspaces.usage.ts` (plan §3.9); `settings` are below.
+// `suspendedAt` is set by the platform's operators: the workspace is then
+// read-only for everyone, and nothing of it is deleted.
 // Actors are account ids.
 export const GIB = 1024 ** 3;
 export const DEFAULT_QUOTA_BYTES = 10 * GIB;
+
+// The plan a workspace is on: a plain label the platform's operators set. The
+// storage it may hold is `quotaBytes`, set apart.
+export const PLANS = ["FREE", "TEAM", "BUSINESS"] as const;
+export type Plan = (typeof PLANS)[number];
 
 // What a workspace holds, in bytes of distinct blobs (a shared blob once;
 // versions and trash count, Q9) and in file nodes. `versionBytes` and
@@ -59,6 +66,8 @@ export const workspaces = defineCollection({
     slug: z.string().regex(SLUG_PATTERN),
     name: z.string().min(1).max(100),
     status: z.enum(["provisioning", "active", "archived"]),
+    suspendedAt: z.date().nullable().default(null),
+    plan: z.enum(PLANS).default("FREE"),
     quotaBytes: z.number().int().positive().default(DEFAULT_QUOTA_BYTES),
     usage: usageSchema.default({
       bytes: 0,

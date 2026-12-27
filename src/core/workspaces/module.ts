@@ -4,6 +4,7 @@ import { workspacesQuota } from "./migrations/2026-11-20-workspaces-quota.migrat
 import { workspacesSettings } from "./migrations/2026-11-21-workspaces-settings.migration";
 import { workspacesLinkPolicy } from "./migrations/2026-12-30-workspaces-link-policy.migration";
 import { workspacesAiSettings } from "./migrations/2027-01-07-workspaces-ai-settings.migration";
+import { workspacesSuspension } from "./migrations/2027-01-08-workspaces-suspension.migration";
 import { workspaces } from "./models/workspaces.model";
 import { workspaces as codes } from "./workspaces.errors";
 import typeDefs from "./workspaces.graphqls" with { type: "text" };
@@ -21,6 +22,7 @@ export const workspacesModule = defineModule({
     workspacesSettings,
     workspacesLinkPolicy,
     workspacesAiSettings,
+    workspacesSuspension,
   ],
   codes: [...codes, ...ai],
   permissions: ["workspace:read", "workspace:manage"],
