@@ -5,6 +5,7 @@ import type { MediaRequires } from "./storage.context";
 import type { FileReader } from "./storage.keys";
 import { mediaKinds } from "./storage.kinds";
 import type { UploadLimit } from "./storage.limit";
+import { logoReadPrefix } from "./storage.logos";
 import { refusalReply } from "./storage.refusal";
 
 // `/media`: `PUT /media/<kind>`, `GET /media/<kind>/<key>[/<size>]`. Mount it
@@ -25,7 +26,12 @@ export function storageRoutes(options: {
   return mediaRoutes<MediaRequires>(kinds, {
     // Never reached without a bucket: the kinds refuse first.
     bucket: options.bucket ?? (unconfigured as MediaBucket),
-    keyPrefix,
+    keyPrefix: async (ctx, kind) => {
+      const key = ctx.pathParams["key"];
+      return kind === "logos" && key && options.bucket
+        ? logoReadPrefix(ctx, key)
+        : keyPrefix(ctx);
+    },
     refusal: refusalReply,
   });
 }

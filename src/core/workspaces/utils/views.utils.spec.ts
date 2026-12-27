@@ -10,12 +10,16 @@ describe("workspace view", () => {
       slug: "acme",
       name: "Acme",
       status: "active",
+      logoKey: null,
+      iconName: "classic/solid/briefcase",
       createdAt,
     } as unknown as Workspace;
     expect(view(workspace, "ADMIN")).toEqual({
       id: "w",
       slug: "acme",
       name: "Acme",
+      logoKey: null,
+      iconName: "classic/solid/briefcase",
       myRole: "ADMIN",
       createdAt,
     });

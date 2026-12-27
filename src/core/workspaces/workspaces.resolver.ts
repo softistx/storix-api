@@ -6,12 +6,12 @@ import { settingsOfWorkspace } from "./data-loaders";
 import { isObjectIdLike, workspacesMongo } from "./models";
 import {
   createWorkspace,
-  renameWorkspace,
   updateSettings,
   workspacesOfAccount,
 } from "./services";
 import { view } from "./utils";
 import { blankName, idLikeSlug, notFound } from "./workspaces.errors";
+import { changeWorkspace } from "./workspaces.resolver-support";
 
 export const workspacesResolvers: Resolvers = {
   Workspace: {
@@ -59,26 +59,13 @@ export const workspacesResolvers: Resolvers = {
       });
       return view(workspace, "OWNER");
     },
-    renameWorkspace: async (_, { name: raw }, ctx) => {
-      const { principal, scope } = await requireWorkspacePermission(
-        ctx,
-        "workspace:manage",
-      );
-      const name = raw.trim();
-      if (name === "") throw blankName();
-      const core = workspacesMongo(ctx.tenancy.core);
-      if (!(await renameWorkspace(core, scope.tenant.id, name))) {
-        throw notFound();
-      }
-      await ctx.audit.record({
-        workspaceId: scope.tenant.id,
-        actor: memberActor(principal),
-        action: "workspace.rename",
-        target: { type: "WORKSPACE", id: scope.tenant.id, name },
-        ip: ctx.ip,
-        meta: { from: scope.tenant.name, to: name },
-      });
-      return view({ ...scope.tenant, name }, scope.member);
+    updateWorkspace: async (_, { input }, ctx) => {
+      const guarded = await requireWorkspacePermission(ctx, "workspace:manage");
+      return changeWorkspace(ctx, guarded, input);
+    },
+    renameWorkspace: async (_, { name }, ctx) => {
+      const guarded = await requireWorkspacePermission(ctx, "workspace:manage");
+      return changeWorkspace(ctx, guarded, { name });
     },
     updateWorkspaceSettings: async (_, { input }, ctx) => {
       const { principal, scope } = await requireWorkspacePermission(

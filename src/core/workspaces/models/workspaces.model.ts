@@ -14,6 +14,8 @@ export const isObjectIdLike = (value: string) => /^[0-9a-f]{24}$/.test(value);
 // counters, kept by `workspaces.usage.ts` (plan §3.9); `settings` are below.
 // `suspendedAt` is set by the platform's operators: the workspace is then
 // read-only for everyone, and nothing of it is deleted.
+// A workspace's picture is a logo (`logoKey`, a key of the `logos` media kind)
+// or an icon (`iconName`), never both.
 // Actors are account ids.
 export const GIB = 1024 ** 3;
 export const DEFAULT_QUOTA_BYTES = 10 * GIB;
@@ -65,6 +67,8 @@ export const workspaces = defineCollection({
     _id: id(),
     slug: z.string().regex(SLUG_PATTERN),
     name: z.string().min(1).max(100),
+    logoKey: z.string().max(200).nullable().default(null),
+    iconName: z.string().max(100).nullable().default(null),
     status: z.enum(["provisioning", "active", "archived"]),
     suspendedAt: z.date().nullable().default(null),
     plan: z.enum(PLANS).default("FREE"),
@@ -80,5 +84,13 @@ export const workspaces = defineCollection({
   timestamps: true,
   optimisticLock: true,
   actors: { type: z.string() },
-  indexes: [{ key: { slug: 1 }, unique: true, name: "workspaces_slug_unique" }],
+  indexes: [
+    { key: { slug: 1 }, unique: true, name: "workspaces_slug_unique" },
+    // A logo's read finds the workspace that owns the key.
+    {
+      key: { logoKey: 1 },
+      name: "workspaces_logo_key",
+      partialFilterExpression: { logoKey: { $type: "string" } },
+    },
+  ],
 });

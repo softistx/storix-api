@@ -8,6 +8,7 @@ import { createUploadLimit, openBucket } from "./index";
 type World = Awaited<ReturnType<typeof world>>;
 type Workspace = Awaited<ReturnType<World["workspaceOf"]>>;
 type User = Awaited<ReturnType<World["h"]["account"]>>;
+type Bucket = ReturnType<typeof openBucket>;
 
 export const text = "0123456789abcdefghij";
 const BUCKET = "storix-spec";
@@ -18,22 +19,28 @@ export function mediaWorld() {
   let s3: TestS3;
   let redis: TestRedis;
   let client: RedisClient;
-  const state = {} as { w: World; wsA: Workspace; wsB: Workspace };
+  const state = {} as {
+    w: World;
+    wsA: Workspace;
+    wsB: Workspace;
+    bucket: Bucket;
+  };
 
   beforeAll(async () => {
     s3 = await startTestS3();
     await s3.createBucket(BUCKET);
     redis = await startTestRedis();
     client = new RedisClient(redis.uri);
+    state.bucket = openBucket({
+      bucket: BUCKET,
+      accessKeyId: s3.accessKeyId,
+      secretAccessKey: s3.secretAccessKey,
+      endpoint: s3.endpoint,
+      region: s3.region,
+    });
     state.w = await world({
       media: {
-        bucket: openBucket({
-          bucket: BUCKET,
-          accessKeyId: s3.accessKeyId,
-          secretAccessKey: s3.secretAccessKey,
-          endpoint: s3.endpoint,
-          region: s3.region,
-        }),
+        bucket: state.bucket,
         limit: createUploadLimit(client, { limit: 3, per: 60_000, burst: 3 }),
       },
     });

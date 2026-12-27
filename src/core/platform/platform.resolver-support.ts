@@ -20,7 +20,7 @@ export async function requireOperator(ctx: Context, permission: Permission) {
     await ctx.operators.require(account, permission);
   } catch (error) {
     if (error instanceof OperatorError && error.code === "FORBIDDEN") {
-      throw (await ctx.operators.roleOf(account)) === null
+      throw error.reason === "not-operator"
         ? notOperator()
         : operatorForbidden();
     }

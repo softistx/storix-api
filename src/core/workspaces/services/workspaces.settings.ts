@@ -63,6 +63,8 @@ export interface WorkspaceView {
   id: string;
   slug: string;
   name: string;
+  logoKey: string | null;
+  iconName: string | null;
   myRole: "OWNER" | "ADMIN" | "MEMBER";
   createdAt: Date;
 }
