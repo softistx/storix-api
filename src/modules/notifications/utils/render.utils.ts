@@ -38,14 +38,14 @@ function paramsOf(
 }
 
 // Where a notice leads in the web UI: a path of the app, with `org`, which makes
-// the UI switch to that workspace, and the node or the settings section.
+// the UI switch to that workspace, and the node or the administration section.
 export function hrefOf(notice: Pick<Notice, "type" | "data">): string {
   const query = new URLSearchParams();
   const workspace = notice.data["workspaceId"];
   if (typeof workspace === "string") query.set("org", workspace);
   if (notice.type === "quota") {
     query.set("section", "storage");
-    return `/settings?${query}`;
+    return `/administration?${query}`;
   }
   const node = notice.data["nodeId"];
   if (typeof node === "string") query.set("node", node);

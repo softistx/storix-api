@@ -447,7 +447,7 @@ linkNodes(token, parentId, first, after)  addDroppedFile(token, key, name)
 search(query, filter, first, after): SearchPage!     tags(first): [TagCount!]!
 notices(first, after, unread) / markNoticesRead
 #   Notice.workspaceId / workspaceName / nodeId / nodeName; href, also in mail and push:
-#   /shared?org=<workspaceId>&node=<nodeId>, /settings?org=<workspaceId>&section=storage (quota)
+#   /shared?org=<workspaceId>&node=<nodeId>, /administration?org=<workspaceId>&section=storage (quota)
 subscribePush / unsubscribePush
 notificationPreferences / updateNotificationPreferences
 File.usages / File.usageCount     setFileUsage(input) / removeFileUsage(input)
