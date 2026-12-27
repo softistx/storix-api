@@ -4,6 +4,10 @@ type Workspace {
   "Lower case words joined by hyphens, unique across workspaces; the tenant header may carry it instead of the id."
   slug: String!
   name: String!
+  "Key of the logo, read at `GET /media/logos/<key>`; null without one."
+  logoKey: String
+  "Catalogue icon standing for the workspace, `family/type/name`; null without one. Never set beside `logoKey`."
+  iconName: String
   "The caller's role in it."
   myRole: WorkspaceRole!
   createdAt: DateTime!
@@ -62,6 +66,16 @@ input CreateWorkspaceInput {
     )
 }
 
+"The changes to make; a field left out keeps its value."
+input UpdateWorkspaceInput {
+  "1 to 100 characters, spaces around are dropped. Never null."
+  name: String @constraint(minLength: 1, maxLength: 100)
+  "Key answered by `PUT /media/logos` for this workspace; null removes the logo. Removes the icon."
+  logoKey: String @constraint(maxLength: 200)
+  "`family/type/name`, lower case letters, digits and hyphens; null removes the icon. Removes the logo."
+  iconName: String @constraint(maxLength: 100)
+}
+
 extend type Query {
   """
   The request's workspace, named by the `x-storix-workspace` header (its id or
@@ -92,6 +106,20 @@ extend type Mutation {
   updateWorkspaceSettings(input: WorkspaceSettingsInput!): WorkspaceSettings!
 
   """
+  Changes the request's workspace: its display name and its picture, a logo or
+  an icon (the slug and the id stay). Needs `workspace:manage` (OWNER and ADMIN;
+  403 `auth.errors.forbidden` for a MEMBER), 403
+  `workspaces.errors.suspended` in a suspended workspace. Audited as
+  `workspace.rename` for a name and `workspace.picture` for a logo or an icon.
+  400 `workspaces.errors.logo-and-icon` for both; 404
+  `workspaces.errors.logo-not-found` for a key that is no logo uploaded for this
+  workspace; 400 `validation.errors.invalid-input` for a blank or null name or
+  a malformed icon name; 503 `storage.errors.unavailable`; 400
+  `workspaces.errors.workspace-required`; 404 `workspaces.errors.not-found`.
+  """
+  updateWorkspace(input: UpdateWorkspaceInput!): Workspace!
+
+  """
   Renames the request's workspace: its display name only, the slug and the id
   stay. Needs `workspace:manage` (OWNER and ADMIN; 403 `auth.errors.forbidden`
   for a MEMBER). Audited as `workspace.rename`. 400
@@ -101,5 +129,5 @@ extend type Mutation {
   """
   renameWorkspace(
     name: String! @constraint(minLength: 1, maxLength: 100)
-  ): Workspace!
+  ): Workspace! @deprecated(reason: "Use `updateWorkspace(input: { name })`.")
 }

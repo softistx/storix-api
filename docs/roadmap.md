@@ -24,6 +24,7 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Shipped
 
+- **Workspace icon**: a workspace's owners and admins give it a logo or an icon, which its members see to tell their workspaces apart. ([issue](https://github.com/softistx/storix-api/issues/288))
 - **AI tags and OCR**: a workspace can have its pictures and scanned PDFs tagged and read by an AI, and found by search. Off until a provider is configured and the workspace turns it on. ([issue](https://github.com/softistx/storix-api/issues/47))
 - **Search in the content of files**: find a file by the words inside it, text and code files, and the text layer of PDFs. ([issue](https://github.com/softistx/storix-api/issues/46))
 - **E7 For integrators**: machine clients of the identity provider bound to a workspace, short-lived scoped tokens for the widget, and where each file is used. ([issue](https://github.com/softistx/storix-api/issues/19))

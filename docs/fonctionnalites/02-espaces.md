@@ -12,6 +12,7 @@ partager en une seule fois.
 | --- | --- | --- | --- |
 | Voir l'espace, ses membres et ses équipes | oui | oui | oui |
 | Changer les réglages | oui | oui | non |
+| Changer le nom, le logo ou l'icône | oui | oui | non |
 | Inviter, changer un rôle, retirer un membre | oui | oui | non |
 | Nommer, modifier ou retirer un propriétaire | oui | non | non |
 | Créer et gérer les équipes | oui | oui | non |
@@ -30,6 +31,17 @@ partager en une seule fois.
   membre.
 - **Équipes** : nom de 100 caractères au plus, 1 000 membres au plus.
   Supprimer une équipe supprime les partages faits à cette équipe.
+
+## Le nom et l'icône de l'espace
+
+- Le nom (100 caractères au plus) peut changer ; l'adresse courte, jamais.
+- L'espace peut avoir un **logo** (image JPEG, PNG ou WebP, 1 Mo au plus) ou
+  une **icône** choisie dans la bibliothèque, jamais les deux : choisir l'un
+  retire l'autre. On peut aussi n'avoir ni l'un ni l'autre.
+- Tous les membres voient le logo, y compris depuis un autre de leurs espaces.
+  Les personnes extérieures ne le voient pas.
+- Le logo ne compte pas dans le quota de stockage.
+- Un espace suspendu garde son logo mais ne peut plus le changer.
 
 ## Le départ d'un membre
 

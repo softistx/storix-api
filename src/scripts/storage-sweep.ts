@@ -8,7 +8,8 @@ import { runStorageSweep } from "./storage-sweep.run";
 // The hourly `sweep` job (plan §3.14): per active workspace, removes the blobs
 // nothing references (`refs` 0) with their objects and sizes, and the objects
 // of a `/media` PUT that `addFile` never recorded once they are 75 minutes
-// old. Usage is not touched. Schedule it from the host (cron, a systemd
+// old; and the logos no workspace shows, at the same age
+// (storage-sweep.logos.ts). Usage is not touched. Schedule it from the host (cron, a systemd
 // timer) until the worker runs it; it exits 1 when a workspace failed, a stuck file
 // was left for the next run (`nodesLeft`) or no bucket is configured, and 2
 // when a safety brake stopped a workspace (a hit cap is printed, exit 0).

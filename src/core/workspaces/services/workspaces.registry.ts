@@ -13,6 +13,8 @@ export interface Workspace extends Tenant {
   // Set while the platform holds the workspace read-only.
   suspendedAt: Date | null;
   plan: Plan;
+  logoKey: string | null;
+  iconName: string | null;
   createdAt: Date;
 }
 
@@ -25,6 +27,8 @@ export const workspaceOf = (doc: Doc): Workspace => ({
   status: doc.status,
   suspendedAt: doc.suspendedAt,
   plan: doc.plan,
+  logoKey: doc.logoKey ?? null,
+  iconName: doc.iconName ?? null,
   version: doc.version,
   createdAt: doc.createdAt,
 });

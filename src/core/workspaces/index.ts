@@ -32,8 +32,10 @@ export {
   type WorkspacesMongo,
   type WorkspaceView,
   workspaceOf,
+  workspaceOfLogo,
   workspaceRegistry,
 } from "./services";
+export { logoPrefix } from "./utils";
 export {
   blankName,
   idLikeSlug,

@@ -12,6 +12,10 @@ export const workspaces = defineCodes("workspaces", [
   "last-owner",
   // 403: a write in a workspace the platform's operators suspended.
   "suspended",
+  // 400: a logo and an icon given together.
+  "logo-and-icon",
+  // 404: a `logoKey` no logo of this workspace was uploaded under.
+  "logo-not-found",
 ]);
 
 // The module's refusals (the codes above).
@@ -27,6 +31,17 @@ export const suspended = () =>
 export const blankName = () =>
   invalidInput([
     { path: "name", code: "validation.errors.too-short", params: { min: 1 } },
+  ]);
+
+export const logoAndIcon = () =>
+  fail("workspaces.errors.logo-and-icon", { status: 400 });
+
+export const logoNotFound = () =>
+  fail("workspaces.errors.logo-not-found", { status: 404, field: "logoKey" });
+
+export const invalidIconName = () =>
+  invalidInput([
+    { path: "iconName", code: "validation.errors.invalid-format" },
   ]);
 
 // A slug shaped like an id would be read as one.

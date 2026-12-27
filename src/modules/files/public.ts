@@ -29,6 +29,7 @@ export {
   MAX_REQUEUES,
   markExtractionFailed,
   markRenditionsFailed,
+  ORPHAN_MARGIN_MS,
   type RetentionOptions,
   type RetentionReport,
   recountStorage,

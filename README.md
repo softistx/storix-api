@@ -44,7 +44,7 @@ curl localhost:3000/health
 | Path                            | Holds                                                               |
 | ------------------------------- | ------------------------------------------------------------------- |
 | `src/core/`                     | the kernel: `workspaces`, `members`, `invitations`, `audit`, `access`, `identity`, `translations`, `storage`, `system` |
-| `src/core/storage/`             | `/media`: `@softistx/alxia-media` over one private S3 bucket (`files`, `avatars` kinds) |
+| `src/core/storage/`             | `/media`: `@softistx/alxia-media` over one private S3 bucket (`files`, `avatars`, `logos` kinds) |
 | `src/modules/teams/`            | a workspace's teams                                                  |
 | `src/modules/nodes/`            | the folder tree: each member's root, create, rename, move, `node` and `nodes` (filter, sort, cursor) |
 | `src/modules/files/`            | files: `addFile`, `copyNodes`, `updateFile`, `setFocalPoint`, `setStarred`, `openFile` (`blobs`, `stars`, `recents`) |
@@ -166,6 +166,7 @@ curl -s localhost:3000/media/files/<key> \
 | --------- | ------------------------ | ------- | ------------------------------------------ |
 | `files`   | any type                 | 95 MiB  | as sent; a type outside the inline-safe list is served as a download; JPEG, PNG, WebP and PDF also get `thumb` (320 px) and `preview` (1600 px) WebP renditions from the worker, and pictures four JPEG crops centred on the focal point (`square`, `portrait`, `story`, `landscape`) |
 | `avatars` | JPEG, PNG and WebP       | 10 MiB  | only its 64 and 256 px squares (EXIF dropped) |
+| `logos`   | JPEG, PNG and WebP       | 1 MiB   | as sent; a workspace's logo, outside the quota |
 
 - **Storage settings**: `S3_BUCKET`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` (and `S3_ENDPOINT`, `S3_REGION`), set together;
   `bun run services:up` starts SeaweedFS locally. Without the three, every `/media` route answers 503
@@ -174,7 +175,8 @@ curl -s localhost:3000/media/files/<key> \
   `storage.errors.rate-limited` with a `Retry-After` header. It fails closed: when Redis does not answer, uploads are
   refused too, with the same 429 (retry after 5 seconds). Without `REDIS_URL` nothing is limited.
 - **Keys**: an object belongs to the workspace named by `x-storix-workspace`; a key of another workspace is 404
-  `storage.errors.not-found`.
+  `storage.errors.not-found`. A logo is the exception on reads: any member of the workspace that shows it reads it,
+  whatever workspace the request names. Only OWNER and ADMIN upload one, then set it with `updateWorkspace`.
 
 ### Record an upload and list a folder
 
