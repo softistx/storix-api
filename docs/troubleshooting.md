@@ -521,3 +521,21 @@ The API, the worker or the sweep stops at startup.
 **When:** the `worker` does not run, the month's number of files is used up (`workspaceAi.usedThisMonth`), the files are not pictures or PDFs without text, or older files still wait for the storage sweep.
 
 **Fix:** read the `worker` logs for `ai job ... failed`. A blob the model could not read is marked `failed` and is not sent again.
+
+## `KEY_FILE: readKeyFile: others than its owner can read or write the key file; chmod 600 it`
+
+`local-backup` exits 1 before any part runs. The same applies to `KEY_FILE: readKeyFile: there is no key file there; write one with nxgt-mongo-backup keygen`.
+
+**When:** `LOCAL_BACKUP_KEY_PATH` is not set (the container then gets `/dev/null`), or the file is readable by its group or by others, or not by uid 1000.
+
+**Why:** the job never writes a backup without a key that only its user can read.
+
+**Fix:** set the key up as in [deployment.md](deployment.md#one-time-setup): mode 0600, owned by uid 1000.
+
+## `not enough free disk space at /backups: 4.2 GiB left, 5 GiB needed`
+
+**When:** a part of `local-backup` is about to start and the backups folder, or the container's `/tmp`, is on a nearly full disk.
+
+**Why:** filling the disk would stop the database as well.
+
+**Fix:** free disk space on the server (old images and build cache first), then run the job again.

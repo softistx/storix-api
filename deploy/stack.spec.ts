@@ -153,11 +153,12 @@ describe("docker-compose.yaml", () => {
       expect(file).toStartWith(v("CLAVIX_SECRETS_DIR:-/dev/null"));
   });
 
-  test("the stack is mongo, redis, seaweedfs, their init one-shots, api, worker, jobs, migrate and the opt-in backup and ui", () => {
+  test("the stack is mongo, redis, seaweedfs, their init one-shots, api, worker, jobs, migrate, local-backup and the opt-in backup and ui", () => {
     expect(Object.keys(compose.services).sort()).toEqual([
       "api",
       "backup",
       "jobs",
+      "local-backup",
       "migrate",
       "mongo",
       "mongo-init",
@@ -169,6 +170,42 @@ describe("docker-compose.yaml", () => {
     ]);
     expect(compose.services["ui"]?.profiles).toEqual(["ui"]);
     expect(compose.services["migrate"]?.profiles).toEqual(["ops"]);
+  });
+
+  test("local-backup is a capped one-shot of the ops profile that starts nothing else, keeps to its own variables and writes to its own volume", () => {
+    const job = compose.services["local-backup"];
+    expect(job?.profiles).toEqual(["ops"]);
+    expect(job?.depends_on).toBeUndefined();
+    expect(job?.healthcheck).toBeUndefined();
+    expect(job?.secrets).toBeUndefined();
+    expect(job?.image).toBe(compose.services["api"]?.image);
+    expect(job?.command).toEqual([
+      "bun",
+      "--no-install",
+      "dist/scripts/local-backup.js",
+      "backup",
+    ]);
+    const env = job?.environment ?? {};
+    expect(Object.keys(env).sort()).toEqual([
+      "BACKUP_KEY_FILE",
+      "BACKUP_PATH",
+      "MONGO_CORE_DATABASE",
+      "MONGO_URI",
+      "MONGO_WORKSPACE_PREFIX",
+      "S3_ACCESS_KEY",
+      "S3_BUCKET",
+      "S3_ENDPOINT",
+      "S3_REGION",
+      "S3_SECRET_KEY",
+    ]);
+    for (const [key, value] of Object.entries(env))
+      if (key in apiEnv) expect(value, key).toBe(apiEnv[key] as string);
+    expect(job?.volumes as unknown).toEqual([
+      `${v("LOCAL_BACKUP_DIR:-local-backup-data")}:/backups`,
+      `${v("LOCAL_BACKUP_KEY_PATH:-/dev/null")}:/run/secrets/local-backup.key:ro`,
+    ]);
+    // A plain deploy needs none of its variables.
+    expect(composeText).not.toMatch(/\$\{LOCAL_BACKUP_\w+:\?/);
   });
 
   test("migrate runs db:sync then db:migrate from the bundled scripts, and the worker and jobs wait for it only when it runs", () => {
@@ -203,7 +240,14 @@ describe("docker-compose.yaml", () => {
   });
 
   test("the long-running bun and mongo services run under an init that reaps zombies", () => {
-    for (const name of ["api", "worker", "jobs", "mongo", "backup"])
+    for (const name of [
+      "api",
+      "worker",
+      "jobs",
+      "mongo",
+      "backup",
+      "local-backup",
+    ])
       expect(compose.services[name]?.init).toBe(true);
   });
 
@@ -273,6 +317,7 @@ describe("docker-compose.yaml", () => {
       "worker",
       "jobs",
       "migrate",
+      "local-backup",
     ])
       expect(compose.services[name]?.labels).toContain("traefik.enable=false");
   });
@@ -352,6 +397,7 @@ describe("limits sized to real use", () => {
     expect(limit("api")).toEqual({ cpus: "1.0", memory: "1G" });
     expect(limit("ui")).toEqual({ cpus: "0.5", memory: "512M" });
     expect(limit("backup")).toEqual({ cpus: "0.5", memory: "512M" });
+    expect(limit("local-backup")).toEqual({ cpus: "0.5", memory: "512M" });
   });
 
   test("mongo is probed by a bash TCP check; mongo-init initiates the replica set and waits for the primary", () => {
@@ -425,6 +471,9 @@ describe("Dockerfile", () => {
     expect(dockerfile).toContain("COPY --from=build /app/dist ./dist");
     expect(dockerfile).toContain("USER bun");
     expect(dockerfile).toContain(
+      "chown bun:bun /backups && chmod 700 /backups",
+    );
+    expect(dockerfile).toContain(
       'CMD ["bun", "--no-install", "dist/server.js"]',
     );
   });
@@ -441,6 +490,7 @@ describe("Dockerfile", () => {
       "src/scripts/storage-sweep.ts",
       "src/scripts/retention.ts",
       "src/scripts/quota-reconcile.ts",
+      "src/scripts/local-backup.ts",
     ])
       expect(pkg.scripts.build, entry).toContain(entry);
     expect(pkg.scripts.build).toContain("--outdir=dist");

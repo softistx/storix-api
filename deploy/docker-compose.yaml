@@ -6,7 +6,8 @@
 # backup service and, optionally, the UI. The UI (storix-ui) is a service of the
 # `ui` profile, started with `--ui` (its Dockerfile is in that repository). The
 # backup service is the `backup` profile; `migrate` is the one-shot of the `ops`
-# profile that deploy.ts runs before the API and the worker roll. Run it with
+# profile that deploy.ts runs before the API and the worker roll; `local-backup`,
+# of the same profile, is the backup kept on this host, run by cron. Run it with
 # `bun deploy/deploy.ts`, which takes the host's shared deploy lock itself (see
 # docs/deployment.md); by hand, from this folder:
 #
@@ -20,7 +21,7 @@
 # - No `ports:` anywhere. Two networks: `internal`, private to this stack, holds
 #   every service; `proxy`, the external network the host's proxy stack creates, holds only
 #   `api` and `ui` besides, so Traefik reaches them and nothing else. mongo,
-#   redis, seaweedfs, the worker, the jobs and backup are not on `proxy`.
+#   redis, seaweedfs, the worker, the jobs and the backups are not on `proxy`.
 #   `internal` is an ordinary bridge, not `internal: true`: backup needs egress
 #   (offsite S3) and so does the API (mail). Behind the parc's
 #   Cloudflare Tunnel (visitor, Cloudflare, cloudflared, Traefik, app) the
@@ -86,6 +87,9 @@ volumes:
   redis-data:
   seaweed-data:
   backup-data:
+  # The backups `local-backup` keeps on this host, unless LOCAL_BACKUP_DIR
+  # names a folder of the host instead.
+  local-backup-data:
 
 # The read-only npm token for @softistx, from the host's environment (never
 # written to an image): the `api` and `ui` builds mount it as `npm_read`.
@@ -686,6 +690,48 @@ services:
         condition: service_healthy
     environment:
       <<: *api-env
+    labels:
+      - traefik.enable=false
+
+  # The encrypted backup kept on this server (docs/deployment.md, "Backup kept
+  # on the server"): the core database, every workspace's and the files, one
+  # part at a time. A one-shot the host's cron runs:
+  #   docker compose --profile ops run --rm local-backup
+  # No `depends_on`: a cron run must never start or recreate a service. No
+  # healthcheck: the image has none and the run ends. The offsite job is the
+  # `backup` service, and it is untouched by this one.
+  local-backup:
+    <<: *oneshot
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    profiles: [ops]
+    image: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-api:${TAG:-local}
+    container_name: ${STACK_PREFIX:+${STACK_PREFIX}-}storix-local-backup
+    init: true
+    command: ["bun", "--no-install", "dist/scripts/local-backup.js", "backup"]
+    # What it reads and nothing more of the API's: the database, the bucket,
+    # where the backups go and the key that encrypts them. Parts are staged in
+    # the container's own /tmp, which is on disk (a tmpfs would count against
+    # the 512M) and is removed with the container.
+    environment:
+      BACKUP_PATH: /backups
+      BACKUP_KEY_FILE: /run/secrets/local-backup.key
+      MONGO_URI: mongodb://${MONGO_APP_USER:-sx_app}:${MONGO_APP_PASSWORD:?}@${STACK_PREFIX:+${STACK_PREFIX}-}storix-mongo:27017/?replicaSet=rs0&authSource=admin
+      MONGO_CORE_DATABASE: ${MONGO_CORE_DATABASE:-storix_core}
+      MONGO_WORKSPACE_PREFIX: ${MONGO_WORKSPACE_PREFIX:-storix_ws_}
+      S3_ENDPOINT: http://${STACK_PREFIX:+${STACK_PREFIX}-}storix-seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-storix-files}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    volumes:
+      - ${LOCAL_BACKUP_DIR:-local-backup-data}:/backups
+      # /dev/null until a key is set up: the stack needs none to start, and the
+      # job then refuses to run.
+      - ${LOCAL_BACKUP_KEY_PATH:-/dev/null}:/run/secrets/local-backup.key:ro
     labels:
       - traefik.enable=false
 
