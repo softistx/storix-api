@@ -9,6 +9,7 @@ Nothing in progress.
 ## Next
 
 - **E8 Release**: v1 is not declared yet. The deploy stack and the end-to-end run on the real stack are in place. ([issue](https://github.com/softistx/storix-api/issues/20))
+- **Platform console**: the people who run storix get operator accounts (owner, admin, viewer) and a console to create, suspend and restore workspaces, set their quotas, and read a log of what operators did. An operator does not see a workspace's files or its people's data. ([issue](https://github.com/softistx/storix-api/issues/284))
 
 ## Later
 
