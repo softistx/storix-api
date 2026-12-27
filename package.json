@@ -56,7 +56,7 @@
     "@softistx/alxia-language": "^0.4.2",
     "@softistx/alxia-media": "^0.12.4",
     "@softistx/alxia-modules": "^0.6.1",
-    "@softistx/alxia-operators": "^0.1.0",
+    "@softistx/alxia-operators": "^0.2.0",
     "@softistx/alxia-redis": "^0.10.1",
     "@softistx/alxia-tenancy": "^0.8.2",
     "@softistx/graphql-client": "^0.13.2",
@@ -84,7 +84,7 @@
     "dataloader": "^2.2.3",
     "graphql": "^17",
     "mongodb": "^8.0.0",
-    "nodemailer": "^11.2.1",
+    "nodemailer": "^11.4.1",
     "pdfjs-dist": "^6.5.0",
     "zod": "^4.6.7"
   },
