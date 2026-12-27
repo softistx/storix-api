@@ -5,6 +5,8 @@ import { viewerOf } from "./viewer.utils";
 const at = new Date("2030-01-10T12:00:00.000Z");
 const principal: Principal = {
   accountId: "a1",
+  issuer: "https://id.example",
+  subject: "s1",
   email: "ada@example.com",
   name: "Ada",
   locale: "fr",

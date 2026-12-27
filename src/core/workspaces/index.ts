@@ -2,15 +2,20 @@ export {
   DEFAULT_QUOTA_BYTES,
   DEFAULT_SETTINGS,
   GIB,
+  isObjectIdLike,
+  PLANS,
+  type Plan,
   workspacesMongo,
 } from "./models";
 export { workspacesModule } from "./module";
 export {
   activeWorkspaceName,
   addUsage,
+  assertWritableWorkspace,
   createWorkspace,
   finishStuckProvisioning,
   hasRoom,
+  isWorkspaceSuspended,
   type Provisioner,
   type ProvisioningReport,
   quotaExceeded,
@@ -29,4 +34,10 @@ export {
   workspaceOf,
   workspaceRegistry,
 } from "./services";
-export { notFound as workspaceNotFound } from "./workspaces.errors";
+export {
+  blankName,
+  idLikeSlug,
+  notFound as workspaceNotFound,
+  suspended as workspaceSuspended,
+} from "./workspaces.errors";
+export { assertNotSuspended, isSuspended } from "./workspaces.rules";

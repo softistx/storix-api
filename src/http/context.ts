@@ -15,6 +15,7 @@ import {
 } from "../core/identity";
 import type { MemberWiring } from "../core/members";
 import type { Notify } from "../core/notify";
+import type { PlatformOperators } from "../core/platform";
 import type { Translations } from "../core/translations/translations.load";
 import { i18n } from "../i18n";
 import type { TokenStore } from "../modules/client-apps/public";
@@ -121,6 +122,8 @@ export interface AiInfo {
 }
 
 export interface Extras {
+  // Set by the mutation marker (src/http/mutation-marker.ts).
+  mutating?: boolean;
   media: MediaBucket | undefined;
   renditions: RenditionsQueue | undefined;
   // The same for the text of each readable file.
@@ -143,6 +146,8 @@ export interface Extras {
   links: LinkGate;
   // The scoped tokens of client apps.
   tokens: TokenStore;
+  // The platform's operators and their log (src/config/operators.ts).
+  operators: PlatformOperators;
 }
 
 // A resolver's context: graxia's and the base's, plus `Extras`. The generated

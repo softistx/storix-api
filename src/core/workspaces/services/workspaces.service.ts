@@ -1,5 +1,6 @@
 import type { ModuleCoreHandle } from "@softistx/alxia-modules";
 import { ConflictError, toObjectId } from "@softistx/mongo";
+import type { ClientSession } from "mongodb";
 import type { core } from "@/config/db";
 import {
   addMember,
@@ -8,6 +9,7 @@ import {
   memberJoined,
 } from "../../members";
 import { slugTaken } from "../workspaces.errors";
+import { assertNotSuspended, isSuspended } from "../workspaces.rules";
 import { type Workspace, workspaceOf } from "./workspaces.registry";
 
 // The module's handle on the core database: its own collection and `members`.
@@ -27,7 +29,13 @@ export interface Provisioner {
 export async function createWorkspace(
   mongo: WorkspacesMongo,
   provisioner: Provisioner,
-  input: { slug: string; name: string; accountId: string },
+  input: {
+    slug: string;
+    name: string;
+    accountId: string;
+    // Writes what must commit or roll back with the rows (the platform log).
+    recorded?: (session: ClientSession, workspaceId: string) => Promise<void>;
+  },
   wiring: MemberJoinWiring,
 ): Promise<Workspace> {
   if (await mongo.db.workspaces.exists({ slug: input.slug })) {
@@ -46,6 +54,7 @@ export async function createWorkspace(
         role: "OWNER",
         actorId: input.accountId,
       });
+      if (tx.session) await input.recorded?.(tx.session, doc.id);
       return workspaceOf(doc);
     });
   } catch (error) {
@@ -71,6 +80,24 @@ export async function activeWorkspaceName(
 ): Promise<string | null> {
   const doc = await mongo.db.workspaces.findById(id);
   return doc?.status === "active" ? doc.name : null;
+}
+
+// The same question for a write path that holds only the workspace's id.
+export async function isWorkspaceSuspended(
+  mongo: WorkspacesMongo,
+  id: string,
+): Promise<boolean> {
+  const doc = await mongo.db.workspaces.findById(id);
+  return doc ? isSuspended(doc) : false;
+}
+
+// Refuses a write in a suspended workspace named by its id.
+export async function assertWritableWorkspace(
+  mongo: WorkspacesMongo,
+  id: string,
+): Promise<void> {
+  const doc = await mongo.db.workspaces.findById(id);
+  if (doc) assertNotSuspended(doc);
 }
 
 // Removes what a failed creation left, best effort: the database it may have

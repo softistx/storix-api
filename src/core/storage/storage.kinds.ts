@@ -7,6 +7,7 @@ import { withImageRendition } from "@softistx/alxia-media/image";
 import { hasRoom, workspacesMongo } from "@/core/workspaces";
 import {
   accessOf,
+  authorizeAvatarWrite,
   authorizeFileRead,
   authorizeRead,
   authorizeWrite,
@@ -53,6 +54,8 @@ export function mediaKinds(options: {
     options.available ? authorizeWrite(ctx) : { code: "unavailable" };
   const read = async (ctx: MediaRequires) =>
     options.available ? authorizeRead(ctx) : { code: "unavailable" };
+  const writeAvatar = async (ctx: MediaRequires) =>
+    options.available ? authorizeAvatarWrite(ctx) : { code: "unavailable" };
   const readFile = async (ctx: MediaRequires, key: string) =>
     options.available
       ? authorizeFileRead(ctx, key, options.fileReader)
@@ -99,7 +102,7 @@ export function mediaKinds(options: {
       name: "avatars",
       accept: ["image/jpeg", "image/png", "image/webp"],
       maxBytes: AVATARS_MAX_BYTES,
-      authorizeWrite: read,
+      authorizeWrite: writeAvatar,
       authorizeRead: read,
       throttle,
       cacheControl: "private, no-cache",

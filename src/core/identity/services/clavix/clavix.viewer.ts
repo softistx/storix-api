@@ -76,6 +76,8 @@ export function clavixViewer(ports: ViewerPorts) {
     const named = newAccountOf(profile);
     return {
       accountId: account.id,
+      issuer: person.issuer,
+      subject: person.subject,
       email: profile.email,
       name: named.name,
       locale: profile.locale === null ? localeOf(account) : named.locale,

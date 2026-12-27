@@ -63,7 +63,7 @@ export async function publicLink(deps: VisitDeps, visitor: Visitor) {
 }
 
 // Passes the link's password, or nothing for a link without one, and answers
-// a new grant.
+// a new grant. Opening is a read: a suspended workspace's links still open.
 export async function openLink(
   deps: VisitorDeps,
   visitor: Visitor & { password: string | null },

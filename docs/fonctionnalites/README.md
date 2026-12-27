@@ -25,6 +25,7 @@ fichiers et les fonctions d'IA n'existent pas encore.
 | [Journal d'audit](09-audit.md) | qui a fait quoi |
 | [Applications connectées](10-applications.md) | applications, jetons, fichiers utilisés |
 | [Widget](11-widget.md) | accès limité depuis la page d'une application |
+| [Console de la plateforme](12-console.md) | opérateurs, suspension, offre et quota |
 
 ## Les rôles
 

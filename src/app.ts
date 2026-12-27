@@ -9,6 +9,7 @@ import {
 } from "./config/auth";
 import { closeDatabases, mongoAnswers } from "./config/db";
 import { type NoticeOptions, noticesOf } from "./config/notices";
+import { operatorsOf } from "./config/operators";
 import {
   appRedis,
   closeQueues,
@@ -33,6 +34,7 @@ import {
 } from "./core/identity";
 import type { MemberWiring } from "./core/members";
 import type { Notify } from "./core/notify";
+import type { PlatformOperators } from "./core/platform";
 import {
   type FileReader,
   storageRoutes,
@@ -104,6 +106,9 @@ export function createApp(
     // may replace.
     mailer?: Mailer;
     notify?: Notify;
+    // The platform's operators (default: the server's, over the core
+    // database); specs inject ones over a database of their own.
+    operators?: PlatformOperators;
     // Web Push (default: none; the server passes `serverPush`'s).
     push?: NoticeOptions["push"];
     // The identity provider's webhooks (POST /webhooks/clavix; default: the
@@ -126,6 +131,7 @@ export function createApp(
   const notify =
     options.notify ??
     new Notifier({ centre: notices, accounts: identity.accounts });
+  const operators = options.operators ?? operatorsOf(identity, options);
   const links = options.links ?? serverLinkGate;
   const members = options.members ?? serverMembers;
   const tokens = options.tokens ?? serverTokenStore;
@@ -163,6 +169,7 @@ export function createApp(
             notify,
             notices,
             translations: options.translations,
+            operators,
             links,
             tokens,
           }),

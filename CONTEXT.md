@@ -12,6 +12,9 @@ product (French is offered). Terms join this table slice by slice; the full mode
 | `Registry`  | The ONE list of modules (`src/modules/registry.ts`). Adding a module is one line there.                                                                              |
 | `Kernel`    | `src/core/`: what every module may use. It depends on no business module. Business modules live in `src/modules/`.                                                   |
 | `Workspace` | The tenant (`src/core/workspaces`). Registered in the core database, with its own database `storix_ws_<id>` (`MONGO_WORKSPACE_PREFIX`), named by the `x-storix-workspace` header (id or slug). Created `provisioning` with its first OWNER, then opened (`active`). |
+| `Platform operator` | A person who runs the platform (`src/core/platform`, `@softistx/alxia-operators`), named by the provider's `(issuer, subject)` and kept in the core database: `owner`, `admin` or `viewer`. An operator manages workspaces (status, plan, quota) and never reads their content; to anyone else the console is a 404. The first one is named by `bun run operators:grant`. |
+| `Suspension` | A workspace with `suspendedAt` set by an operator: every member, client and visitor can read it, nobody can write in it, and the retention and sweep jobs leave it alone. Restoring clears it. Nothing is deleted. Not the provisioning `status`. |
+| `Platform log` | The append-only log of the operators' actions (core database), written in the same transaction as the change. It holds identifiers only: no name, slug or address. |
 | `Invitation` | An offer to join a workspace with a role, sent by e-mail (`src/core/invitations`, janus's invitation store in the core database). The code in the link is 43 characters of which only the sha256 is kept; it lives 7 days, and a workspace has one pending invitation per address. Its `role` is the `WorkspaceRole` enum. A refused code says why (`expired`, `already-accepted`, `revoked`) when it names a real invitation. The signed-in person whose verified address is the invited one accepts it, and becomes a `Member`. When the request that claimed it died before the join, the same account may accept it again (after a minute, while it lasts, and only if it never had a member row). |
 | `Member` | An account's place in a workspace (`src/core/members`, core database): a role, and `removedAt` once it left. Only a person is a member. |
 | `Role` | `OWNER`, `ADMIN` or `MEMBER`. Permissions come from the modules' `defaultGrants`; OWNER holds all. Only an OWNER makes, demotes or removes an owner (`owners:manage`), and a workspace always keeps one. |
@@ -79,6 +82,22 @@ when a code lacks a message in English or French.
 | `workspaces.errors.workspace-required` | A workspace operation came without the `x-storix-workspace` header (400). |
 | `workspaces.errors.slug-taken` | A workspace with this slug exists (409, field `slug`). |
 | `workspaces.errors.last-owner` | The change (a demotion, a removal, leaving) would leave the workspace without an owner (409). |
+| `workspaces.errors.suspended` | A write in a workspace the platform's operators suspended: it can only be read (403). |
+| `platform.errors.not-found` | No such operator, invitation or workspace on the console; also the answer to anyone who is not an operator (404). |
+| `platform.errors.forbidden` | The operator's role does not grant the console operation (403). |
+| `platform.errors.already-operator` | The person is already an operator (409). |
+| `platform.errors.last-owner` | The change would leave the platform without an owner (409). |
+| `platform.errors.account-not-found` | No account has the address given (404, field `ownerEmail` on `createPlatformWorkspace`). |
+| `platform.errors.account-disabled` | The account is disabled (409). |
+| `platform.errors.email-invalid` | The address is not a valid e-mail address (400). |
+| `platform.errors.role-invalid` | The operator role does not exist (400). |
+| `platform.errors.email-not-verified` | The account accepting an operator invitation has not verified its address (403). |
+| `platform.errors.email-mismatch` | The operator invitation was sent to another address (403). |
+| `platform.errors.invitation-invalid` | The operator invitation's token is unknown, used or expired (404). |
+| `platform.errors.invitation-not-pending` | The operator invitation was accepted or revoked (409). |
+| `platform.errors.invite-too-soon` | The invitation was sent too recently (429, `params.minutes`, `retryAfter`). |
+| `platform.errors.pending-invitations-limit` | Too many operator invitations are pending (409). |
+| `platform.errors.accounts-timeout` | The accounts could not be read in time; retry (503). |
 | `members.errors.not-found` | No active member with this id in the workspace (404). |
 | `invitations.errors.not-found` | No invitation with this id in the workspace, or the caller may not see it (404). |
 | `invitations.errors.invalid` | An invitation code names no invitation (unknown, malformed or replaced by a resend), or one of a workspace that is not open (400). |

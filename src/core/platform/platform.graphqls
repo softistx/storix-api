@@ -1,0 +1,179 @@
+"""
+What a platform operator may do. VIEWER reads the console; ADMIN also writes
+workspaces; OWNER also manages operators and their invitations.
+"""
+enum OperatorRole {
+  OWNER
+  ADMIN
+  VIEWER
+}
+
+enum OperatorInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+"A person who runs the platform. Never gets at a workspace's content."
+type Operator {
+  id: ID!
+  email: String!
+  name: String
+  role: OperatorRole!
+  createdAt: DateTime!
+}
+
+type OperatorInvitation {
+  id: ID!
+  email: String!
+  role: OperatorRole!
+  status: OperatorInvitationStatus!
+  sentAt: DateTime!
+  expiresAt: DateTime!
+}
+
+type PlatformLogTarget {
+  type: String!
+  id: ID!
+}
+
+"One thing an operator did. Identifiers only: never a name or an address."
+type PlatformLogEntry {
+  id: ID!
+  "The operator's account at the identity provider, `issuer#subject`; `server` for the grant command."
+  actor: String!
+  action: String!
+  target: PlatformLogTarget!
+  tenantId: ID
+  role: OperatorRole
+  at: DateTime!
+}
+
+type PlatformLogPage {
+  items: [PlatformLogEntry!]!
+  "`after` of the next page; null on the last one."
+  nextCursor: String
+}
+
+"The plan a workspace is on: a label. The storage it may hold is its quota."
+enum WorkspacePlan {
+  FREE
+  TEAM
+  BUSINESS
+}
+
+"Where a workspace is in its provisioning; suspension is `suspendedAt`."
+enum PlatformWorkspaceState {
+  PROVISIONING
+  ACTIVE
+  ARCHIVED
+}
+
+"A workspace as an operator sees it: no file, no member, no address."
+type PlatformWorkspace {
+  id: ID!
+  slug: String!
+  name: String!
+  status: PlatformWorkspaceState!
+  "Set while the workspace is read-only."
+  suspendedAt: DateTime
+  plan: WorkspacePlan!
+  quotaBytes: Float!
+  usedBytes: Float!
+  memberCount: Int!
+  createdAt: DateTime!
+}
+
+"A page of workspaces, newest first."
+type PlatformWorkspacePage {
+  nodes: [PlatformWorkspace!]!
+  pageInfo: PageInfo!
+}
+
+input PlatformWorkspaceFilter {
+  status: PlatformWorkspaceState
+  "`true` for the suspended ones only, `false` for the others only."
+  suspended: Boolean
+  plan: WorkspacePlan
+}
+
+input CreatePlatformWorkspaceInput {
+  "1 to 100 characters, spaces around are dropped."
+  name: String! @constraint(minLength: 1, maxLength: 100)
+  "As `CreateWorkspaceInput.slug`."
+  slug: String!
+    @constraint(
+      minLength: 1
+      maxLength: 40
+      pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+    )
+  "The address of an existing account, which becomes the workspace's OWNER."
+  ownerEmail: String! @constraint(format: "email", maxLength: 254)
+}
+
+# Every console field needs a session (401), then an operator: 404
+# `platform.errors.not-found` for anyone else, 403 `platform.errors.forbidden`
+# for an operator whose role is too low. `operatorRole` answers null instead.
+extend type Query {
+  "The caller's operator role, null when they are no operator. Needs a session."
+  operatorRole: OperatorRole
+  "Every operator."
+  operators: [Operator!]!
+  "The pending invitations. Needs an OWNER."
+  operatorInvitations: [OperatorInvitation!]!
+  "The platform log, newest first."
+  platformLog(
+    actor: String @constraint(maxLength: 600)
+    action: String @constraint(maxLength: 100)
+    tenantId: ID @constraint(maxLength: 64)
+    after: String @constraint(maxLength: 500)
+    limit: Int! = 20 @constraint(min: 1, max: 100)
+  ): PlatformLogPage!
+  platformWorkspaces(
+    filter: PlatformWorkspaceFilter
+    first: Int! = 50 @constraint(min: 1, max: 100)
+    after: String @constraint(maxLength: 500)
+  ): PlatformWorkspacePage!
+}
+
+extend type Mutation {
+  "Mails an invitation to run the platform. Needs an OWNER who signed in recently."
+  inviteOperator(
+    email: String! @constraint(format: "email", maxLength: 254)
+    role: OperatorRole!
+  ): OperatorInvitation!
+  "Needs an OWNER who signed in recently. 429 `platform.errors.invite-too-soon`."
+  resendOperatorInvitation(
+    id: ID! @constraint(maxLength: 64)
+  ): OperatorInvitation!
+  "Needs an OWNER who signed in recently."
+  revokeOperatorInvitation(id: ID! @constraint(maxLength: 64)): Boolean!
+  "Accepts with the token of the mail. Needs a session on the invited, verified address."
+  acceptOperatorInvitation(
+    token: String! @constraint(minLength: 1, maxLength: 200)
+  ): Operator!
+  "Needs an OWNER who signed in recently. The last OWNER stays one."
+  changeOperatorRole(
+    id: ID! @constraint(maxLength: 64)
+    role: OperatorRole!
+  ): Operator!
+  "Needs an OWNER who signed in recently. The last OWNER cannot be removed."
+  revokeOperator(id: ID! @constraint(maxLength: 64)): Boolean!
+  "Creates a workspace for an existing account, the operator never a member. Needs an ADMIN or OWNER."
+  createPlatformWorkspace(
+    input: CreatePlatformWorkspaceInput!
+  ): PlatformWorkspace!
+  "Makes the workspace read-only for everyone; nothing is deleted. Needs an ADMIN or OWNER."
+  suspendWorkspace(id: ID! @constraint(maxLength: 64)): PlatformWorkspace!
+  "Opens a suspended workspace to writes again. Needs an ADMIN or OWNER."
+  restoreWorkspace(id: ID! @constraint(maxLength: 64)): PlatformWorkspace!
+  setWorkspacePlan(
+    id: ID! @constraint(maxLength: 64)
+    plan: WorkspacePlan!
+  ): PlatformWorkspace!
+  "Sets the storage quota, in whole bytes. A workspace over it keeps its files."
+  setWorkspaceQuota(
+    id: ID! @constraint(maxLength: 64)
+    quotaBytes: Float! @constraint(min: 1, max: 1125899906842624, multipleOf: 1)
+  ): PlatformWorkspace!
+}

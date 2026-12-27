@@ -8,6 +8,7 @@ import {
   tokenWrongOrigin,
 } from "@/core/clients";
 import { hashToken } from "@/core/shared/secrets.utils";
+import { assertWritableWorkspace, workspacesMongo } from "@/core/workspaces";
 import { nodesMongo } from "@/modules/nodes/public";
 import {
   bindingRefusal,
@@ -102,6 +103,11 @@ export async function resolveToken(
     record,
     presented.nodeId ?? record.folderId,
   );
+  // Last: a suspended workspace is read-only.
+  if (presented.mode !== "READ") {
+    const core = workspacesMongo(deps.core as never);
+    await assertWritableWorkspace(core, record.workspaceId);
+  }
   return { ...record, node };
 }
 

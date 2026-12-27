@@ -110,6 +110,11 @@ export function createJanusDirectory(options: IdentityOptions): {
           const user = await accounts.user.findByEmail(email);
           return user ? accountOf(user) : null;
         }),
+      isActive: (accountId) =>
+        authCall(async () => {
+          const [user] = await accounts.user.findMany([accountId]);
+          return user?.active === true;
+        }),
     },
 
     assertFresh: (principal, maxAgeMs) =>

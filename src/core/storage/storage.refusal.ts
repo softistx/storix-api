@@ -18,6 +18,8 @@ function codeOf(refusal: MediaRefusal): Mapped {
       return { code: "auth.errors.unauthenticated" };
     case "forbidden":
       return { code: "auth.errors.forbidden" };
+    case "suspended":
+      return { code: "workspaces.errors.suspended" };
     case "workspace_required":
       return { code: "workspaces.errors.workspace-required" };
     case "not_found":

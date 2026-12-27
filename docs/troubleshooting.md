@@ -255,6 +255,28 @@ curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-
 
 **Fix:** promote another member to OWNER first, then demote, remove or leave.
 
+## `workspaces.errors.suspended` (403) on a write
+
+**When:** a mutation, an upload on `/media`, a visitor's drop on a share link or a client token's write, in a workspace whose `suspendedAt` is set.
+
+**Why:** the platform's operators suspended the workspace. It is read-only for everyone; nothing is deleted, and the retention and sweep jobs skip it.
+
+**Fix:** reads keep working. An operator restores it with `restoreWorkspace`.
+
+## `platform.errors.not-found` (404) on every console operation
+
+**When:** the signed-in person is not an operator, or `CLAVIX_*` is not set (then nobody is).
+
+**Why:** the console answers as if it did not exist.
+
+**Fix:** name the first operator with `bun run operators:grant --email <address>` (the account must exist and have a verified address). After that, an owner invites the others.
+
+## `platform.errors.forbidden` (403)
+
+**When:** the operator's role does not grant the operation: `viewer` reads, `admin` also manages workspaces, `owner` also manages operators and invitations.
+
+**Fix:** ask an owner to change the role.
+
 ## `auth.errors.step-up-required` (403) on a role change, a member removal or an invitation
 
 `changeMemberRole`, `removeMember`, `issueInvitation` and `revokeInvitation` answer 403 with this code.

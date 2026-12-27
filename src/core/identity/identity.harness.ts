@@ -39,6 +39,10 @@ function mailReaders(mailer: Mailer) {
   return { mailsTo, invitationCodeFor };
 }
 
+// The spec provider's issuer, and the subject it knows an account by.
+export const SPEC_ISSUER = "https://id.spec.test";
+export const specSubject = (accountId: string) => `sub-${accountId}`;
+
 // Stands for the identity provider: the specs' own bearer tokens, each one a
 // signed-in account and the date it last proved who it is. The provider's real
 // adapter has specs of its own (services/identity.clavix.spec.ts).
@@ -51,6 +55,8 @@ function specProvider(accounts: Accounts, clock: Clock) {
     if (!user?.active) throw unauthenticated();
     return {
       ...accountOf(user),
+      issuer: SPEC_ISSUER,
+      subject: specSubject(accountId),
       secondFactor: false,
       authenticatedAt: at,
     };
@@ -114,6 +120,12 @@ export async function harness(
     translations?: AppOptions["translations"];
     links?: AppOptions["links"];
     tokens?: AppOptions["tokens"];
+    // The platform's operators, built over the harness's own identity.
+    operators?: (deps: {
+      identity: Identity;
+      mailer: Mailer;
+      clock: Clock;
+    }) => AppOptions["operators"];
     // Who the machine client of a request is (specs of client apps).
     client?: Identity["client"];
   } = {},
@@ -130,6 +142,7 @@ export async function harness(
     translations,
     links,
     tokens,
+    operators: operatorsOfSpec,
     client: callerOf,
     ...identityOptions
   } = options;
@@ -158,6 +171,7 @@ export async function harness(
     client: callerOf ?? (async () => null),
   };
   if (!options.db) await identity.syncStores();
+  const operators = operatorsOfSpec?.({ identity, mailer, clock });
   const app = createApp({
     identity,
     // The notification mails leave through the same memory mailer.
@@ -173,6 +187,7 @@ export async function harness(
     ...(audit && { audit }),
     ...(links && { links }),
     ...(tokens && { tokens }),
+    ...(operators && { operators }),
   });
   const client = graphqlClient(app, { headers: { [clientHeader]: "spec" } });
   const request = (headers: Record<string, string> = {}) =>

@@ -87,7 +87,8 @@ export async function retainTrashAll(
   failed: { workspaceId: string; error: unknown }[];
 }> {
   const workspaces = await core.db.workspaces.findMany({
-    filter: { status: "active" },
+    // A suspended workspace keeps everything.
+    filter: { status: "active", suspendedAt: null },
   });
   const done: ({ workspaceId: string } & TrashRetentionReport)[] = [];
   const failed: { workspaceId: string; error: unknown }[] = [];

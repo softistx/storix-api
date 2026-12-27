@@ -28,6 +28,7 @@ import { tokensErrorTexts } from "./2027-01-03-tokens-errors.migration";
 import { publicErrorTexts } from "./2027-01-04-public-errors.migration";
 import { usagesErrorTexts } from "./2027-01-05-usages-errors.migration";
 import { aiErrorTexts } from "./2027-01-06-ai-errors.migration";
+import { platformTexts } from "./2027-01-08-platform.migration";
 
 // The core database's migrations, in order. The list only grows at its end; an
 // id is permanent. `db:migrate` applies them (src/scripts/db-migrate.ts).
@@ -62,4 +63,5 @@ export const translationMigrations = [
   publicErrorTexts,
   usagesErrorTexts,
   aiErrorTexts,
+  platformTexts,
 ];
