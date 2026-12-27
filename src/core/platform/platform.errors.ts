@@ -77,8 +77,9 @@ export function platformRefusal(error: unknown): unknown {
   const { code, status, retryAfter } = error;
   const refusal = fail(CODE_OF[code], {
     status,
-    ...(retryAfter !== undefined && {
-      params: { minutes: Math.max(1, Math.ceil(retryAfter / 60)) },
+    // Its message names the wait; the other codes take no parameter.
+    ...(code === "INVITE_TOO_SOON" && {
+      params: { minutes: Math.max(1, Math.ceil((retryAfter ?? 60) / 60)) },
     }),
   });
   if (retryAfter !== undefined) refusal.extensions["retryAfter"] = retryAfter;
