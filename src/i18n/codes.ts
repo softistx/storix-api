@@ -9,6 +9,7 @@ import { scopedTokens } from "@/core/clients/tokens.errors";
 import { identity } from "@/core/identity/identity.errors";
 import { invitations } from "@/core/invitations/invitations.errors";
 import { members } from "@/core/members/members.errors";
+import { platform } from "@/core/platform/platform.errors";
 import { storage } from "@/core/storage/storage.errors";
 import { auth, validation } from "@/core/system/system.errors";
 import { ai } from "@/core/workspaces/ai.errors";
@@ -30,6 +31,7 @@ export const errorCodes = [
   ...identity,
   ...workspaces,
   ...ai,
+  ...platform,
   ...members,
   ...invitations,
   ...shares,

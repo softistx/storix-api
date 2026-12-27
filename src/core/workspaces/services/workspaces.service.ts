@@ -1,5 +1,6 @@
 import type { ModuleCoreHandle } from "@softistx/alxia-modules";
 import { ConflictError, toObjectId } from "@softistx/mongo";
+import type { ClientSession } from "mongodb";
 import type { core } from "@/config/db";
 import {
   addMember,
@@ -27,7 +28,13 @@ export interface Provisioner {
 export async function createWorkspace(
   mongo: WorkspacesMongo,
   provisioner: Provisioner,
-  input: { slug: string; name: string; accountId: string },
+  input: {
+    slug: string;
+    name: string;
+    accountId: string;
+    // Writes what must commit or roll back with the rows (the platform log).
+    recorded?: (session: ClientSession, workspaceId: string) => Promise<void>;
+  },
   wiring: MemberJoinWiring,
 ): Promise<Workspace> {
   if (await mongo.db.workspaces.exists({ slug: input.slug })) {
@@ -46,6 +53,7 @@ export async function createWorkspace(
         role: "OWNER",
         actorId: input.accountId,
       });
+      if (tx.session) await input.recorded?.(tx.session, doc.id);
       return workspaceOf(doc);
     });
   } catch (error) {

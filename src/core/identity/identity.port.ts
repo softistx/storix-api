@@ -87,6 +87,9 @@ export interface Identity {
     // The accounts of these ids, those found only (a DataLoader source).
     byIds(ids: readonly string[]): Promise<Account[]>;
     byEmail(email: string): Promise<Account | null>;
+    // Whether the account exists and can still sign in: `byIds` and `byEmail`
+    // answer deactivated ones too.
+    isActive(accountId: string): Promise<boolean>;
   };
 
   // Refuses (403 `auth.errors.step-up-required`) a principal who proved who

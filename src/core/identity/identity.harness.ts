@@ -120,6 +120,12 @@ export async function harness(
     translations?: AppOptions["translations"];
     links?: AppOptions["links"];
     tokens?: AppOptions["tokens"];
+    // The platform's operators, built over the harness's own identity.
+    operators?: (deps: {
+      identity: Identity;
+      mailer: Mailer;
+      clock: Clock;
+    }) => AppOptions["operators"];
     // Who the machine client of a request is (specs of client apps).
     client?: Identity["client"];
   } = {},
@@ -136,6 +142,7 @@ export async function harness(
     translations,
     links,
     tokens,
+    operators: operatorsOfSpec,
     client: callerOf,
     ...identityOptions
   } = options;
@@ -164,6 +171,7 @@ export async function harness(
     client: callerOf ?? (async () => null),
   };
   if (!options.db) await identity.syncStores();
+  const operators = operatorsOfSpec?.({ identity, mailer, clock });
   const app = createApp({
     identity,
     // The notification mails leave through the same memory mailer.
@@ -179,6 +187,7 @@ export async function harness(
     ...(audit && { audit }),
     ...(links && { links }),
     ...(tokens && { tokens }),
+    ...(operators && { operators }),
   });
   const client = graphqlClient(app, { headers: { [clientHeader]: "spec" } });
   const request = (headers: Record<string, string> = {}) =>

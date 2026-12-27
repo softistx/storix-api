@@ -5,6 +5,7 @@ import { auditModule } from "../core/audit";
 import { identityModule } from "../core/identity/module";
 import { invitationsModule } from "../core/invitations";
 import { membersModule } from "../core/members";
+import { platformModule } from "../core/platform";
 import { storageModule } from "../core/storage";
 import { system } from "../core/system/module";
 import { translationsModule } from "../core/translations/module";
@@ -33,6 +34,7 @@ const registered = [
   identityModule,
   membersModule,
   workspacesModule,
+  platformModule,
   invitationsModule,
   teamsModule,
   sharesModule,

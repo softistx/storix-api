@@ -10,6 +10,8 @@ export const workspaces = defineCodes("workspaces", [
   "slug-taken",
   // 409: the change would leave the workspace without an owner.
   "last-owner",
+  // 403: a write in a workspace the platform's operators suspended.
+  "suspended",
 ]);
 
 // The module's refusals (the codes above).
@@ -18,6 +20,9 @@ export const slugTaken = () =>
 
 export const notFound = () =>
   fail("workspaces.errors.not-found", { status: 404 });
+
+export const suspended = () =>
+  fail("workspaces.errors.suspended", { status: 403 });
 
 export const blankName = () =>
   invalidInput([

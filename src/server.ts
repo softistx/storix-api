@@ -5,6 +5,7 @@ import { boot } from "./config/boot";
 import { connection } from "./config/db";
 import { env } from "./config/env";
 import { startMailer } from "./config/mailer";
+import { operatorsOf } from "./config/operators";
 import { serverPush } from "./config/push";
 
 const translations = await boot(connection.client.db(env.MONGO_CORE_DATABASE), {
@@ -15,5 +16,9 @@ const translations = await boot(connection.client.db(env.MONGO_CORE_DATABASE), {
 });
 await startMailer();
 const push = await serverPush(env.VAPID_KEYS_FILE);
-createApp({ translations, push }).listen({ port: env.PORT });
+// The indexes the operators and the platform log stand on, before any write.
+const operators = operatorsOf(identity, { translations });
+await operators.prepare();
+await operators.log.prepare();
+createApp({ translations, push, operators }).listen({ port: env.PORT });
 console.log(`storix-api listening on :${env.PORT}`);
