@@ -3,7 +3,10 @@ import {
   clavixResource,
   memoryDpopReplayStore,
 } from "@softistx/alxia-clavix";
-import { clavixMachine } from "@softistx/alxia-clavix/machine";
+import {
+  CLAVIX_MACHINE_SCOPE,
+  clavixMachine,
+} from "@softistx/alxia-clavix/machine";
 import { memoryDedupeStore } from "@softistx/alxia-clavix/webhooks";
 import {
   redisDpopReplayStore,
@@ -71,12 +74,20 @@ export function createClavixResource<Viewer>({
   });
 }
 
-// The client of the provider's users API; undefined while the settings are
-// absent.
-export const environmentClavixMachine = () =>
-  clavix &&
+// The client of the provider's users API. It asks for both scopes: a token
+// with the write scope alone may not read a user, and every request reads the
+// caller's profile.
+export const clavixMachineOf = (
+  settings: ClavixSettings,
+  send: typeof fetch = fetch,
+) =>
   clavixMachine({
-    issuer: clavix.issuer,
-    clientId: clavix.machineClientId,
-    clientSecretFile: clavix.machineSecretFile,
+    issuer: settings.issuer,
+    clientId: settings.machineClientId,
+    clientSecretFile: settings.machineSecretFile,
+    scope: CLAVIX_MACHINE_SCOPE,
+    fetch: send,
   });
+
+// The server's; undefined while the settings are absent.
+export const environmentClavixMachine = () => clavix && clavixMachineOf(clavix);
