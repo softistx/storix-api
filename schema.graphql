@@ -331,6 +331,17 @@ input CreateClientAppInput {
   scopes: [ClientScope!]! @constraint(minItems: 1, maxItems: 5)
 }
 
+input CreatePlatformWorkspaceInput {
+  """1 to 100 characters, spaces around are dropped."""
+  name: String! @constraint(minLength: 1, maxLength: 100)
+  """
+  The address of an existing account, which becomes the workspace's OWNER.
+  """
+  ownerEmail: String! @constraint(format: "email", maxLength: 254)
+  """As `CreateWorkspaceInput.slug`."""
+  slug: String! @constraint(minLength: 1, maxLength: 40, pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
+}
+
 input CreateShareLinkInput {
   accept: [String!] @constraint(maxItems: 20)
   """7 days from now when left out; at most the workspace's `linkMaxDays`."""
@@ -941,6 +952,10 @@ input MintAccessTokenInput {
 type Mutation {
   acceptInvitation(code: String!): AcceptedInvitation!
   """
+  Accepts with the token of the mail. Needs a session on the invited, verified address.
+  """
+  acceptOperatorInvitation(token: String! @constraint(minLength: 1, maxLength: 200)): Operator!
+  """
   Registers a file this grant uploaded to `PUT /link-media/files` into a drop
   link's folder, once. Needs the link grant. Anonymous.
   `links.errors.drop-limit` past the link's caps or types,
@@ -985,6 +1000,8 @@ type Mutation {
   no owner.
   """
   changeMemberRole(memberId: ID!, role: WorkspaceRole!): Member!
+  """Needs an OWNER who signed in recently. The last OWNER stays one."""
+  changeOperatorRole(id: ID! @constraint(maxLength: 64), role: OperatorRole!): Operator!
   """
   Copies nodes under a folder, all or nothing, at most 100 at a time; answers
   the copies. A copy of a file shares its blob: the bucket gets no new object.
@@ -1014,6 +1031,10 @@ type Mutation {
   case; 409 `nodes.errors.too-deep` past 16 levels.
   """
   createFolder(name: String! @constraint(minLength: 1, maxLength: 255), parentId: ID!): Node!
+  """
+  Creates a workspace for an existing account, the operator never a member. Needs an ADMIN or OWNER.
+  """
+  createPlatformWorkspace(input: CreatePlatformWorkspaceInput!): PlatformWorkspace!
   """
   Makes a share link of a node the caller owns or edits. Needs `nodes:manage`.
   404 `shares.errors.not-found`; 403 `shares.errors.owner-only`; 400
@@ -1049,6 +1070,10 @@ type Mutation {
   Needs `nodes:manage`.
   """
   emptyTrash: Int!
+  """
+  Mails an invitation to run the platform. Needs an OWNER who signed in recently.
+  """
+  inviteOperator(email: String! @constraint(format: "email", maxLength: 254), role: OperatorRole!): OperatorInvitation!
   """
   Invites `email` into `scope` with `role`; the inviter is the signed-in
   user. Issuing again for an address that has a pending invitation revokes
@@ -1163,6 +1188,10 @@ type Mutation {
   """
   resendInvitation(id: ID!, scope: String!): JanusIssuedInvitation! @authenticated
   """
+  Needs an OWNER who signed in recently. 429 `platform.errors.invite-too-soon`.
+  """
+  resendOperatorInvitation(id: ID! @constraint(maxLength: 64)): OperatorInvitation!
+  """
   Makes a new current version that holds the object of an older one: no object
   is stored and the quota does not move; the older version stays in the list.
   Needs `nodes:manage`. 404 `nodes.errors.not-found`; 404
@@ -1181,6 +1210,8 @@ type Mutation {
   it).
   """
   restoreNodes(ids: [ID!]! @constraint(minItems: 1, maxItems: 100)): [Node!]!
+  """Opens a suspended workspace to writes again. Needs an ADMIN or OWNER."""
+  restoreWorkspace(id: ID! @constraint(maxLength: 64)): PlatformWorkspace!
   """
   Ends one of the app's own tokens (`TOKENS_MINT`). Always true: an unknown,
   expired or another app's token answers the same. 503
@@ -1198,6 +1229,12 @@ type Mutation {
   INVITATION_NOT_PENDING (409) when it is accepted or already revoked.
   """
   revokeInvitation(id: ID!, scope: String!): JanusInvitation! @authenticated
+  """
+  Needs an OWNER who signed in recently. The last OWNER cannot be removed.
+  """
+  revokeOperator(id: ID! @constraint(maxLength: 64)): Boolean!
+  """Needs an OWNER who signed in recently."""
+  revokeOperatorInvitation(id: ID! @constraint(maxLength: 64)): Boolean!
   """
   Ends a link for good: whoever made it, the node's owner and editors, and an
   OWNER or an ADMIN of the workspace. Revoking a revoked link answers it.
@@ -1243,6 +1280,11 @@ type Mutation {
   the team is left as it was.
   """
   setTeamMembers(id: ID!, memberIds: [ID!]! @constraint(maxItems: 1000)): Team!
+  setWorkspacePlan(id: ID! @constraint(maxLength: 64), plan: WorkspacePlan!): PlatformWorkspace!
+  """
+  Sets the storage quota, in whole bytes. A workspace over it keeps its files.
+  """
+  setWorkspaceQuota(id: ID! @constraint(maxLength: 64), quotaBytes: Float! @constraint(min: 1, max: 1125899906842624, multipleOf: 1)): PlatformWorkspace!
   """
   Shares a node (and, for a folder, everything under it) with a member or a
   team. Needs `nodes:manage`, and the caller must own the node or edit it. 404
@@ -1257,6 +1299,10 @@ type Mutation {
   Registers this device. 503 `notifications.errors.push-unavailable` without a key pair, 400 `notifications.errors.invalid-subscription` for what is not a push subscription.
   """
   subscribePush(subscription: PushSubscriptionInput!): PushDevice!
+  """
+  Makes the workspace read-only for everyone; nothing is deleted. Needs an ADMIN or OWNER.
+  """
+  suspendWorkspace(id: ID! @constraint(maxLength: 64)): PlatformWorkspace!
   """
   Moves nodes to the trash, folders with everything under them (a node under
   another selected node goes with it and is not listed). A trashed node is a
@@ -1538,6 +1584,40 @@ enum OnConflict {
   REFUSE
 }
 
+"""A person who runs the platform. Never gets at a workspace's content."""
+type Operator {
+  createdAt: DateTime!
+  email: String!
+  id: ID!
+  name: String
+  role: OperatorRole!
+}
+
+type OperatorInvitation {
+  email: String!
+  expiresAt: DateTime!
+  id: ID!
+  role: OperatorRole!
+  sentAt: DateTime!
+  status: OperatorInvitationStatus!
+}
+
+enum OperatorInvitationStatus {
+  ACCEPTED
+  PENDING
+  REVOKED
+}
+
+"""
+What a platform operator may do. VIEWER reads the console; ADMIN also writes
+workspaces; OWNER also manages operators and their invitations.
+"""
+enum OperatorRole {
+  ADMIN
+  OWNER
+  VIEWER
+}
+
 """
 Where a page of a list ends. Paging is forward only: `endCursor` is the
 `after` of the next page; to go back, a client keeps the cursors it has
@@ -1553,6 +1633,68 @@ type PageInfo {
 
 """A phone number in E.164 form, such as +33612345678."""
 scalar PhoneNumber @specifiedBy(url: "https://www.itu.int/rec/T-REC-E.164")
+
+"""
+One thing an operator did. Identifiers only: never a name or an address.
+"""
+type PlatformLogEntry {
+  action: String!
+  """
+  The operator's account at the identity provider, `issuer#subject`; `server` for the grant command.
+  """
+  actor: String!
+  at: DateTime!
+  id: ID!
+  role: OperatorRole
+  target: PlatformLogTarget!
+  tenantId: ID
+}
+
+type PlatformLogPage {
+  items: [PlatformLogEntry!]!
+  """`after` of the next page; null on the last one."""
+  nextCursor: String
+}
+
+type PlatformLogTarget {
+  id: ID!
+  type: String!
+}
+
+"""A workspace as an operator sees it: no file, no member, no address."""
+type PlatformWorkspace {
+  createdAt: DateTime!
+  id: ID!
+  memberCount: Int!
+  name: String!
+  plan: WorkspacePlan!
+  quotaBytes: Float!
+  slug: String!
+  status: PlatformWorkspaceState!
+  """Set while the workspace is read-only."""
+  suspendedAt: DateTime
+  usedBytes: Float!
+}
+
+input PlatformWorkspaceFilter {
+  plan: WorkspacePlan
+  status: PlatformWorkspaceState
+  """`true` for the suspended ones only, `false` for the others only."""
+  suspended: Boolean
+}
+
+"""A page of workspaces, newest first."""
+type PlatformWorkspacePage {
+  nodes: [PlatformWorkspace!]!
+  pageInfo: PageInfo!
+}
+
+"""Where a workspace is in its provisioning; suspension is `suspendedAt`."""
+enum PlatformWorkspaceState {
+  ACTIVE
+  ARCHIVED
+  PROVISIONING
+}
 
 """A TCP or UDP port number, from 0 to 65535."""
 scalar Port
@@ -1696,6 +1838,17 @@ type Query {
   """
   notices(after: String @constraint(maxLength: 200), first: Int! = 20 @constraint(min: 1, max: 50), unread: Boolean! = false): NoticeConnection!
   notificationPreferences: NotificationPreferences!
+  """The pending invitations. Needs an OWNER."""
+  operatorInvitations: [OperatorInvitation!]!
+  """
+  The caller's operator role, null when they are no operator. Needs a session.
+  """
+  operatorRole: OperatorRole
+  """Every operator."""
+  operators: [Operator!]!
+  """The platform log, newest first."""
+  platformLog(action: String @constraint(maxLength: 100), actor: String @constraint(maxLength: 600), after: String @constraint(maxLength: 500), limit: Int! = 20 @constraint(min: 1, max: 100), tenantId: ID @constraint(maxLength: 64)): PlatformLogPage!
+  platformWorkspaces(after: String @constraint(maxLength: 500), filter: PlatformWorkspaceFilter, first: Int! = 50 @constraint(min: 1, max: 100)): PlatformWorkspacePage!
   """
   The files the caller opened or uploaded lately, the latest first, each with
   when (`openedAt`), one page:
@@ -2267,6 +2420,15 @@ type WorkspaceAi {
   resetsAt: DateTime!
   """Files read this month."""
   usedThisMonth: Int!
+}
+
+"""
+The plan a workspace is on: a label. The storage it may hold is its quota.
+"""
+enum WorkspacePlan {
+  BUSINESS
+  FREE
+  TEAM
 }
 
 """What a member may do in a workspace, highest first."""

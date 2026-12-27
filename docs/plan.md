@@ -30,7 +30,9 @@ links, searchable, versioned, and embeddable in other softistx products through 
 
 **Out of v1**: desktop sync client, billing, offline mode, collaborative editing. Also not in v1,
 by this plan: office-document conversion, server-side video posters and transcoding, files larger
-than one request (see Q1), realtime updates, custom rendition presets, a platform-admin console.
+than one request (see Q1), realtime updates, custom rendition presets.
+(The platform-admin console, first left out, was added after v1's plan: operators manage
+workspaces' status, plan and quota and never read their content.)
 
 **Later, separate effort**: the first consumer moves its media library onto storix (§11).
 
@@ -331,8 +333,9 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   good (owner or admin). The retention job purges after `trashDays` (30).
 - **Purge** removes the node, its versions, grants, stars, links, usages, search document,
   decrements `blobs.refs`; the sweep removes released blobs and their renditions.
-- **Quota**: `workspaces.quotaBytes` (default 10 GiB, Q8), set by a platform script
-  (`bun run workspace:quota <slug> <bytes>`): there is no billing in v1. `usage` counts the
+- **Quota**: `workspaces.quotaBytes` (default 10 GiB, Q8), set by an operator on
+  the console (`setWorkspaceQuota`) or by a platform script (`bun run workspace:quota <slug> <bytes>`):
+  there is no billing in v1. `usage` counts the
   bytes of blobs with `refs > 0` (so versions and trash count, Q9), raised and lowered in the
   transaction that changes a ref; a nightly job reconciles it. The UI shows used, quota and the
   split current / versions / trash; warnings at 85 % and 95 % (material's `getUsage` footer),
@@ -851,7 +854,7 @@ The owner's answers, 2026-11-13 (about 13:10 EST). All followed the recommendati
   that can require a password.
 - **Q7. Videos and office documents in v1**: videos play (streamed) with their family icon as
   thumbnail until UP-6; office documents get a download card; both improve in Later.
-- **Q8. Default quota**: 10 GiB per workspace, changed by a platform script.
+- **Q8. Default quota**: 10 GiB per workspace, changed by an operator or a platform script.
 - **Q9. Versions and trash count against the quota**: yes, shown as a split, shared blobs once.
 - **Q10. Host names**: decided at the deploy slice (A31), `storix.softistx.com` for staging first.
 
