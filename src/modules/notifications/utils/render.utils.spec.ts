@@ -46,9 +46,9 @@ describe("a rendered notice", () => {
     ).toContain("Plans");
   });
 
-  test("a quota notice leads to the settings", () => {
+  test("a quota notice leads to the administration", () => {
     expect(hrefOf({ type: "quota", data: { workspaceId: "w1" } })).toBe(
-      "/settings?org=w1&section=storage",
+      "/administration?org=w1&section=storage",
     );
   });
 });
