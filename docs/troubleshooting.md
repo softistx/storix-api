@@ -257,7 +257,7 @@ curl -s localhost:3000/graphql -H 'content-type: application/json' -H 'x-storix-
 
 ## `workspaces.errors.suspended` (403) on a write
 
-**When:** a mutation, an upload on `/media`, a visitor's action on a share link or a client token's write, in a workspace whose `suspendedAt` is set.
+**When:** a mutation, an upload on `/media`, a visitor's drop on a share link or a client token's write, in a workspace whose `suspendedAt` is set.
 
 **Why:** the platform's operators suspended the workspace. It is read-only for everyone; nothing is deleted, and the retention and sweep jobs skip it.
 

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   LINK_NODES,
-  OPEN_LINK,
   SHARE_LINK,
   visitorWorld,
 } from "../../../test/links.visitor.harness";
@@ -30,20 +29,16 @@ const codeOf = (result: {
 }) => result.errors?.[0]?.extensions?.code;
 
 describe("the share links of a suspended workspace", () => {
-  test("open no new grant, and a held grant still reads", async () => {
+  test("still open and read", async () => {
     const area = await world.area();
     const { token } = await area.create(area.owner);
-    const grant = await world.open(token);
     await setSuspended(area.workspace.id, true);
 
+    const grant = await world.open(token);
     const seen = await world.ask(SHARE_LINK, { token });
     expect(seen.errors).toBeUndefined();
     const listed = await world.ask(LINK_NODES, { token }, grant);
     expect(listed.errors).toBeUndefined();
-    expect(codeOf(await world.ask(OPEN_LINK, { token }))).toBe(SUSPENDED);
-
-    await setSuspended(area.workspace.id, false);
-    expect((await world.ask(OPEN_LINK, { token })).errors).toBeUndefined();
   });
 
   test("take no upload and register no dropped file", async () => {

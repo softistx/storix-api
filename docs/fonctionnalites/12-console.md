@@ -30,10 +30,10 @@ Pour toute personne qui n'est pas opérateur, la console n'existe pas (réponse
 
 ## Espace suspendu
 
-- Tout reste lisible : les membres, les applications et les liens déjà ouverts
-  consultent les fichiers.
+- Tout reste lisible : les membres, les applications et les visiteurs
+  d'un lien de partage consultent les fichiers.
 - Rien ne s'écrit : envoi, renommage, partage, invitation acceptée, dépôt par un
-  lien. Un visiteur ne peut pas ouvrir un lien de partage pendant la suspension.
+  lien.
 - Rien n'est supprimé : la purge de la corbeille, des versions et du stockage
   ignore l'espace.
 - Le rétablissement rouvre les écritures.
