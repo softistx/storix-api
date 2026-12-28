@@ -40,12 +40,34 @@ export class PlatformWorkspaces {
       after: input.after,
       orderBy: "createdAt",
       direction: "desc",
-      scope: `platform-workspaces:${JSON.stringify(filter)}`,
+      // A search is patterns, which JSON would all write as `{}`.
+      scope: `platform-workspaces:${JSON.stringify(filter, (_, value) =>
+        value instanceof RegExp ? value.source : value,
+      )}`,
     });
     return {
-      nodes: await Promise.all(page.items.map((doc) => this.view(doc))),
+      nodes: await this.views(page.items),
       endCursor: page.nextCursor,
+      // Counted only when asked.
+      totalCount: () => this.core.db.workspaces.count(filter),
     };
+  }
+
+  // One workspace; an unknown or malformed id is not found.
+  async get(id: string) {
+    if (!tryObjectId(id)) throw workspaceNotFound();
+    return this.view(await this.find(id));
+  }
+
+  // The workspaces among `ids` that still exist, by id, in two queries.
+  async ofMany(ids: readonly string[]) {
+    const wanted = ids.flatMap((id) => tryObjectId(id) ?? []);
+    const docs = await this.core.db.workspaces.findMany({
+      filter: { _id: { $in: wanted } },
+    });
+    return new Map(
+      (await this.views(docs)).map((workspace) => [workspace.id, workspace]),
+    );
   }
 
   // A workspace of its own for an existing account, which becomes its OWNER.
@@ -145,7 +167,23 @@ export class PlatformWorkspaces {
   }
 
   private async view(doc: Doc) {
-    return {
+    const [view] = await this.views([doc]);
+    if (!view) throw workspaceNotFound();
+    return view;
+  }
+
+  // One count of members for them all.
+  private async views(docs: readonly Doc[]) {
+    const counted = await this.core.db.members.raw
+      .aggregate<{ _id: unknown; count: number }>([
+        { $match: { workspaceId: { $in: docs.map((d) => toObjectId(d.id)) } } },
+        { $group: { _id: "$workspaceId", count: { $sum: 1 } } },
+      ])
+      .toArray();
+    const members = new Map(
+      counted.map((group) => [String(group._id), group.count]),
+    );
+    return docs.map((doc) => ({
       id: doc.id,
       slug: doc.slug,
       name: doc.name,
@@ -154,10 +192,8 @@ export class PlatformWorkspaces {
       plan: doc.plan,
       quotaBytes: doc.quotaBytes,
       usedBytes: doc.usage.bytes,
-      memberCount: await this.core.db.members.count({
-        workspaceId: toObjectId(doc.id),
-      }),
+      memberCount: members.get(doc.id) ?? 0,
       createdAt: doc.createdAt,
-    };
+    }));
   }
 }

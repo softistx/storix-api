@@ -18,4 +18,15 @@ describe("the filter of the console's workspace list", () => {
       suspendedAt: null,
     });
   });
+
+  test("looks for every word in the name or the slug, accents aside", () => {
+    expect(workspaceFilterOf({ search: "  " })).toEqual({});
+    const found = JSON.stringify(
+      workspaceFilterOf({ search: "été nord", plan: "TEAM" }),
+      (_, value) => (value instanceof RegExp ? value.source : value),
+    );
+    expect(found).toContain('"plan":"TEAM"');
+    expect(found).toContain('"name"');
+    expect(found).toContain('"slug"');
+  });
 });

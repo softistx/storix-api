@@ -13,6 +13,7 @@ describe("workspace view", () => {
       logoKey: null,
       iconName: "classic/solid/briefcase",
       createdAt,
+      suspendedAt: null,
     } as unknown as Workspace;
     expect(view(workspace, "ADMIN")).toEqual({
       id: "w",
@@ -22,6 +23,7 @@ describe("workspace view", () => {
       iconName: "classic/solid/briefcase",
       myRole: "ADMIN",
       createdAt,
+      suspendedAt: null,
     });
   });
 });

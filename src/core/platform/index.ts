@@ -3,3 +3,4 @@
 
 export { platformModule } from "./module";
 export type { PlatformOperators } from "./platform.port";
+export type { LogEntryView, OperatorView } from "./utils";

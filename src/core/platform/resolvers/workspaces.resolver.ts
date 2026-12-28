@@ -19,6 +19,7 @@ export const platformWorkspacesResolvers: Resolvers = {
       );
       return {
         nodes: page.nodes,
+        totalCount: await page.totalCount(),
         pageInfo: {
           startCursor: after ?? null,
           endCursor: page.endCursor,
@@ -27,6 +28,8 @@ export const platformWorkspacesResolvers: Resolvers = {
         },
       };
     },
+    platformWorkspace: async (_, { id }, ctx) =>
+      (await platformWorkspaces(ctx, "view")).get(id),
   },
   Mutation: {
     createPlatformWorkspace: async (_, { input }, ctx) => {

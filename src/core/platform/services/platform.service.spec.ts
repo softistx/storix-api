@@ -175,3 +175,55 @@ describe("the platform log", () => {
     expect(stored).not.toContain("Name ");
   });
 });
+
+describe("reading workspaces", () => {
+  const SEARCH =
+    "query($search: String, $after: String) { platformWorkspaces(first: 1, after: $after, filter: { search: $search }) { totalCount nodes { id } pageInfo { endCursor } } }";
+
+  const search = async (words: string, after?: string) =>
+    (await run(SEARCH, { search: words, after })).data?.["platformWorkspaces"];
+
+  test("finds words inside the name, in any order, accents aside", async () => {
+    const account = await w.h.account();
+    const tag = `z${crypto.randomUUID().slice(0, 8)}`;
+    const ids: string[] = [];
+    for (const name of [`Élévation ${tag}`, `Martin ${tag} Dupont`]) {
+      const made = await run(
+        "mutation($input: CreatePlatformWorkspaceInput!) { createPlatformWorkspace(input: $input) { id } }",
+        { input: { name, slug: w.slug(), ownerEmail: account.email } },
+      );
+      ids.push(made.data?.["createPlatformWorkspace"].id);
+    }
+    expect((await search(`eVaTio ${tag}`)).nodes).toEqual([{ id: ids[0] }]);
+    expect((await search(`upon artin ${tag}`)).nodes).toEqual([{ id: ids[1] }]);
+    expect((await search(`${tag} absent`)).totalCount).toBe(0);
+    const first = await search(tag);
+    expect(first.totalCount).toBe(2);
+    const next = await search(tag, first.pageInfo.endCursor);
+    expect(next).toMatchObject({ totalCount: 2, nodes: [{ id: ids[0] }] });
+  });
+
+  test("reads one by its id, or not found", async () => {
+    const { workspace } = await created();
+    const ONE = `query($id: ID!) { platformWorkspace(id: $id) ${FIELDS} }`;
+    const found = await run(ONE, { id: workspace.id });
+    expect(found.data?.["platformWorkspace"]).toEqual(workspace);
+    for (const id of ["0123456789abcdef01234567", "nope"]) {
+      expect(w.codeOf(await run(ONE, { id }))).toBe(
+        "workspaces.errors.not-found",
+      );
+    }
+  });
+
+  test("tells its members since when it is read-only", async () => {
+    const { workspace, account } = await created();
+    const mine = async () =>
+      (await w.send(account, "{ myWorkspaces { suspendedAt } }")).data?.[
+        "myWorkspaces"
+      ];
+    expect(await mine()).toEqual([{ suspendedAt: null }]);
+    const done = await act("suspendWorkspace", workspace.id);
+    const suspendedAt = done.data?.["suspendWorkspace"].suspendedAt;
+    expect(await mine()).toEqual([{ suspendedAt }]);
+  });
+});

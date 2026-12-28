@@ -67,4 +67,5 @@ export interface WorkspaceView {
   iconName: string | null;
   myRole: "OWNER" | "ADMIN" | "MEMBER";
   createdAt: Date;
+  suspendedAt: Date | null;
 }

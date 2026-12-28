@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { actorOf } from "@softistx/alxia-operators";
 import type { Principal } from "@/core/identity";
-import { accountKeyOf, apiRoleOf, logActorOf, roleOfApi } from "./views.utils";
+import {
+  accountKeyOf,
+  apiRoleOf,
+  logActorOf,
+  operatorsByActor,
+  roleOfApi,
+} from "./views.utils";
 
 const principal = {
   accountId: "1",
@@ -19,5 +25,12 @@ describe("the console's views", () => {
   test("write the roles as the API's and back", () => {
     expect(apiRoleOf("viewer")).toBe("VIEWER");
     expect(roleOfApi("OWNER")).toBe("owner");
+  });
+
+  test("files each operator under the log's name for them", () => {
+    const operator = { issuer: "https://issuer.test", subject: "sub-1" };
+    const found = operatorsByActor([operator as never]);
+    expect(found.get(logActorOf(principal))).toBe(operator as never);
+    expect(found.get("cli:operators:grant")).toBeUndefined();
   });
 });

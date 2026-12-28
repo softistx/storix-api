@@ -11,6 +11,8 @@ type Workspace {
   "The caller's role in it."
   myRole: WorkspaceRole!
   createdAt: DateTime!
+  "Set while the workspace is read-only: an operator suspended it."
+  suspendedAt: DateTime
   "What an administrator tunes: the retention of the trash and of versions, the share link policy and the AI reading."
   settings: WorkspaceSettings!
 }

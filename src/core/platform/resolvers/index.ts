@@ -3,6 +3,7 @@ import { operatorsResolvers } from "./operators.resolver";
 import { platformWorkspacesResolvers } from "./workspaces.resolver";
 
 export const platformResolvers: Resolvers = {
+  ...operatorsResolvers.fields,
   Query: {
     ...operatorsResolvers.Query,
     ...platformWorkspacesResolvers.Query,
