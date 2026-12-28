@@ -25,8 +25,7 @@ const workspaces = new WeakMap<
   DataLoader<string, ReturnType<Found["get"]>>
 >();
 
-// `PlatformLogEntry.operator`.
-export async function operatorOfEntry(entry: LogEntryView, ctx: Context) {
+async function operatorNamed(name: string, ctx: Context) {
   let loader = operators.get(ctx);
   if (!loader) {
     loader = new DataLoader(
@@ -38,9 +37,20 @@ export async function operatorOfEntry(entry: LogEntryView, ctx: Context) {
     );
     operators.set(ctx, loader);
   }
-  const operator = await loader.load(entry.actor);
+  const operator = await loader.load(name);
   return operator ? operatorView(operator) : null;
 }
+
+// `PlatformLogEntry.operator`.
+export const operatorOfEntry = (entry: LogEntryView, ctx: Context) =>
+  operatorNamed(entry.actor, ctx);
+
+// `PlatformLogTarget.operator`: the log names an operator acted on the way it
+// names the one acting.
+export const operatorOfTarget = async (
+  target: LogEntryView["target"],
+  ctx: Context,
+) => (target.type === "operator" ? operatorNamed(target.id, ctx) : null);
 
 // `PlatformLogEntry.workspace`.
 export async function workspaceOfEntry(entry: LogEntryView, ctx: Context) {
