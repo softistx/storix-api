@@ -42,6 +42,10 @@ const config: CodegenConfig = {
           Storage: "@/modules/quotas/public#StorageView",
           // `nodeName` is read when asked: the parent is what `linkView` makes.
           ShareLink: "@/modules/links/public#ShareLinkView",
+          // `isSelf`, `operator` and `workspace` are read when asked: the
+          // parents are what `operatorView` and `logEntryView` make.
+          Operator: "@/core/platform#OperatorView",
+          PlatformLogEntry: "@/core/platform#LogEntryView",
           // `settings` is read when asked: the parent is what `view` makes.
           Workspace: "@/core/workspaces#WorkspaceView",
         },

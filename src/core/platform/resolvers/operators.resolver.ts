@@ -1,5 +1,7 @@
+import { actorOf } from "@softistx/alxia-operators";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAccountSession } from "../../access";
+import { operatorOfEntry, workspaceOfEntry } from "../data-loaders";
 import {
   answered,
   requireFreshManager,
@@ -9,12 +11,24 @@ import {
   accountKeyOf,
   apiRoleOf,
   invitationView,
+  logActorOf,
   logEntryView,
   operatorView,
   roleOfApi,
 } from "../utils";
 
-export const operatorsResolvers: Resolvers = {
+export const operatorsResolvers = {
+  // Fields read on what a guarded operation answered.
+  fields: {
+    Operator: {
+      isSelf: (operator, _, ctx) =>
+        actorOf(operator) === logActorOf(requireAccountSession(ctx)),
+    },
+    PlatformLogEntry: {
+      operator: (entry, _, ctx) => operatorOfEntry(entry, ctx),
+      workspace: (entry, _, ctx) => workspaceOfEntry(entry, ctx),
+    },
+  },
   Query: {
     operatorRole: async (_, __, ctx) => {
       const principal = requireAccountSession(ctx);
@@ -95,4 +109,4 @@ export const operatorsResolvers: Resolvers = {
       return answered(() => ctx.operators.revoke(account, id));
     },
   },
-};
+} satisfies Resolvers & { fields: Resolvers };

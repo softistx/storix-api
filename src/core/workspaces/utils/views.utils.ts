@@ -9,4 +9,5 @@ export const view = (workspace: Workspace, myRole: WorkspaceRole) => ({
   iconName: workspace.iconName,
   myRole,
   createdAt: workspace.createdAt,
+  suspendedAt: workspace.suspendedAt,
 });

@@ -28,6 +28,15 @@ Pour toute personne qui n'est pas opérateur, la console n'existe pas (réponse
 - Chaque changement d'un espace est inscrit au journal de la plateforme, qui ne
   contient que des identifiants.
 
+## Consulter
+
+- Les espaces se cherchent par des mots de leur nom ou de leur identifiant
+  lisible, dans n'importe quel ordre, sans tenir compte des accents ni des
+  majuscules ; la liste indique leur nombre total.
+- La fiche d'un espace s'ouvre seule.
+- Chaque entrée du journal nomme l'opérateur et l'espace concernés, tant qu'ils
+  existent.
+
 ## Espace suspendu
 
 - Tout reste lisible : les membres, les applications et les visiteurs
@@ -36,4 +45,5 @@ Pour toute personne qui n'est pas opérateur, la console n'existe pas (réponse
   lien.
 - Rien n'est supprimé : la purge de la corbeille, des versions et du stockage
   ignore l'espace.
+- Ses membres voient depuis quand il est suspendu.
 - Le rétablissement rouvre les écritures.

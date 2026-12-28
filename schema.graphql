@@ -1602,6 +1602,8 @@ type Operator {
   createdAt: DateTime!
   email: String!
   id: ID!
+  """True for the caller."""
+  isSelf: Boolean!
   name: String
   role: OperatorRole!
 }
@@ -1653,14 +1655,20 @@ One thing an operator did. Identifiers only: never a name or an address.
 type PlatformLogEntry {
   action: String!
   """
-  The operator's account at the identity provider, `issuer#subject`; `server` for the grant command.
+  The operator's account at the identity provider, `issuer#subject`; `cli:operators:grant` for the grant command.
   """
   actor: String!
   at: DateTime!
   id: ID!
+  """
+  The current operator whose identity is `actor`; null for the server's grant command or a removed one.
+  """
+  operator: Operator
   role: OperatorRole
   target: PlatformLogTarget!
   tenantId: ID
+  """The workspace `tenantId` names; null without one or once it is gone."""
+  workspace: PlatformWorkspace
 }
 
 type PlatformLogPage {
@@ -1691,6 +1699,11 @@ type PlatformWorkspace {
 
 input PlatformWorkspaceFilter {
   plan: WorkspacePlan
+  """
+  Words of the name or the slug: each of the first 4 matches anywhere inside
+  one of them, in any order, whatever its accents and case.
+  """
+  search: String @constraint(maxLength: 100)
   status: PlatformWorkspaceState
   """`true` for the suspended ones only, `false` for the others only."""
   suspended: Boolean
@@ -1700,6 +1713,8 @@ input PlatformWorkspaceFilter {
 type PlatformWorkspacePage {
   nodes: [PlatformWorkspace!]!
   pageInfo: PageInfo!
+  """Workspaces matching the filter, whatever the cursor."""
+  totalCount: Int!
 }
 
 """Where a workspace is in its provisioning; suspension is `suspendedAt`."""
@@ -1861,6 +1876,8 @@ type Query {
   operators: [Operator!]!
   """The platform log, newest first."""
   platformLog(action: String @constraint(maxLength: 100), actor: String @constraint(maxLength: 600), after: String @constraint(maxLength: 500), limit: Int! = 20 @constraint(min: 1, max: 100), tenantId: ID @constraint(maxLength: 64)): PlatformLogPage!
+  """One workspace. 404 `workspaces.errors.not-found` for an unknown id."""
+  platformWorkspace(id: ID! @constraint(maxLength: 64)): PlatformWorkspace!
   platformWorkspaces(after: String @constraint(maxLength: 500), filter: PlatformWorkspaceFilter, first: Int! = 50 @constraint(min: 1, max: 100)): PlatformWorkspacePage!
   """
   The files the caller opened or uploaded lately, the latest first, each with
@@ -2424,6 +2441,8 @@ type Workspace {
   Lower case words joined by hyphens, unique across workspaces; the tenant header may carry it instead of the id.
   """
   slug: String!
+  """Set while the workspace is read-only: an operator suspended it."""
+  suspendedAt: DateTime
 }
 
 """

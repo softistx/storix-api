@@ -30,7 +30,12 @@ export const operatorView = (operator: Operator) => ({
   name: operator.name,
   role: apiRoleOf(operator.role),
   createdAt: operator.createdAt,
+  // The identity, which the schema never shows: `isSelf` compares it.
+  issuer: operator.issuer,
+  subject: operator.subject,
 });
+
+export type OperatorView = ReturnType<typeof operatorView>;
 
 export const invitationView = (invitation: Invitation) => ({
   id: invitation.id,
@@ -45,3 +50,9 @@ export const logEntryView = (entry: LogEntry) => ({
   ...entry,
   role: entry.role === null ? null : apiRoleOf(entry.role),
 });
+
+export type LogEntryView = ReturnType<typeof logEntryView>;
+
+// Each operator under the name the log gives it.
+export const operatorsByActor = (operators: readonly Operator[]) =>
+  new Map(operators.map((operator) => [actorOf(operator), operator]));

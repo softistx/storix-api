@@ -17,6 +17,7 @@ const OPERATIONS = {
   operatorInvitations: "{ operatorInvitations { id } }",
   platformLog: "{ platformLog { items { id } } }",
   platformWorkspaces: "{ platformWorkspaces { nodes { id } } }",
+  platformWorkspace: `{ platformWorkspace(id: "${ID}") { id } }`,
   inviteOperator: `mutation { inviteOperator(email: "a@storix.test", role: ADMIN) { id } }`,
   resendOperatorInvitation: `mutation { resendOperatorInvitation(id: "${ID}") { id } }`,
   revokeOperatorInvitation: `mutation { revokeOperatorInvitation(id: "${ID}") }`,
@@ -43,7 +44,16 @@ const MANAGE = [
   "changeOperatorRole",
   "revokeOperator",
 ];
-const VIEW = ["operators", "platformLog", "platformWorkspaces"];
+const VIEW = [
+  "operators",
+  "platformLog",
+  "platformWorkspaces",
+  "platformWorkspace",
+];
+// What a read the guard lets through still refuses: `ID` names no workspace.
+const PAST_GUARD: Record<string, string> = {
+  platformWorkspace: "workspaces.errors.not-found",
+};
 
 function rootFields(): string[] {
   return parse(typeDefs as unknown as string).definitions.flatMap((node) =>
@@ -111,8 +121,9 @@ describe("the console's guard", () => {
   test("a viewer reads and no more", async () => {
     for (const [name, query] of Object.entries(OPERATIONS)) {
       const code = await codeFor(viewer, query);
-      if (VIEW.includes(name)) expect([name, code]).toEqual([name, undefined]);
-      else {
+      if (VIEW.includes(name)) {
+        expect([name, code]).toEqual([name, PAST_GUARD[name]]);
+      } else {
         expect([name, code]).toEqual([name, "platform.errors.forbidden"]);
       }
     }
@@ -133,7 +144,10 @@ describe("the console's guard", () => {
   test("an owner passes every guard", async () => {
     for (const name of [...VIEW, "operatorInvitations"]) {
       const query = OPERATIONS[name as keyof typeof OPERATIONS];
-      expect([name, await codeFor(owner, query)]).toEqual([name, undefined]);
+      expect([name, await codeFor(owner, query)]).toEqual([
+        name,
+        PAST_GUARD[name],
+      ]);
     }
   });
 
@@ -182,6 +196,14 @@ describe("operators", () => {
       { variables: { token } },
     );
     expect(accepted.data?.["acceptOperatorInvitation"].role).toBe("VIEWER");
+  });
+
+  test("only the caller's own operator is `isSelf`", async () => {
+    const list = await w.send(admin, "{ operators { email isSelf } }");
+    const own = (
+      (list.data?.["operators"] ?? []) as { email: string; isSelf: boolean }[]
+    ).filter((operator) => operator.isSelf);
+    expect(own).toEqual([{ email: admin.email, isSelf: true }]);
   });
 
   test("managing operators asks for a recent sign-in", async () => {

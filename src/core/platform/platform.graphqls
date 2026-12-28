@@ -21,6 +21,8 @@ type Operator {
   name: String
   role: OperatorRole!
   createdAt: DateTime!
+  "True for the caller."
+  isSelf: Boolean!
 }
 
 type OperatorInvitation {
@@ -40,13 +42,17 @@ type PlatformLogTarget {
 "One thing an operator did. Identifiers only: never a name or an address."
 type PlatformLogEntry {
   id: ID!
-  "The operator's account at the identity provider, `issuer#subject`; `server` for the grant command."
+  "The operator's account at the identity provider, `issuer#subject`; `cli:operators:grant` for the grant command."
   actor: String!
   action: String!
   target: PlatformLogTarget!
   tenantId: ID
   role: OperatorRole
   at: DateTime!
+  "The current operator whose identity is `actor`; null for the server's grant command or a removed one."
+  operator: Operator
+  "The workspace `tenantId` names; null without one or once it is gone."
+  workspace: PlatformWorkspace
 }
 
 type PlatformLogPage {
@@ -88,6 +94,8 @@ type PlatformWorkspace {
 type PlatformWorkspacePage {
   nodes: [PlatformWorkspace!]!
   pageInfo: PageInfo!
+  "Workspaces matching the filter, whatever the cursor."
+  totalCount: Int!
 }
 
 input PlatformWorkspaceFilter {
@@ -95,6 +103,11 @@ input PlatformWorkspaceFilter {
   "`true` for the suspended ones only, `false` for the others only."
   suspended: Boolean
   plan: WorkspacePlan
+  """
+  Words of the name or the slug: each of the first 4 matches anywhere inside
+  one of them, in any order, whatever its accents and case.
+  """
+  search: String @constraint(maxLength: 100)
 }
 
 input CreatePlatformWorkspaceInput {
@@ -134,6 +147,8 @@ extend type Query {
     first: Int! = 50 @constraint(min: 1, max: 100)
     after: String @constraint(maxLength: 500)
   ): PlatformWorkspacePage!
+  "One workspace. 404 `workspaces.errors.not-found` for an unknown id."
+  platformWorkspace(id: ID! @constraint(maxLength: 64)): PlatformWorkspace!
 }
 
 extend type Mutation {
