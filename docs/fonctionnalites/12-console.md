@@ -34,8 +34,8 @@ Pour toute personne qui n'est pas opérateur, la console n'existe pas (réponse
   lisible, dans n'importe quel ordre, sans tenir compte des accents ni des
   majuscules ; la liste indique leur nombre total.
 - La fiche d'un espace s'ouvre seule.
-- Chaque entrée du journal nomme l'opérateur et l'espace concernés, tant qu'ils
-  existent.
+- Chaque entrée du journal nomme l'opérateur qui a agi et l'espace ou
+  l'opérateur concerné, tant qu'ils existent.
 
 ## Espace suspendu
 

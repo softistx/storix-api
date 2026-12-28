@@ -1,7 +1,11 @@
 import { actorOf } from "@softistx/alxia-operators";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAccountSession } from "../../access";
-import { operatorOfEntry, workspaceOfEntry } from "../data-loaders";
+import {
+  operatorOfEntry,
+  operatorOfTarget,
+  workspaceOfEntry,
+} from "../data-loaders";
 import {
   answered,
   requireFreshManager,
@@ -27,6 +31,9 @@ export const operatorsResolvers = {
     PlatformLogEntry: {
       operator: (entry, _, ctx) => operatorOfEntry(entry, ctx),
       workspace: (entry, _, ctx) => workspaceOfEntry(entry, ctx),
+    },
+    PlatformLogTarget: {
+      operator: (target, _, ctx) => operatorOfTarget(target, ctx),
     },
   },
   Query: {

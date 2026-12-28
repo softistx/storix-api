@@ -36,7 +36,10 @@ type OperatorInvitation {
 
 type PlatformLogTarget {
   type: String!
+  "An operator is named like `actor`, `issuer#subject`; anything else by its own id."
   id: ID!
+  "The current operator the action was about; null for another type of target or a removed one."
+  operator: Operator
 }
 
 "One thing an operator did. Identifiers only: never a name or an address."

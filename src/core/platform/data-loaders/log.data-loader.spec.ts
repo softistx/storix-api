@@ -62,4 +62,47 @@ describe("the platform log's names", () => {
     // The grant that made the admin: no operator did it, on no workspace.
     expect(about(null)).toMatchObject([{ operator: null, workspace: null }]);
   });
+
+  test("name the operator acted on, and nobody for another target", async () => {
+    const w = await platformWorld();
+    const admin = await w.operator("admin");
+    const tenant = "0123456789abcdef01234567";
+    const record = (type: string, id: string) =>
+      w.operators.log.record({
+        actor: "https://issuer.test#removed",
+        action: "spec.act",
+        target: { type, id },
+        ...(type === "tenant" && { tenantId: id }),
+      });
+    await record("operator", "https://issuer.test#removed");
+    await record("tenant", tenant);
+
+    const operators = spyOn(w.operators, "list");
+    const result = await w.send(
+      admin,
+      "{ platformLog(limit: 100) { items { action operator { email } target { type operator { email } } } } }",
+    );
+    // Those who acted and those acted on come in the same read.
+    expect(operators.mock.calls).toHaveLength(1);
+    operators.mockRestore();
+
+    const items = result.data?.["platformLog"].items;
+    expect(items).toHaveLength(3);
+    expect(items).toContainEqual({
+      action: "spec.act",
+      operator: null,
+      target: { type: "operator", operator: null },
+    });
+    expect(items).toContainEqual({
+      action: "spec.act",
+      operator: null,
+      target: { type: "tenant", operator: null },
+    });
+    // The grant that made the admin.
+    expect(items).toContainEqual({
+      action: expect.any(String),
+      operator: null,
+      target: { type: "operator", operator: { email: admin.email } },
+    });
+  });
 });
