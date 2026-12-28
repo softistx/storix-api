@@ -42,7 +42,7 @@ type PlatformLogTarget {
 "One thing an operator did. Identifiers only: never a name or an address."
 type PlatformLogEntry {
   id: ID!
-  "The operator's account at the identity provider, `issuer#subject`; `server` for the grant command."
+  "The operator's account at the identity provider, `issuer#subject`; `cli:operators:grant` for the grant command."
   actor: String!
   action: String!
   target: PlatformLogTarget!

@@ -48,7 +48,6 @@ export class PlatformWorkspaces {
     return {
       nodes: await this.views(page.items),
       endCursor: page.nextCursor,
-      // Counted only when asked.
       totalCount: () => this.core.db.workspaces.count(filter),
     };
   }
@@ -172,11 +171,16 @@ export class PlatformWorkspaces {
     return view;
   }
 
-  // One count of members for them all.
+  // One count of members for them all, those who left aside.
   private async views(docs: readonly Doc[]) {
     const counted = await this.core.db.members.raw
       .aggregate<{ _id: unknown; count: number }>([
-        { $match: { workspaceId: { $in: docs.map((d) => toObjectId(d.id)) } } },
+        {
+          $match: {
+            workspaceId: { $in: docs.map((d) => toObjectId(d.id)) },
+            removedAt: null,
+          },
+        },
         { $group: { _id: "$workspaceId", count: { $sum: 1 } } },
       ])
       .toArray();

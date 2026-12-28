@@ -215,6 +215,26 @@ describe("reading workspaces", () => {
     }
   });
 
+  test("does not count a member who was removed", async () => {
+    const workspace = await w.workspaceOf();
+    const { memberId } = await w.join(workspace, "MEMBER");
+    const count = async () =>
+      (
+        await run(
+          "query($id: ID!) { platformWorkspace(id: $id) { memberCount } }",
+          { id: workspace.id },
+        )
+      ).data?.["platformWorkspace"].memberCount;
+    expect(await count()).toBe(2);
+    const removed = await w.send(
+      workspace.owner,
+      "mutation($id: ID!) { removeMember(memberId: $id) }",
+      { workspace: workspace.id, variables: { id: memberId } },
+    );
+    expect(removed.errors).toBeUndefined();
+    expect(await count()).toBe(1);
+  });
+
   test("tells its members since when it is read-only", async () => {
     const { workspace, account } = await created();
     const mine = async () =>
