@@ -1,7 +1,9 @@
 import { actorOf } from "@softistx/alxia-operators";
+import { pictureVersionOfAccount } from "@/core/identity";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireAccountSession } from "../../access";
 import {
+  operatorAccountId,
   operatorOfEntry,
   operatorOfTarget,
   workspaceOfEntry,
@@ -27,6 +29,13 @@ export const operatorsResolvers = {
     Operator: {
       isSelf: (operator, _, ctx) =>
         actorOf(operator) === logActorOf(requireAccountSession(ctx)),
+      accountId: (operator, _, ctx) => operatorAccountId(operator, ctx),
+      pictureVersion: async (operator, _, ctx) => {
+        const accountId = await operatorAccountId(operator, ctx);
+        return accountId === null
+          ? null
+          : pictureVersionOfAccount(accountId, ctx);
+      },
     },
     PlatformLogEntry: {
       operator: (entry, _, ctx) => operatorOfEntry(entry, ctx),

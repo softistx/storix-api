@@ -30,7 +30,11 @@ const directory = createJanusDirectory({
   ...(machine && { provisionInvitee: clavixInvitees(machine) }),
 });
 
-const provider = environmentClavixProvider(directory.accounts, machine);
+const provider = environmentClavixProvider(
+  directory.accounts,
+  machine,
+  directory.identity.accounts,
+);
 
 export const identity = {
   ...directory.identity,
@@ -39,3 +43,4 @@ export const identity = {
 };
 
 export const webhooks = provider.webhooks;
+export const pictures = provider.pictures;

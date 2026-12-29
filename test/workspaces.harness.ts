@@ -39,6 +39,7 @@ type WorldOptions = {
   tokens?: HarnessOptions["tokens"];
   client?: HarnessOptions["client"];
   operators?: HarnessOptions["operators"];
+  pictures?: HarnessOptions["pictures"];
   // Specs of the invitations: the identity provider, and a join that fails.
   provisionInvitee?: HarnessOptions["provisionInvitee"];
   onAcceptedInvitation?: HarnessOptions["onAcceptedInvitation"];
@@ -64,6 +65,7 @@ function identityHarness(options: WorldOptions) {
     ...(options.tokens && { tokens: options.tokens }),
     ...(options.client && { client: options.client }),
     ...(options.operators && { operators: options.operators }),
+    ...(options.pictures && { pictures: options.pictures }),
     ...(options.provisionInvitee && {
       provisionInvitee: options.provisionInvitee,
     }),

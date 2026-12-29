@@ -5,6 +5,7 @@ import type { Mailer } from "@softistx/mail";
 import { serverAi } from "./config/ai";
 import {
   identity as serverIdentity,
+  pictures as serverPictures,
   webhooks as serverWebhooks,
 } from "./config/auth";
 import { closeDatabases, mongoAnswers } from "./config/db";
@@ -28,12 +29,14 @@ import {
 } from "./config/wiring";
 import type { Auditor } from "./core/audit";
 import {
+  type AccountPictures,
   type ClavixWebhooks,
   clavixWebhookRoute,
   type Identity,
 } from "./core/identity";
 import type { MemberWiring } from "./core/members";
 import type { Notify } from "./core/notify";
+import { accountPictureRoute } from "./core/pictures";
 import type { PlatformOperators } from "./core/platform";
 import {
   type FileReader,
@@ -114,6 +117,9 @@ export function createApp(
     // The identity provider's webhooks (POST /webhooks/clavix; default: the
     // server's). Without the provider's settings there is no route.
     webhooks?: ClavixWebhooks;
+    // The accounts' pictures at the identity provider (default: the
+    // server's); specs inject their own.
+    pictures?: AccountPictures;
     // The share links' limits and grants; specs inject one over their Redis.
     links?: LinkGate;
     // The scoped tokens' store; specs inject one over their Redis.
@@ -127,6 +133,7 @@ export function createApp(
     "extraction" in options ? options.extraction : appRedis?.queues.extraction;
   const ai = "ai" in options ? options.ai : serverAi();
   const identity = options.identity ?? serverIdentity;
+  const pictures = options.pictures ?? serverPictures;
   const notices = noticesOf(identity, options);
   const notify =
     options.notify ??
@@ -170,6 +177,7 @@ export function createApp(
             notices,
             translations: options.translations,
             operators,
+            pictures,
             links,
             tokens,
           }),
@@ -178,6 +186,9 @@ export function createApp(
           sandbox: { initialHeaders: { [clientHeader]: "apollo-sandbox" } },
         }),
       )
+      // A person's picture, after the auth middleware and before /media's kinds
+      // (`accounts` is none of them).
+      .plugin(accountPictureRoute({ pictures, operators }))
       // /media after the auth middleware: the kinds read the viewer and the
       // guard it adds, and every object lives under the workspace's prefix.
       .plugin(

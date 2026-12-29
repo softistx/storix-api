@@ -7,13 +7,27 @@ import type { PlatformOperators } from "@/core/platform";
 import { world } from "./workspaces.harness";
 
 // The specs' provider links every account to `sub-<accountId>`.
-const specLinks: ClavixLinks = {
+export const specLinks: ClavixLinks = {
   find: async ({ issuer, subject }) =>
     issuer === SPEC_ISSUER && subject.startsWith("sub-")
       ? subject.slice("sub-".length)
       : null,
   subjectsOf: async (issuer, accountId) =>
     issuer === SPEC_ISSUER ? [specSubject(accountId)] : [],
+  subjectsOfAccounts: async (issuer, accountIds) =>
+    new Map(
+      issuer === SPEC_ISSUER
+        ? accountIds.map((id) => [id, [specSubject(id)]])
+        : [],
+    ),
+  accountsOfSubjects: async (issuer, subjects) =>
+    new Map(
+      issuer === SPEC_ISSUER
+        ? subjects
+            .filter((subject) => subject.startsWith("sub-"))
+            .map((subject) => [subject, subject.slice("sub-".length)])
+        : [],
+    ),
   addressSubjectOf: async () => null,
   remove: async () => undefined,
   add: async (_, accountId) => accountId,

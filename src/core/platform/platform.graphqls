@@ -23,6 +23,10 @@ type Operator {
   createdAt: DateTime!
   "True for the caller."
   isSelf: Boolean!
+  "The account's id, which `GET /media/accounts/<accountId>/picture` takes; null when no account is linked."
+  accountId: ID
+  "The version of the account's picture; null when it has none."
+  pictureVersion: String
 }
 
 type OperatorInvitation {

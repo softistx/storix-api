@@ -4,6 +4,7 @@ What a user gets, in order. An entry moves Next, Now, Shipped as its effort star
 
 ## Now
 
+- **People's photos**: wherever storix names a person (members, owners of files and folders, the audit log, the console's operators), their photo can be shown to those who share a workspace with them, and among operators. ([issue](https://github.com/softistx/storix-api/issues/296))
 - **Backup kept on the server**: whoever runs storix gets a nightly encrypted backup of the databases and the files on the server itself, with a drill that reads it back and a restore that never writes over live data. It does not replace an offsite copy. ([issue](https://github.com/softistx/storix-api/issues/290))
 - **Platform console**: the people who run storix get operator accounts (owner, admin, viewer) to create, suspend and restore workspaces, set their plan and quota, and read a log of what operators did. An operator does not see a workspace's files or its people's data. A suspended workspace is read-only and nothing is deleted. The API comes first, then the console's screens. ([issue](https://github.com/softistx/storix-api/issues/284))
 

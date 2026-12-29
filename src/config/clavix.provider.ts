@@ -1,12 +1,15 @@
 import type { ClavixMachine } from "@softistx/alxia-clavix/machine";
 import type { ClavixWebhooks } from "@softistx/alxia-clavix/webhooks";
 import {
+  type AccountPictures,
   type Accounts,
   clavixLinksMongo,
+  clavixPictures,
   clavixProfiles,
   clavixProfileWebhooks,
   createClavixIdentity,
   type Identity,
+  noPictures,
   unconfiguredAuthenticate,
 } from "@/core/identity";
 import {
@@ -25,6 +28,8 @@ export interface ClavixProvider {
   client: Identity["client"];
   // POST /webhooks/clavix; undefined while the settings are absent.
   webhooks: ClavixWebhooks | undefined;
+  // The accounts' pictures at the provider; none while the settings are absent.
+  pictures: AccountPictures;
 }
 
 // Who the server's requests are from: the identity provider when its settings
@@ -32,12 +37,14 @@ export interface ClavixProvider {
 export function environmentClavixProvider(
   accounts: Accounts,
   machine: ClavixMachine | undefined,
+  directory: Pick<Identity["accounts"], "byIds">,
 ): ClavixProvider {
   if (!clavix || !machine) {
     return {
       authenticate: unconfiguredAuthenticate,
       client: unconfiguredAuthenticate,
       webhooks: undefined,
+      pictures: noPictures,
     };
   }
   const settings = clavix;
@@ -45,6 +52,7 @@ export function environmentClavixProvider(
     machine,
     store: clavixProfileStore(redis),
   });
+  const links = clavixLinksMongo(core);
   const { authenticate, client } = createClavixIdentity({
     apiScope: settings.scope,
     resource: (viewerOf) =>
@@ -54,13 +62,19 @@ export function environmentClavixProvider(
         viewerOf,
       }),
     accounts,
-    links: clavixLinksMongo(core),
+    links,
     profiles,
     clock: { now: () => new Date() },
   });
   return {
     authenticate,
     client,
+    pictures: clavixPictures({
+      issuer: settings.issuer,
+      accounts: directory,
+      links,
+      profiles,
+    }),
     webhooks: clavixProfileWebhooks({
       secretFile: settings.webhookSecretFile,
       dedupe: clavixDedupeStore(redis),

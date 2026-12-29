@@ -34,6 +34,7 @@ export {
   workspaceOf,
   workspaceOfLogo,
   workspaceRegistry,
+  workspacesOfAccount,
 } from "./services";
 export { logoPrefix } from "./utils";
 export {

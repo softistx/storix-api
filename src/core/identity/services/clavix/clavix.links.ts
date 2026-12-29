@@ -12,6 +12,17 @@ export interface ClavixLinks {
   find(key: ClavixLinkKey): Promise<string | null>;
   // The subjects of the issuer linked to the account.
   subjectsOf(issuer: string, accountId: string): Promise<string[]>;
+  // The same for many accounts, one query: each account's subjects, the newest
+  // link first. An account with none is absent.
+  subjectsOfAccounts(
+    issuer: string,
+    accountIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
+  // The account each subject of the issuer is linked to, one query.
+  accountsOfSubjects(
+    issuer: string,
+    subjects: readonly string[],
+  ): Promise<Map<string, string>>;
   // The subject linked to the account by its address, or null.
   addressSubjectOf(issuer: string, accountId: string): Promise<string | null>;
   // Takes back a link made by address. Any other link stays.
@@ -38,6 +49,27 @@ export function clavixLinksMongo(core: unknown): ClavixLinks {
       (await links.findMany({ filter: { issuer, accountId } })).map(
         (link) => link.subject,
       ),
+    async subjectsOfAccounts(issuer, accountIds) {
+      const found = new Map<string, string[]>();
+      if (accountIds.length === 0) return found;
+      const rows = await links.findMany({
+        filter: { issuer, accountId: { $in: [...accountIds] } },
+        sort: { createdAt: -1 },
+      });
+      for (const { accountId, subject } of rows) {
+        const subjects = found.get(accountId);
+        if (subjects) subjects.push(subject);
+        else found.set(accountId, [subject]);
+      }
+      return found;
+    },
+    async accountsOfSubjects(issuer, subjects) {
+      if (subjects.length === 0) return new Map();
+      const rows = await links.findMany({
+        filter: { issuer, subject: { $in: [...subjects] } },
+      });
+      return new Map(rows.map((row) => [row.subject, row.accountId]));
+    },
     addressSubjectOf: async (issuer, accountId) =>
       (await links.findFirst({ issuer, accountId, via: "address" }))?.subject ??
       null,

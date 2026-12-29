@@ -7,6 +7,7 @@ import { clientHeader } from "@/http/csrf";
 import type { Limits } from "@/http/rate-limits";
 import { unauthenticated } from "@/i18n/fail";
 import type { Identity, Principal } from "./identity.port";
+import { noPictures } from "./services/clavix/clavix.pictures";
 import {
   createJanusDirectory,
   type IdentityOptions,
@@ -120,6 +121,9 @@ export async function harness(
     translations?: AppOptions["translations"];
     links?: AppOptions["links"];
     tokens?: AppOptions["tokens"];
+    // The accounts' pictures (default: nobody has one), built over the
+    // harness's own identity.
+    pictures?: (deps: { identity: Identity }) => AppOptions["pictures"];
     // The platform's operators, built over the harness's own identity.
     operators?: (deps: {
       identity: Identity;
@@ -144,6 +148,7 @@ export async function harness(
     tokens,
     operators: operatorsOfSpec,
     client: callerOf,
+    pictures: picturesOfSpec,
     ...identityOptions
   } = options;
   const mailer = createMemoryMailer();
@@ -174,6 +179,7 @@ export async function harness(
   const operators = operatorsOfSpec?.({ identity, mailer, clock });
   const app = createApp({
     identity,
+    pictures: picturesOfSpec?.({ identity }) ?? noPictures,
     // The notification mails leave through the same memory mailer.
     mailer,
     ...(translations && { translations }),

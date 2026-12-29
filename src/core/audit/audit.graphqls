@@ -21,6 +21,12 @@ type AuditActor {
   id: ID!
   "The name the actor had when it happened; null when it had none."
   label: String
+  """
+  For a MEMBER, the version of their picture as it is now
+  (`GET /media/accounts/<id>/picture`); null for every other actor, and when the
+  account has none or no longer exists.
+  """
+  pictureVersion: String
 }
 
 type AuditTarget {

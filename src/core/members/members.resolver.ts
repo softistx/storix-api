@@ -1,6 +1,7 @@
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { requireWorkspaceMember, requireWorkspacePermission } from "../access";
 import { memberActor } from "../audit";
+import { pictureVersionOfAccount } from "../identity";
 import {
   changeRole,
   endMembership,
@@ -16,6 +17,10 @@ import {
 import { accountOf, accountsOf, handleOf, memberView, nameOf } from "./utils";
 
 export const membersResolvers: Resolvers = {
+  Member: {
+    pictureVersion: (member, _, ctx) =>
+      pictureVersionOfAccount(member.accountId, ctx),
+  },
   Query: {
     members: async (_, { first, after }, ctx) => {
       const { scope } = await requireWorkspacePermission(ctx, "members:read");

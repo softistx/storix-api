@@ -19,6 +19,7 @@ Pour toute personne qui n'est pas opérateur, la console n'existe pas (réponse
 
 - Le premier opérateur est nommé par un script (`bun run operators:grant`) ; les
   suivants reçoivent une invitation par e-mail.
+- Les opérateurs voient la [photo](01-comptes.md) les uns des autres.
 - La plateforme garde toujours au moins un propriétaire.
 - Les actions sur les opérateurs demandent une connexion récente.
 - À la création d'un espace, son propriétaire est un compte qui existe déjà.
