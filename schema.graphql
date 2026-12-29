@@ -179,6 +179,12 @@ type AuditActor {
   id: ID!
   """The name the actor had when it happened; null when it had none."""
   label: String
+  """
+  For a MEMBER, the version of their picture as it is now
+  (`GET /media/accounts/<id>/picture`); null for every other actor, and when the
+  account has none or no longer exists.
+  """
+  pictureVersion: String
   type: AuditActorType!
 }
 
@@ -916,6 +922,12 @@ type Member {
   joinedAt: DateTime!
   """The account's name; null when the account no longer exists."""
   name: String
+  """
+  The version of the account's picture, the `v` of
+  `GET /media/accounts/<accountId>/picture`; null when the account has none or
+  no longer exists.
+  """
+  pictureVersion: String
   role: WorkspaceRole!
 }
 
@@ -1465,6 +1477,10 @@ type NodeOwner {
   accountId: ID!
   """The account's display name."""
   name: String!
+  """
+  The version of the account's picture (`GET /media/accounts/<accountId>/picture`); null when it has none.
+  """
+  pictureVersion: String
 }
 
 """A page of a folder's nodes."""
@@ -1599,12 +1615,18 @@ enum OnConflict {
 
 """A person who runs the platform. Never gets at a workspace's content."""
 type Operator {
+  """
+  The account's id, which `GET /media/accounts/<accountId>/picture` takes; null when no account is linked.
+  """
+  accountId: ID
   createdAt: DateTime!
   email: String!
   id: ID!
   """True for the caller."""
   isSelf: Boolean!
   name: String
+  """The version of the account's picture; null when it has none."""
+  pictureVersion: String
   role: OperatorRole!
 }
 
@@ -2416,6 +2438,11 @@ type Viewer {
   """The language of the account's mails."""
   locale: Language!
   name: String!
+  """
+  The version of the account's picture, the `v` of
+  `GET /media/accounts/<id>/picture`; null when the account has none.
+  """
+  pictureVersion: String
   """
   Until when the sign-in counts as fresh for sensitive operations (10 minutes after it); null when the provider did not say when it was.
   """

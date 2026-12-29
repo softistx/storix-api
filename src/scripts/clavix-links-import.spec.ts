@@ -15,6 +15,8 @@ function memoryLinks(start: [string, string][] = []) {
   const held = new Map(start);
   const links: ClavixLinks = {
     addressSubjectOf: async () => null,
+    subjectsOfAccounts: async () => new Map(),
+    accountsOfSubjects: async () => new Map(),
     remove: async ({ subject }) => {
       held.delete(subject);
     },

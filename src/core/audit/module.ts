@@ -9,6 +9,7 @@ import { auditResolvers } from "./audit.resolver";
 // key never read the log (plan §3.6, §3.7).
 export const auditModule = defineModule({
   name: "audit",
+  dependsOn: ["identity"],
   collections: { auditEvents },
   permissions: ["audit:read"],
   defaultGrants: {

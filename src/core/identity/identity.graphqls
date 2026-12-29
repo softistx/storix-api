@@ -16,6 +16,11 @@ type Viewer {
   hasSecondFactor: Boolean!
   "Until when the sign-in counts as fresh for sensitive operations (10 minutes after it); null when the provider did not say when it was."
   sessionConfirmedUntil: DateTime
+  """
+  The version of the account's picture, the `v` of
+  `GET /media/accounts/<id>/picture`; null when the account has none.
+  """
+  pictureVersion: String
 }
 
 extend type Query {

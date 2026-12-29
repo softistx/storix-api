@@ -35,6 +35,8 @@ type NodeOwner {
   accountId: ID!
   "The account's display name."
   name: String!
+  "The version of the account's picture (`GET /media/accounts/<accountId>/picture`); null when it has none."
+  pictureVersion: String
 }
 
 """

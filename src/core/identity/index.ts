@@ -3,11 +3,14 @@
 // Requests are authenticated by the provider adapter (createClavixIdentity);
 // janus keeps the directory of accounts and the invitations.
 
+// The digest the schema says as `pictureVersion`.
+export { pictureVersionOf } from "@softistx/alxia-clavix/picture";
 export {
   CLAVIX_WEBHOOK_PATH,
   type ClavixWebhooks,
   clavixWebhookRoute,
 } from "@softistx/alxia-clavix/webhooks";
+export { pictureVersionOfAccount } from "./data-loaders/picture-version.data-loader";
 export type {
   Account,
   Identity,
@@ -18,6 +21,7 @@ export type {
   Principal,
 } from "./identity.port";
 export { identityModule } from "./module";
+export type { AccountPictures } from "./pictures.port";
 export {
   type ClavixAccountPorts,
   clavixAccounts,
@@ -27,6 +31,11 @@ export {
   type ClavixLinks,
   clavixLinksMongo,
 } from "./services/clavix/clavix.links";
+export { accountPictureHandlerRoute } from "./services/clavix/clavix.picture-route";
+export {
+  clavixPictures,
+  noPictures,
+} from "./services/clavix/clavix.pictures";
 export {
   type ClavixProfiles,
   clavixProfiles,

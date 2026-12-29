@@ -8,6 +8,20 @@ storix ne garde aucun mot de passe de compte.
 
 Un même compte peut appartenir à plusieurs espaces.
 
+## Les photos
+
+La photo d'une personne est celle de son compte chez le fournisseur d'identité ;
+storix n'en garde pas de copie. Elle s'affiche là où la personne est nommée
+(membres, propriétaire d'un fichier ou d'un dossier, journal d'audit), et ses
+initiales quand elle n'en a pas.
+
+- On voit sa propre photo et celles des personnes avec qui on partage un espace.
+- Les [opérateurs](12-console.md) voient les photos des autres opérateurs, pas
+  celles des membres des espaces.
+- Une personne qui n'est plus dans aucun espace commun n'apparaît plus qu'avec
+  ses initiales.
+- Une application connectée ou un jeton ne voit aucune photo.
+
 ## Les règles
 
 - Sans compte, on peut seulement : consulter l'aperçu d'une invitation,

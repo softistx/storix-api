@@ -19,6 +19,12 @@ type Member {
   email: EmailAddress
   role: WorkspaceRole!
   joinedAt: DateTime!
+  """
+  The version of the account's picture, the `v` of
+  `GET /media/accounts/<accountId>/picture`; null when the account has none or
+  no longer exists.
+  """
+  pictureVersion: String
 }
 
 "A page of members."

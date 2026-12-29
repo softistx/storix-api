@@ -9,6 +9,7 @@ import { tenancy } from "../config/tenancy";
 import type { Auditor } from "../core/audit";
 import type { ClientAccess } from "../core/clients";
 import {
+  type AccountPictures,
   CLAVIX_WEBHOOK_PATH,
   type Identity,
   type Principal,
@@ -148,6 +149,7 @@ export interface Extras {
   tokens: TokenStore;
   // The platform's operators and their log (src/config/operators.ts).
   operators: PlatformOperators;
+  pictures: AccountPictures;
 }
 
 // A resolver's context: graxia's and the base's, plus `Extras`. The generated

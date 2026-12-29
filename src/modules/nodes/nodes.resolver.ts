@@ -1,5 +1,6 @@
 import { requireNodeAccess } from "@/core/access";
 import { memberActor } from "@/core/audit";
+import { pictureVersionOfAccount } from "@/core/identity";
 import { callerSeat } from "@/core/members";
 import type { Resolvers } from "@/generated/graphql/resolvers";
 import { ownerOf } from "./data-loaders";
@@ -26,6 +27,10 @@ import {
 } from "./utils";
 
 export const nodesResolvers: Resolvers = {
+  NodeOwner: {
+    pictureVersion: (owner, _, ctx) =>
+      pictureVersionOfAccount(owner.accountId, ctx),
+  },
   Folder: { owner: (node, _, ctx) => ownerOf(node, ctx), ...nodeRoleFields },
   Query: {
     ...sharedQueries,
