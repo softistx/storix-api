@@ -43,8 +43,8 @@
         "@softistx/mail-smtp": "^1.3.0",
         "@softistx/mongo": "^0.38.0",
         "@softistx/mongo-backup": "^0.8.3",
-        "@softistx/notify": "^0.4.0",
-        "@softistx/notify-mongo": "^0.4.1",
+        "@softistx/notify": "^0.5.0",
+        "@softistx/notify-mongo": "^0.4.2",
         "@softistx/push": "^0.1.0",
         "@softistx/redis": "^0.25.0",
         "@softistx/s3": "^0.14.0",
@@ -380,9 +380,9 @@
 
     "@softistx/mongo-backup": ["@softistx/mongo-backup@0.8.3", "", { "dependencies": { "age-encryption": "~0.4.0" }, "peerDependencies": { "@softistx/backup": "^0.11.0", "mongodb": ">=7.6.0 <9", "typescript": "^6.0.3 || ^7.0.0" }, "bin": { "nxgt-mongo-backup": "dist/cli.js" } }, "sha512-M/TskttnnsaZ+2DBS4YKFrlsRRYSzd376QFQNUrSBA5F2HOYN6OmmDX5vN+6iBIIpLct8wpcLfZ728YNVMbJzw=="],
 
-    "@softistx/notify": ["@softistx/notify@0.4.0", "", { "peerDependencies": { "@softistx/redis": ">=0.24.0 <1", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["@softistx/redis", "zod"] }, "sha512-RYiZCKa05QCa0jSYDSBIt2K2lQYZXFDBmAr55kDX8Xa81Jr2FW/FyiYWyhb9tkjlQoRxEdYvWTf7UTge6lvPSA=="],
+    "@softistx/notify": ["@softistx/notify@0.5.0", "", { "peerDependencies": { "@softistx/redis": ">=0.24.0 <1", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["@softistx/redis", "zod"] }, "sha512-+7zjxm1n19LjQoHQSZ33BnR1/xT4jCRN39LCIggIRrfWNBfjbpLokgdH4JHFi4yNd3jxnFZDc03JyhBZvdXyBw=="],
 
-    "@softistx/notify-mongo": ["@softistx/notify-mongo@0.4.1", "", { "peerDependencies": { "@softistx/mongo": ">=0.27.0 <1", "@softistx/notify": "^0.4.0", "mongodb": ">=7.0.0 <9", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-nJyAPXHi3r/H9o1pBbvyi3HaBuKpW69xv2M2fu5Z/VxCUpcSntqxbe/o57YCbNGyIHZvSWFDHQciJosXI4HISA=="],
+    "@softistx/notify-mongo": ["@softistx/notify-mongo@0.4.2", "", { "peerDependencies": { "@softistx/mongo": ">=0.27.0 <1", "@softistx/notify": "^0.5.0", "mongodb": ">=7.0.0 <9", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" } }, "sha512-Sl+Q7uKROjq59IKJaWs56v8RlIXO0iIp+8pzMfZfRO3d5n+KjIVfyP3TxWE7XbIeQuiXl78mbMliN3/usnFZSQ=="],
 
     "@softistx/push": ["@softistx/push@0.1.0", "", { "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" }, "bin": { "push-keys": "dist/cli/main.js" } }, "sha512-HJfsbK3Zs+L5T3MpJDJYiU/mUx0aoZGot/9kPSnkyEqYqRycsr5OaMQza0V5BDxJ5qLLxdnWjnFCGVfqR2/biw=="],
 
