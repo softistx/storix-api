@@ -164,7 +164,7 @@ Every upload is scanned by a ClamAV daemon (`clamd`) that the host runs, not thi
 
 - Without `SCAN_HOST` (development) nothing is scanned and nothing changes. `SCAN_PORT` defaults to 3310.
 - While the daemon does not answer, a signed-in member's upload is accepted and stays readable by them alone until the worker has scanned it; a share link, a public token or a client app is refused (503). No health check asks the daemon.
-- The worker retries a pending file with growing delays, and the daily storage sweep queues again the ones left behind.
+- The worker retries a pending file with growing delays, and the storage sweep (hourly in the `jobs` service) queues again the ones left behind.
 - Files stored before the antivirus are not scanned.
 - A found threat is named in the audit log and the server log only. The stored object of a file found infected later is kept, unreadable, until its owner deletes it.
 
