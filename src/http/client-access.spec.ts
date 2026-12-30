@@ -241,7 +241,7 @@ describe("a machine request is refused", () => {
     // A provider whose key set was never read, and is gone.
     const gone = await fakeClavix();
     provider.current = gone;
-    gone.stop();
+    await gone.stop();
     const result = await ask(s.app.clientId, s.workspace.id, PROBE);
     provider.current = usual;
     expect(result.response.status).toBe(503);

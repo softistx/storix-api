@@ -83,7 +83,7 @@ describe("the identity provider's resource", () => {
     const token = await gone.token();
     const request = call(`DPoP ${token}`, await gone.proof(token));
     const guarded = guardedApp(gone.issuer, memoryDpopReplayStore());
-    gone.stop();
+    await gone.stop();
     expect((await answer(request, guarded)).status).toBe(503);
   });
 

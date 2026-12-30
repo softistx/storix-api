@@ -43,7 +43,7 @@ describe("findTeam", () => {
     expect((await findTeam(mongo, made.id))?.name).toBe("Crew");
     expect(await findTeam(mongo, "6563f8f0a1b2c3d4e5f60700")).toBeUndefined();
     expect(await findTeam(mongo, "nope")).toBeUndefined();
-    expect(getTeam(mongo, "nope")).rejects.toMatchObject({
+    await expect(getTeam(mongo, "nope")).rejects.toMatchObject({
       extensions: { code: "teams.errors.not-found" },
     });
   });

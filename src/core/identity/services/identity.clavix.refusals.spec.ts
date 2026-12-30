@@ -180,7 +180,7 @@ describe("a dependency that is down is 503, never a guest", () => {
     const gone = await fakeClavix();
     const served = await gone.app();
     const headers = await proven(gone);
-    gone.stop();
+    await gone.stop();
     expect((await graphql(served, headers.graphql)).status).toBe(503);
     expect(await media(served, headers.media)).toBe(503);
   });
@@ -195,7 +195,7 @@ describe("a dependency that is down is 503, never a guest", () => {
     const headers = await proven(down);
     expect((await graphql(served, headers.graphql)).status).toBe(503);
     expect(await media(served, headers.media)).toBe(503);
-    down.stop();
+    await down.stop();
     redis.close();
   });
 });

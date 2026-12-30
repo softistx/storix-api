@@ -41,7 +41,7 @@ Redis (`filesWorld({ renditions: true })`). The PDF renderer needs `pdfjs-dist` 
 ## The green bar
 
 `bun run verify` runs, in order: `generate`, `schema:print --check` (`schema.graphql` is
-committed and must match), `check:ci` (Biome, `context:check`, `deps:check`), `bun check`, the
+committed and must match), `check:ci` (Biome, `lint:promises`, `context:check`, `deps:check`), `bun check`, the
 tests, the build. `bun test` needs no Docker: `test/setup.ts` starts an in-memory MongoDB
 replica set.
 - `context:check`: every error code declared with `defineCodes` has a row in `CONTEXT.md`.
