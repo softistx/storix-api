@@ -1,6 +1,6 @@
 import { aiJobId } from "@/queues/ai";
 import type { FilesMongo } from "../models";
-import type { AiQueue, AiSettings } from "../rules";
+import { type AiQueue, type AiSettings, BLOCKED_SCANS } from "../rules";
 import { monthOf } from "../utils";
 import { aiMonth } from "./ai.budget.service";
 
@@ -21,6 +21,7 @@ export async function queueUnanalysed(
     filter: {
       aiAt: { $exists: false },
       refs: { $gt: 0 },
+      scan: { $nin: BLOCKED_SCANS },
       $or: [
         { mimeType: { $in: ["image/jpeg", "image/png", "image/webp"] } },
         // A PDF only once its text was looked for.

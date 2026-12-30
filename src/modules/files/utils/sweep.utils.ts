@@ -38,6 +38,8 @@ export interface SweepReport {
   // Blobs whose text was queued to be read (the backfill).
   texts?: number;
   analyses?: number;
+  // Pending blobs whose rescan was queued again.
+  scans?: number;
 }
 
 export interface Sweep {

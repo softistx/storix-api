@@ -10,6 +10,7 @@ import { nodesCropsRedo } from "./migrations/2026-11-28-nodes-crops-redo.migrati
 import { nodesNamesNfc } from "./migrations/2026-12-22-nodes-names-nfc.migration";
 import { blobsTextIndex } from "./migrations/2026-12-23-blobs-text-index.migration";
 import { blobsAiIndex } from "./migrations/2026-12-31-blobs-ai-index.migration";
+import { blobsScanIndexes } from "./migrations/2027-01-10-blobs-scan-indexes.migration";
 import {
   aiUsage,
   blobs,
@@ -18,6 +19,7 @@ import {
   recents,
   stars,
   sweepLocks,
+  uploadScans,
   versions as versionRows,
 } from "./models";
 import { filesResolvers } from "./resolvers";
@@ -41,6 +43,7 @@ export const filesModule = defineModule({
     nodesNamesNfc,
     blobsTextIndex,
     blobsAiIndex,
+    blobsScanIndexes,
   ],
   collections: {
     blobs,
@@ -50,6 +53,7 @@ export const filesModule = defineModule({
     stars,
     recents,
     sweepLocks,
+    uploadScans,
     versions: versionRows,
   },
   codes: [...files, ...versions],

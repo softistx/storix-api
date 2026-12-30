@@ -10,11 +10,13 @@ import {
   FILES_MAX_BYTES,
   FILES_SIZES,
   refusalReply,
+  type Scanning,
+  scanOption,
   workspacePrefix,
 } from "@/core/storage";
 import type { Context } from "@/http/context";
 import { dropClosed, dropLimit, linkNotFound } from "./links.errors";
-import { dropUploaded, dropUploadHooks } from "./links.upload";
+import { dropUploaded, dropUploadHooks, scannedDrop } from "./links.upload";
 import { LINK_GRANT_HEADER } from "./links.visitor.support";
 import { grantWorkspace, type LinkGate, mayReadByGrant } from "./services";
 
@@ -24,6 +26,7 @@ interface Options {
   bucket: MediaBucket | undefined;
   databaseOf: (workspaceId: string) => Promise<unknown>;
   gate: LinkGate;
+  scanning?: Scanning | undefined;
 }
 
 // What every answer of the mount says, besides `Cache-Control: no-store`: a
@@ -76,6 +79,12 @@ export function linkMediaRoutes(options: Options) {
     maxBytes: FILES_MAX_BYTES,
     cacheControl: "no-store",
     ...dropUploadHooks(options),
+    // A visitor has no account: nothing waits for a later scan.
+    ...scanOption<LinkMediaRequires & BaseContext>(options.scanning, {
+      onUnavailable: "refuse",
+      uploadOf: scannedDrop(options),
+      recorded: true,
+    }),
     authorizeRead: async (ctx, key) => {
       if (!options.bucket) return { code: "unavailable" };
       try {

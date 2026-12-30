@@ -30,7 +30,14 @@ export interface SharedFile {
 
 // Share links through the real app, on a real SeaweedFS and Redis: what a
 // member sets up and what a visitor, who has no account, asks.
-export function visitorWorld() {
+export function visitorWorld(
+  options: {
+    scanner?: NonNullable<
+      NonNullable<Parameters<typeof world>[0]>["media"]
+    >["scanner"];
+    scans?: NonNullable<Parameters<typeof world>[0]>["scans"];
+  } = {},
+) {
   let s3: TestS3;
   let redis: TestRedis;
   let client: RedisClient;
@@ -56,7 +63,9 @@ export function visitorWorld() {
     state.redis = redis;
     state.client = client;
     state.w = await world({
+      ...(options.scans && { scans: options.scans }),
       media: {
+        ...(options.scanner && { scanner: options.scanner }),
         bucket: openBucket({
           bucket: BUCKET,
           accessKeyId: s3.accessKeyId,

@@ -13,6 +13,8 @@ enum AuditActorType {
   LINK
   "A client app: the id and name of its binding to the workspace."
   CLIENT
+  "The app itself: the antivirus."
+  SYSTEM
 }
 
 type AuditActor {
@@ -42,7 +44,7 @@ type AuditEvent {
   id: ID!
   at: DateTime!
   actor: AuditActor!
-  "`<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, node.share, node.unshare, node.grant-change, file.add, file.update, file.focal, file.version-add, file.version-restore, file.version-delete, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, workspace.picture, quota.exceeded, link.create, link.update, link.reissue, link.revoke, client-app.create, client-app.update, client-app.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove."
+  "`<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, node.share, node.unshare, node.grant-change, file.add, file.update, file.focal, file.version-add, file.version-restore, file.version-delete, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, workspace.picture, quota.exceeded, link.create, link.update, link.reissue, link.revoke, client-app.create, client-app.update, client-app.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove, file.upload-infected, file.infected."
   action: String!
   target: AuditTarget!
   "A keyed hash of the client address; null when the request had none. Equal hashes are the same address."

@@ -11,6 +11,7 @@ mutation publicAddFile($key: String!, $name: String!, $parentId: ID) {
     size
     family
     status
+    scan
     hasPreviews
   }
 }

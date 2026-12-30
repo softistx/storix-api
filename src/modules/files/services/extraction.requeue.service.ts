@@ -1,6 +1,7 @@
 import { extractionJobId } from "@/queues/extraction";
 import type { FilesMongo } from "../models";
 import {
+  BLOCKED_SCANS,
   type ExtractionQueue,
   PDF_MIME_TYPE,
   TEXT_MIME_TYPES,
@@ -26,6 +27,7 @@ export async function queueUnreadTexts(
         // Matches a missing field too, and keeps the index bounds tight.
         textAt: null as never,
         refs: { $gt: 0 },
+        scan: { $nin: BLOCKED_SCANS },
         $or: [
           { mimeType: { $in: [...TEXT_MIME_TYPES, PDF_MIME_TYPE] } },
           { mimeType: { $regex: /^text\//, $nin: [...UNREAD_TEXT_TYPES] } },

@@ -1,5 +1,11 @@
 import { membersMongo } from "@/core/members";
-import type { DropEvent, Notify, ShareEvent, UsageEvent } from "@/core/notify";
+import type {
+  DropEvent,
+  InfectedEvent,
+  Notify,
+  ShareEvent,
+  UsageEvent,
+} from "@/core/notify";
 import { storageOf, workspacesMongo } from "@/core/workspaces";
 import { notificationsMongo } from "../models";
 import type { NoticeType } from "../notifications.catalogue";
@@ -64,6 +70,18 @@ export class Notifier implements Notify {
     return this.#guarded(async () => {
       const { workspaceId, workspace, node } = event;
       await this.#send([event.ownerId], "drop", node.id, {
+        workspaceId,
+        workspace,
+        nodeId: node.id,
+        node: node.name,
+      });
+    });
+  }
+
+  infected(event: InfectedEvent): Promise<void> {
+    return this.#guarded(async () => {
+      const { workspaceId, workspace, node } = event;
+      await this.#send([event.ownerId], "infected", node.id, {
         workspaceId,
         workspace,
         nodeId: node.id,

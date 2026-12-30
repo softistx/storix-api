@@ -24,4 +24,9 @@ export const storage = defineCodes("storage", [
   "range-not-satisfiable",
   // 400: the body ended short of its declared length, or was cut.
   "interrupted",
+  // 422: the upload holds a known threat; it was not kept.
+  "infected",
+  // 503: the virus scanner did not answer and the upload cannot wait
+  // (`extensions.retryAfter`).
+  "scan-unavailable",
 ]);

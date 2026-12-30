@@ -10,6 +10,7 @@ import { type extractionJob, parseExtractionJobId } from "@/queues/extraction";
 import type { FilesMongo } from "../models";
 import {
   type AiAnnounce,
+  isBlockedScan,
   MAX_TEXT_BYTES,
   type PdfText,
   textKindOf,
@@ -102,7 +103,8 @@ export function extractionHandler(
     const { workspaceId, key } = data;
     const mongo = await deps.mongoOf(workspaceId);
     const blob = await mongo.db.blobs.findFirst({ key });
-    if (!blob || !isMediaKey(key)) return;
+    // Nothing is read of a file that is not scanned yet, or is infected.
+    if (!blob || isBlockedScan(blob.scan) || !isMediaKey(key)) return;
     const done = await mongo.db.fileTexts.findFirst({ key });
     if (done && done.status !== "failed") {
       await mongo.db.blobs.raw.updateOne(

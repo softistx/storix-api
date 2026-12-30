@@ -10,6 +10,7 @@ import {
   FILES_MAX_BYTES,
   FILES_SIZES,
   refusalReply,
+  scanOption,
   workspacePrefix,
 } from "@/core/storage";
 import {
@@ -43,6 +44,24 @@ export function publicMediaRoutes(options: MediaOptions) {
     sizes: FILES_SIZES,
     maxBytes: FILES_MAX_BYTES,
     cacheControl: "no-store",
+    // A token is no account: nothing waits for a later scan.
+    ...scanOption<PublicRequest & BaseContext>(options.scanning, {
+      onUnavailable: "refuse",
+      uploadOf: async (ctx) => {
+        const found = await gate.grant(ctx as MediaContext, "UPLOAD");
+        return {
+          workspaceId: found.workspaceId,
+          database: found.database,
+          actor: {
+            type: "CLIENT",
+            id: found.bindingId,
+            label: found.subject,
+          },
+          target: { type: "FOLDER", id: found.folderId },
+        };
+      },
+      recorded: true,
+    }),
     authorizeRead: async (ctx, key) => {
       if (!options.bucket) return { code: "unavailable" };
       const found = await gate.held(ctx, async () =>
@@ -93,10 +112,10 @@ export function publicMediaRoutes(options: MediaOptions) {
       workspacePrefix(await prefixOf(ctx as unknown as MediaContext)),
     refusal,
     uploaded: async (uploaded, ctx) => {
-      const { key, contentType, size } = uploaded;
+      const { key, contentType, size, scan } = uploaded;
       const found = await gate.grant(ctx as unknown as MediaContext, "UPLOAD");
       await bindKey(found, key);
-      return { key, contentType, size };
+      return { key, contentType, size, ...(scan && { scan }) };
     },
   });
 }

@@ -23,6 +23,7 @@ query publicSearch(
         size
         family
         status
+        scan
         hasPreviews
       }
     }

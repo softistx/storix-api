@@ -1,6 +1,7 @@
 import { serverAi } from "../config/ai";
 import { bucket } from "../config/bucket";
 import { closeDatabases, core } from "../config/db";
+import { env } from "../config/env";
 import { appRedis, closeQueues } from "../config/redis";
 import { store } from "../config/tenancy";
 import { runStorageSweep } from "./storage-sweep.run";
@@ -29,6 +30,7 @@ try {
       appRedis?.queues.renditions,
       appRedis?.queues.extraction,
       serverAi() && appRedis?.queues.ai,
+      env.SCAN_HOST ? appRedis?.queues.scans : undefined,
     );
     console.log(summary);
     process.exitCode = exitCode;

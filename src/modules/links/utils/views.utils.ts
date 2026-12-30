@@ -1,4 +1,5 @@
 import { FILES_MAX_BYTES } from "@/core/storage";
+import type { FileScan } from "@/modules/files/public";
 import { fileView, type NodeDoc } from "@/modules/nodes/public";
 import type { LinkDoc } from "../models";
 import { statusOf } from "../rules";
@@ -30,7 +31,10 @@ export type ShareLinkView = ReturnType<typeof linkView>;
 
 // A node as a link's visitor sees it: its name, what it is and, for a file,
 // what /link-media serves. No owner, path, tag or team field.
-export const linkNodeView = (node: NodeDoc) => {
+export const linkNodeView = (
+  node: NodeDoc,
+  scans: ReadonlyMap<string, FileScan> = new Map(),
+) => {
   const file = node.type === "FILE" ? fileView(node) : null;
   return {
     id: node.id,
@@ -42,6 +46,7 @@ export const linkNodeView = (node: NodeDoc) => {
     cropsKey: file?.cropsKey ?? null,
     status: file?.status ?? null,
     cropsStatus: file?.cropsStatus ?? null,
+    scan: (node.blobKey && scans.get(node.blobKey)) || null,
     updatedAt: node.updatedAt,
   };
 };

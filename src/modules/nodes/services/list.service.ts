@@ -30,6 +30,10 @@ export async function listNodes(mongo: NodesMongo, input: ListInput) {
       { parentId: parent._id, trashedAt: null },
       ...narrowed.clauses,
       ...(input.foldersOnly ? [{ type: "FOLDER" }] : []),
+      // A folder has no blob key, so it stays.
+      ...(input.without?.length
+        ? [{ blobKey: { $nin: [...input.without] } }]
+        : []),
     ],
     order,
     scope,
@@ -48,10 +52,17 @@ export async function listChildren(
     scope: string;
     first: number;
     after?: string | null | undefined;
+    // Blob keys whose files are left out.
+    without?: readonly string[] | undefined;
   },
 ) {
   return pageNodes((query) => mongo.db.nodes.findMany(query), {
-    base: [{ parentId: input.parent, trashedAt: null }],
+    base: [
+      { parentId: input.parent, trashedAt: null },
+      ...(input.without?.length
+        ? [{ blobKey: { $nin: [...input.without] } }]
+        : []),
+    ],
     order: orderOf("NAME", 1),
     scope: input.scope,
     first: input.first,

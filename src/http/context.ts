@@ -20,7 +20,11 @@ import type { PlatformOperators } from "../core/platform";
 import type { Translations } from "../core/translations/translations.load";
 import { i18n } from "../i18n";
 import type { TokenStore } from "../modules/client-apps/public";
-import type { ExtractionQueue, RenditionsQueue } from "../modules/files/public";
+import type {
+  ExtractionQueue,
+  RenditionsQueue,
+  ScansQueue,
+} from "../modules/files/public";
 import type { LinkGate } from "../modules/links/public";
 import type { NoticeCentre } from "../modules/notifications/public";
 import type { TeamsWiring } from "../modules/teams/public";
@@ -129,6 +133,8 @@ export interface Extras {
   renditions: RenditionsQueue | undefined;
   // The same for the text of each readable file.
   extraction: ExtractionQueue | undefined;
+  // The `scans` queue (`undefined` without a scanner or Redis).
+  scans: ScansQueue | undefined;
   // The AI provider (`undefined` when none is configured).
   ai: AiInfo | undefined;
   // What the app hands down to the kernel (src/config/wiring.ts): who is told

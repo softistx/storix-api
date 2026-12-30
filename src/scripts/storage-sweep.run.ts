@@ -3,6 +3,7 @@ import {
   type AiQueue,
   type ExtractionQueue,
   type RenditionsQueue,
+  type ScansQueue,
   type SweepBucket,
   sweepAll,
 } from "../modules/files/public";
@@ -24,11 +25,14 @@ export async function runStorageSweep(
   extraction?: ExtractionQueue,
   // Given with a provider configured.
   ai?: AiQueue,
+  // Given with a scanner configured.
+  scans?: ScansQueue,
 ): Promise<{ summary: string; exitCode: 0 | 1 | 2 }> {
   const { done, failed } = await sweepAll(core, databaseOf, bucket, {
     ...(renditions && { renditions }),
     ...(extraction && { extraction }),
     ...(ai && { ai: { queue: ai, settingsOf: (id) => settingsOf(core, id) } }),
+    ...(scans && { scans }),
   });
   const logos = await sweepLogos(core, bucket, () => new Date());
   for (const f of failed) {

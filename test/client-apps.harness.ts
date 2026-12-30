@@ -42,6 +42,8 @@ export function clientsWorld(
   options: {
     limits?: Limits;
     tokens?: NonNullable<Parameters<typeof filesWorld>[0]>["tokens"];
+    scanner?: NonNullable<Parameters<typeof filesWorld>[0]>["scanner"];
+    scans?: NonNullable<Parameters<typeof filesWorld>[0]>["scans"];
   } = {},
 ) {
   const provider = {} as { current: Clavix };

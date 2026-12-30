@@ -154,7 +154,7 @@ async function record(
       return { node, appended: number };
     }
   }
-  await recordBlob(tx, input.key, object, 2);
+  await recordBlob(tx, input.key, object, 2, accountOf(input.accountId));
   await addUsage(core.withSession(tx.session), input.workspaceId, {
     bytes: object.size,
     files: 1,

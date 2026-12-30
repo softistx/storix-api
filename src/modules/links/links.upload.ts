@@ -88,11 +88,38 @@ export const dropUploadHooks = (options: Options) => ({
     }),
 });
 
+// Whose upload a scan's verdict is about: the drop link's.
+export const scannedDrop = (options: Options) => async (ctx: UploadContext) => {
+  const { link, workspaceId, database } = await dropGrant(
+    {
+      core: ctx.tenancy.core,
+      databaseOf: options.databaseOf,
+      gate: options.gate,
+    },
+    ctx.request.headers.get(LINK_GRANT_HEADER),
+  );
+  return {
+    workspaceId,
+    database,
+    actor: {
+      type: "LINK" as const,
+      id: link.id,
+      label: link.label ?? "link",
+    },
+    target: { type: "FOLDER", id: String(link.nodeId) },
+  };
+};
+
 // Ties the stored object to the grant that sent it: no other may register it.
 export const dropUploaded =
   (options: Options) =>
   async (
-    uploaded: { key: string; contentType: string; size: number },
+    uploaded: {
+      key: string;
+      contentType: string;
+      size: number;
+      scan?: string;
+    },
     ctx: unknown,
   ) => {
     const { request, tenancy } = ctx as UploadContext;
@@ -109,6 +136,6 @@ export const dropUploaded =
       held.grantHash,
       held.record.until - Date.now(),
     );
-    const { key, contentType, size } = uploaded;
-    return { key, contentType, size };
+    const { key, contentType, size, scan } = uploaded;
+    return { key, contentType, size, ...(scan && { scan }) };
   };

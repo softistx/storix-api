@@ -18,6 +18,7 @@ import {
   linkGate as serverLinkGate,
   tokenStore as serverTokenStore,
 } from "./config/redis";
+import { scanningOf, serverScanner } from "./config/scan";
 import {
   bucket as serverBucket,
   uploadLimit as serverUploadLimit,
@@ -40,6 +41,7 @@ import { accountPictureRoute } from "./core/pictures";
 import type { PlatformOperators } from "./core/platform";
 import {
   type FileReader,
+  type Scanning,
   storageRoutes,
   type UploadLimit,
 } from "./core/storage";
@@ -55,6 +57,7 @@ import {
   type ExtractionQueue,
   fileReader,
   type RenditionsQueue,
+  type ScansQueue,
 } from "./modules/files/public";
 import { type LinkGate, linkMediaRoutes } from "./modules/links/public";
 import { Notifier } from "./modules/notifications/public";
@@ -89,12 +92,16 @@ export function createApp(
       bucket: MediaBucket | undefined;
       limit?: UploadLimit;
       fileReader?: FileReader;
+      // Scans every upload (without `media`: the server's scanner).
+      scanner?: Scanning["scanner"] | undefined;
     };
     // The `renditions` queue `addFile` adds to (`undefined`: a file has no
     // previews and is `READY` at once); specs inject one over their own Redis.
     renditions?: RenditionsQueue | undefined;
     // The `extraction` queue (`undefined`: no text is read from a file).
     extraction?: ExtractionQueue | undefined;
+    // The `scans` queue of the files stored before their verdict.
+    scans?: ScansQueue | undefined;
     // The AI provider a workspace may turn on (`undefined`: no AI).
     ai?: AiInfo | undefined;
     // What the app hands down to the kernel (src/config/wiring.ts): the member
@@ -132,6 +139,10 @@ export function createApp(
   const extraction =
     "extraction" in options ? options.extraction : appRedis?.queues.extraction;
   const ai = "ai" in options ? options.ai : serverAi();
+  const scanner = options.media ? options.media.scanner : serverScanner();
+  const scans =
+    "scans" in options ? options.scans : scanner && appRedis?.queues.scans;
+  const scanning = scanningOf(scanner, options.audit ?? serverAuditor);
   const identity = options.identity ?? serverIdentity;
   const pictures = options.pictures ?? serverPictures;
   const notices = noticesOf(identity, options);
@@ -169,6 +180,7 @@ export function createApp(
             media: bucket,
             renditions,
             extraction,
+            scans,
             ai,
             members,
             teams: options.teams ?? serverTeams,
@@ -196,6 +208,7 @@ export function createApp(
           bucket,
           limit: uploadLimit,
           fileReader: options.media?.fileReader ?? fileReader,
+          scanning,
         }),
       )
       // The same files, read by a share link's grant and nothing else.
@@ -204,11 +217,12 @@ export function createApp(
           bucket,
           databaseOf: members.databaseOf,
           gate: links,
+          scanning,
         }),
       )
       // The surface a consumer's page calls with a scoped token.
       .plugin(publicGraphqlRoute(publicOptions))
-      .plugin(publicMediaRoutes({ ...publicOptions, uploadLimit }))
+      .plugin(publicMediaRoutes({ ...publicOptions, uploadLimit, scanning }))
       .onStop(async () => {
         await closeDatabases();
         await closeQueues();

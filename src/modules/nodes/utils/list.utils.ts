@@ -27,6 +27,8 @@ export interface ListInput {
   first: number;
   after?: string | null | undefined;
   foldersOnly?: boolean | undefined;
+  // Blob keys whose files the reader does not see.
+  without?: readonly string[] | undefined;
 }
 
 // What a listing is ordered by, folders first whatever the direction, then the

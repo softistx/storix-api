@@ -11,6 +11,7 @@ export const catalogue = defineNotices({
     "role-changed": { defaults: { mail: true } },
     quota: { defaults: { mail: true } },
     drop: { defaults: { mail: true } },
+    infected: { defaults: { mail: true } },
   },
 });
 

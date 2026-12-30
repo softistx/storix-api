@@ -90,6 +90,21 @@ describe("the notifier", () => {
     expect(n.sent[0]?.subject).toBe("en:notifications.mail.drop.subject");
   });
 
+  test("an infected file is told to its owner, by mail too", async () => {
+    const a = await roleArea();
+    const guest = await a.w.join(a.workspace, "MEMBER");
+    const n = notifierOf(a);
+    await n.notifier.infected({
+      workspaceId: a.workspace.id,
+      workspace: "Acme",
+      ownerId: guest.user.principal.accountId,
+      node: { id: a.folder.id, name: "Shared" },
+    });
+    const inbox = await inboxOf(guest.user.principal.accountId);
+    expect(inbox.map((x) => x.type)).toEqual(["infected"]);
+    expect(n.sent[0]?.subject).toBe("en:notifications.mail.infected.subject");
+  });
+
   test("nobody is told of what they did themself", async () => {
     const a = await roleArea();
     const me = await a.w.join(a.workspace, "MEMBER");

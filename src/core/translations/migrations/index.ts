@@ -30,6 +30,7 @@ import { usagesErrorTexts } from "./2027-01-05-usages-errors.migration";
 import { aiErrorTexts } from "./2027-01-06-ai-errors.migration";
 import { platformTexts } from "./2027-01-08-platform.migration";
 import { workspacesIconTexts } from "./2027-01-09-workspaces-icon.migration";
+import { scanTexts } from "./2027-01-10-scan.migration";
 
 // The core database's migrations, in order. The list only grows at its end; an
 // id is permanent. `db:migrate` applies them (src/scripts/db-migrate.ts).
@@ -66,4 +67,5 @@ export const translationMigrations = [
   aiErrorTexts,
   platformTexts,
   workspacesIconTexts,
+  scanTexts,
 ];
