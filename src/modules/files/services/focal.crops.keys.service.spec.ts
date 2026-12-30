@@ -5,16 +5,9 @@ import { COPY } from "../../../../test/files.harness";
 import { ROOTS } from "../../../../test/nodes.harness";
 import { ADD_VERSION } from "../../../../test/shares.harness";
 import { cropsKeyOf } from "../rules";
-import {
-  databaseOf,
-  drain,
-  files,
-  jobs,
-  keysOf,
-  move,
-  run,
-  twoOwners,
-} from "./focal.crops.service.harness";
+import { cropsWorld, keysOf, move } from "./focal.crops.service.harness";
+
+const { databaseOf, drain, files, jobs, run, twoOwners } = cropsWorld();
 
 describe("the crops key follows the settled crops", () => {
   test("a copy made after a move serves the original's crops key", async () => {
