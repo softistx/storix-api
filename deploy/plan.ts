@@ -115,8 +115,8 @@ export function deploySteps(input: {
     {
       name: "network",
       detail:
-        "the external docker networks `proxy` and `bumail-internal` exist",
-      command: "docker network inspect proxy bumail-internal",
+        "the external docker networks `proxy`, `bumail-internal` and `scan-internal` exist",
+      command: "docker network inspect proxy bumail-internal scan-internal",
     },
   ];
   if (options.noPull) {

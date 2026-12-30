@@ -49,15 +49,16 @@ describe("docker-compose.yaml", () => {
       expect(service.ports, `${name} publishes a port`).toBeUndefined();
   });
 
-  test("the data services are on the stack network only; only api and ui join the external proxy network, only api, worker and backup bumail's", () => {
+  test("the data services are on the stack network only; only api and ui join the external proxy network, only api, worker and backup bumail's, only api and worker the antivirus's", () => {
     expect(compose.networks["proxy"]?.external).toBe(true);
     expect(compose.networks["bumail-internal"]?.external).toBe(true);
+    expect(compose.networks["scan-internal"]?.external).toBe(true);
     expect(compose.networks["internal"]?.external).toBeUndefined();
     const extra: Record<string, string[]> = {
-      api: ["bumail-internal", "proxy"],
+      api: ["bumail-internal", "proxy", "scan-internal"],
       backup: ["bumail-internal"],
       ui: ["proxy"],
-      worker: ["bumail-internal"],
+      worker: ["bumail-internal", "scan-internal"],
     };
     for (const [name, service] of Object.entries(compose.services)) {
       const expected = ["internal", ...(extra[name] ?? [])].sort();

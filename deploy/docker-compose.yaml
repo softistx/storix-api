@@ -81,6 +81,10 @@ networks:
   # only, `api`, `worker` and `backup` (the services that send mail) join it.
   bumail-internal:
     external: true
+  # The network of the host's ClamAV daemon (clamav:3310): `api` and `worker`
+  # only. The stack runs no antivirus of its own.
+  scan-internal:
+    external: true
 
 volumes:
   mongo-data:
@@ -156,6 +160,9 @@ x-api-env: &api-env
   AI_MODEL: ${AI_MODEL:-}
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
   ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
+  # The antivirus (clamd) on the shared `scan-internal` network. `api` and
+  # `worker` talk to it; `jobs` only queues the rescans.
+  SCAN_HOST: clamav
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@${STACK_PREFIX:+${STACK_PREFIX}-}storix-redis:6379
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
   API_PROXY_SECRET: ${API_PROXY_SECRET:?}
@@ -507,6 +514,7 @@ services:
       - internal
       - proxy
       - bumail-internal
+      - scan-internal
     secrets:
       - mail_api_key
       - vapid_keys
@@ -569,6 +577,7 @@ services:
     networks:
       - internal
       - bumail-internal
+      - scan-internal
     secrets:
       - mail_api_key
       - vapid_keys
