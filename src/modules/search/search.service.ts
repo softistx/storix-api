@@ -59,6 +59,7 @@ async function inputOf(
     ownership: request.ownership,
     modifiedFrom: request.modifiedFrom,
     modifiedTo: request.modifiedTo,
+    without: request.without,
   };
 }
 

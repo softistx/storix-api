@@ -117,7 +117,7 @@ async function appendVersion(tx: FilesMongo, file: NodeDoc, input: Pushed) {
   });
   const number = (last?.number ?? 0) + 1;
   if (input.fresh) {
-    await recordBlob(tx, input.blob.key, input.blob, 2);
+    await recordBlob(tx, input.blob.key, input.blob, 2, input.accountId);
   } else {
     await tx.db.blobs.updateMany(
       { key: input.blob.key },

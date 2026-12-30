@@ -3,7 +3,13 @@ import { catalogue, noticeTypes } from "./notifications.catalogue";
 
 describe("the notice catalogue", () => {
   test("holds the four events, each mailed by default", () => {
-    expect(noticeTypes).toEqual(["share", "role-changed", "quota", "drop"]);
+    expect(noticeTypes).toEqual([
+      "share",
+      "role-changed",
+      "quota",
+      "drop",
+      "infected",
+    ]);
     for (const type of noticeTypes) {
       expect(catalogue.types[type].defaults?.mail).toBe(true);
     }

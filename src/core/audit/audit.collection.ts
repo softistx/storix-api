@@ -3,7 +3,8 @@ import { z } from "zod";
 
 // Who did it. `MEMBER` is a signed-in account; `API_KEY`, `TOKEN` and `LINK`
 // are the callers of the files epics, `CLIENT` a client app (`API_KEY` is never
-// written). `label` is the
+// written), and
+// `SYSTEM` is the app acting on its own (the antivirus). `label` is the
 // name the actor had at the time, so the log reads after the account is gone.
 export const auditActorTypes = [
   "MEMBER",
@@ -11,6 +12,7 @@ export const auditActorTypes = [
   "TOKEN",
   "LINK",
   "CLIENT",
+  "SYSTEM",
 ] as const;
 
 // What `meta` may hold: short scalars, never a structure that could carry a

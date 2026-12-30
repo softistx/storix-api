@@ -1,5 +1,6 @@
 import { tryObjectId } from "@softistx/mongo";
 import { rateLimited } from "@/i18n/fail";
+import { blockedKeys, filesMongo, scansOf } from "@/modules/files/public";
 import { listChildren, nodesMongo } from "@/modules/nodes/public";
 import { linkLocked, linkNotFound, wrongPassword } from "../links.errors";
 import { exhausted, grantEnd, grantTtl } from "../rules";
@@ -52,7 +53,15 @@ export async function publicLink(deps: VisitDeps, visitor: Visitor) {
   return {
     passwordRequired,
     retryAfter: locked > 0 ? locked : null,
-    node: open ? linkNodeView(visit.node) : null,
+    node: open
+      ? linkNodeView(
+          visit.node,
+          await scansOf(
+            filesMongo(visit.database),
+            visit.node.blobKey ? [visit.node.blobKey] : [],
+          ),
+        )
+      : null,
     mode: visit.link.mode,
     // What a form needs, to the holder of this link's grant alone.
     drop:
@@ -134,15 +143,21 @@ export async function browseLink(
     parent = inside;
   }
   if (parent.type !== "FOLDER") throw linkNotFound();
+  const files = filesMongo(held.database);
   const page = await listChildren(nodes, {
+    without: await blockedKeys(files),
     parent: parent._id,
     scope: `link:${held.link.id}:${parent.id}`,
     first: input.first,
     after: input.after,
   });
   await markUsed(held);
+  const scans = await scansOf(
+    files,
+    page.items.flatMap((node) => node.blobKey ?? []),
+  );
   return {
-    nodes: page.items.map(linkNodeView),
+    nodes: page.items.map((node) => linkNodeView(node, scans)),
     pageInfo: {
       startCursor: null,
       endCursor: page.endCursor,

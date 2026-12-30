@@ -60,6 +60,13 @@ export function filesWorld(
     renditions?: true | RenditionsQueue;
     // A fake `extraction` queue: nothing runs it, the spec reads its jobs.
     extraction?: ExtractionQueue;
+    // The virus scanner and the `scans` queue; nothing is scanned without one.
+    scanner?: NonNullable<Parameters<typeof world>[0]>["media"] extends
+      | { scanner?: infer S }
+      | undefined
+      ? S
+      : never;
+    scans?: NonNullable<Parameters<typeof world>[0]>["scans"];
     client?: NonNullable<Parameters<typeof world>[0]>["client"];
     ai?: NonNullable<Parameters<typeof world>[0]>["ai"];
     limits?: NonNullable<Parameters<typeof world>[0]>["limits"];
@@ -102,7 +109,9 @@ export function filesWorld(
       }),
       ...(options.extraction && { extraction: options.extraction }),
       ...(options.ai && { ai: options.ai }),
+      ...(options.scans && { scans: options.scans }),
       media: {
+        ...(options.scanner && { scanner: options.scanner }),
         bucket: ctx.bucket,
         limit: createUploadLimit(ctx.client, {
           limit: 1000,

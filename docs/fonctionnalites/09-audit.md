@@ -15,6 +15,9 @@ partages, liens, applications, suppressions, etc.
 
 - Le journal ne se modifie pas. Les entrées sont gardées 1 an.
 - L'auteur peut être un membre, une application, un jeton ou un visiteur venu
+- L'[antivirus](03-fichiers.md#antivirus) y note chaque envoi refusé et chaque
+  fichier trouvé infecté, avec le nom de la menace. L'auteur est alors la
+  plateforme.
   par un lien.
 - La [photo](01-comptes.md) d'un auteur membre est la sienne aujourd'hui ; un
   ancien membre n'a que ses initiales.

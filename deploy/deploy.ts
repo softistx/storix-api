@@ -168,6 +168,13 @@ if (bumailNetwork.exitCode !== 0)
   fail(
     "the external docker network `bumail-internal` does not exist (bumail's stack creates it)",
   );
+const scanNetwork = await $`docker network inspect scan-internal`
+  .quiet()
+  .nothrow();
+if (scanNetwork.exitCode !== 0)
+  fail(
+    "the external docker network `scan-internal` does not exist (the host's antivirus stack creates it)",
+  );
 
 if (pushEnv(stack.values, DEPLOY_DIR, secretStat)["VAPID_KEYS_FILE"])
   step("push", `off: ${stack.values["VAPID_KEYS_FILE"]} is not on the host`);

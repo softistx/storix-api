@@ -4,6 +4,7 @@ import {
   listed,
   type NodeArgs,
   pathWithin,
+  scansFor,
   searched,
 } from "./services/browse.service";
 import type { Grant } from "./services/grant.service";
@@ -44,8 +45,10 @@ export const publicResolvers = {
     ) => {
       const grant = await ctx.grant("READ", args.folderId);
       const page = await listed(grant, args);
+      const views = page.items.map(nodeView);
+      const scans = await scansFor(grant, views);
       return connection(
-        page.items.map((node) => shown(nodeView(node), grant.folderId)),
+        views.map((node) => shown(node, grant.folderId, scans)),
         page.endCursor,
       );
     },
@@ -56,8 +59,10 @@ export const publicResolvers = {
     ) => {
       const grant = await ctx.grant("READ", args.folderId);
       const page = await listed(grant, args, true);
+      const views = page.items.map(nodeView);
+      const scans = await scansFor(grant, views);
       return connection(
-        page.items.map((node) => shown(nodeView(node), grant.folderId)),
+        views.map((node) => shown(node, grant.folderId, scans)),
         page.endCursor,
       );
     },
@@ -68,7 +73,8 @@ export const publicResolvers = {
     ) => {
       const grant = await ctx.grant("READ", args.nodeId);
       const path = await pathWithin(grant);
-      return path.map((node) => shown(node, grant.folderId));
+      const scans = await scansFor(grant, path);
+      return path.map((node) => shown(node, grant.folderId, scans));
     },
     publicSearch: async (
       _: unknown,
@@ -82,8 +88,12 @@ export const publicResolvers = {
     ) => {
       const grant = await ctx.grant("READ", args.folderId);
       const found = await searched(grant, args);
+      const scans = await scansFor(
+        grant,
+        found.hits.map((hit) => hit.node),
+      );
       return connection(
-        found.hits.map((hit) => shown(hit.node, grant.folderId)),
+        found.hits.map((hit) => shown(hit.node, grant.folderId, scans)),
         found.pageInfo.hasNextPage ? found.pageInfo.endCursor : null,
       );
     },
@@ -106,7 +116,7 @@ export const publicResolvers = {
     ) => {
       const grant = await ctx.grant("UPLOAD", args.parentId);
       const node = await addUploaded(ctx.write, grant, args);
-      return shown(node, grant.folderId);
+      return shown(node, grant.folderId, await scansFor(grant, [node]));
     },
     publicCreateFolder: async (
       _: unknown,

@@ -7,6 +7,7 @@ import { mediaKinds } from "./storage.kinds";
 import type { UploadLimit } from "./storage.limit";
 import { logoReadPrefix } from "./storage.logos";
 import { refusalReply } from "./storage.refusal";
+import type { Scanning } from "./storage.scan";
 
 // `/media`: `PUT /media/<kind>`, `GET /media/<kind>/<key>[/<size>]`. Mount it
 // after the middlewares that add the viewer and the guard (src/app.ts), so a
@@ -17,11 +18,13 @@ export function storageRoutes(options: {
   bucket: MediaBucket | undefined;
   limit: UploadLimit;
   fileReader: FileReader;
+  scanning?: Scanning | undefined;
 }) {
   const kinds = mediaKinds({
     limit: options.limit,
     fileReader: options.fileReader,
     available: options.bucket !== undefined,
+    scanning: options.scanning,
   });
   return mediaRoutes<MediaRequires>(kinds, {
     // Never reached without a bucket: the kinds refuse first.

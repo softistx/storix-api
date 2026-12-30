@@ -32,6 +32,15 @@ export interface DropEvent {
   node: { id: string; name: string };
 }
 
+// A stored file found to hold a known threat (the antivirus, `scans` worker):
+// told to the owner of a node that holds it. Never the threat's name.
+export interface InfectedEvent {
+  workspaceId: string;
+  workspace: string;
+  ownerId: string;
+  node: { id: string; name: string };
+}
+
 // Every method answers once the notifications are recorded and the mails are
 // queued; none ever throws: an event that cannot be notified is logged, and the
 // request that caused it stands.
@@ -40,4 +49,5 @@ export interface Notify {
   roleChanged(event: ShareEvent): Promise<void>;
   usage(event: UsageEvent): Promise<void>;
   dropped(event: DropEvent): Promise<void>;
+  infected(event: InfectedEvent): Promise<void>;
 }

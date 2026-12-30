@@ -5,3 +5,4 @@ export { extraction } from "./extraction";
 export { mails } from "./mails";
 export { notifyDeliver, notifyMail, notifyPush } from "./notify";
 export { renditions } from "./renditions";
+export { scans } from "./scan";

@@ -7,6 +7,6 @@ import { storage as codes } from "./storage.errors";
 // which keys a caller may read (storage.keys.ts).
 export const storageModule = defineModule({
   name: "storage",
-  dependsOn: ["workspaces", "members"],
+  dependsOn: ["workspaces", "members", "audit"],
   codes,
 });

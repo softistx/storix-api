@@ -219,6 +219,13 @@ export const env = defineEnv({
   S3_BUCKET: unsetIfEmpty,
   S3_ACCESS_KEY: unsetIfEmpty,
   S3_SECRET_KEY: unsetIfEmpty,
+  // SCAN_HOST: the ClamAV daemon every upload is scanned with
+  // (docs/deployment.md, Antivirus). Unset: nothing is scanned.
+  SCAN_HOST: unsetIfEmpty,
+  SCAN_PORT: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().min(1).max(65_535).default(3310),
+  ),
   // An empty PORT= is unset, not port 0.
   PORT: z.preprocess(
     (value) => (value === "" ? undefined : value),

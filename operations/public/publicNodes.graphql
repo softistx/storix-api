@@ -18,6 +18,7 @@ query publicNodes(
         size
         family
         status
+        scan
         hasPreviews
       }
     }

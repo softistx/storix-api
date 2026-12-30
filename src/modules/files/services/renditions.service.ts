@@ -221,6 +221,13 @@ export function renditionsHandler(
     const { workspaceId, key, crops } = data;
     const scope = crops === true ? "crops" : "file";
     const mongo = await deps.mongoOf(workspaceId);
+    const blob = await mongo.db.blobs.findFirst({ key });
+    // Not scanned yet: the scan worker queues this job again once it is.
+    if (blob?.scan === "PENDING") return;
+    if (blob?.scan === "INFECTED") {
+      await setStatus(mongo, key, "FAILED", { scope });
+      return;
+    }
     const node = await mongo.db.nodes.findFirst({ blobKey: key });
     const kind = node?.mimeType ? renditionKindOf(node.mimeType) : null;
     // Deleted since, or a type with no previews: nothing to make.

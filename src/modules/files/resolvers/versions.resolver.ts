@@ -7,6 +7,7 @@ import { filesMongo } from "../models";
 import {
   addVersion,
   deleteVersion,
+  enqueueScan,
   recordRecent,
   restoreVersion,
 } from "../services";
@@ -55,6 +56,7 @@ export const versionMutations: Pick<
         note: note?.trim() || null,
       },
     );
+    await enqueueScan(mongo, ctx.scans, scope.tenant.id, key);
     await recordVersion(
       doneBy(ctx, scope.tenant.id, principal),
       "file.version-add",

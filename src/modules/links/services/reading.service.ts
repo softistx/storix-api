@@ -1,4 +1,5 @@
 import { toObjectId } from "@softistx/mongo";
+import { filesMongo, mayOpenBlob } from "@/modules/files/public";
 import { nodesMongo } from "@/modules/nodes/public";
 import { linksMongo } from "../models";
 import { exhausted } from "../rules";
@@ -58,6 +59,9 @@ export async function mayReadByGrant(
     ],
   });
   if (!file) return false;
+  // A visitor reads neither a pending nor an infected file, nor its sizes.
+  const files = filesMongo(held.database);
+  if (!(await mayOpenBlob(files, file.blobKey as string, null))) return false;
   // The crops' own object is only ever a source of sizes.
   if (!read.sized && file.blobKey !== read.key) return false;
   const mark = hashToken(`${held.grantHash}:${file.blobKey}`);

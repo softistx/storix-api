@@ -296,6 +296,8 @@ type PublicFile implements PublicNode {
   mimeType: String!
   name: String!
   parentId: ID
+  """What the antivirus said of the file: null for a file never scanned."""
+  scan: PublicFileScan
   size: Float!
   status: PublicFileStatus!
   updatedAt: DateTime!
@@ -312,6 +314,13 @@ enum PublicFileFamily {
   PRESENTATION
   SPREADSHEET
   VIDEO
+}
+
+enum PublicFileScan {
+  CLEAN
+  INFECTED
+  PENDING
+  UNSCANNABLE
 }
 
 enum PublicFileStatus {

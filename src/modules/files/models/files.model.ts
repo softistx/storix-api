@@ -1,5 +1,6 @@
 import { defineCollection, id, objectId } from "@softistx/mongo";
 import { z } from "zod";
+import { FILE_SCANS } from "../rules/scan.rules";
 
 // One stored object of the `files` kind, recorded once (plan §3.3). `key` is
 // the media key (`workspaces/<id>/files/<key>` in the bucket); `size` and
@@ -26,6 +27,11 @@ export const blobs = defineCollection({
     // When the AI job had its say on the blob (analysed, or nothing to send);
     // missing until then, which is what the AI backfill looks for.
     aiAt: z.date().optional(),
+    // What the virus scan said; missing for a blob it never saw.
+    scan: z.enum(FILE_SCANS).optional(),
+    // The account that uploaded the object, when an account did: the only one
+    // that opens it while the scan is `PENDING`.
+    uploadedBy: z.string().min(1).optional(),
   }),
   timestamps: true,
   indexes: [
@@ -35,6 +41,32 @@ export const blobs = defineCollection({
     { key: { refs: 1, releasedAt: 1 }, name: "blobs_released" },
     { key: { textAt: 1, _id: 1 }, name: "blobs_text" },
     { key: { aiAt: 1, _id: 1 }, name: "blobs_ai" },
+    {
+      key: { scan: 1, _id: 1 },
+      partialFilterExpression: { scan: { $exists: true } },
+      name: "blobs_scan",
+    },
+  ],
+});
+
+// What the scan said of an upload not recorded yet, until the blob takes it
+// (`recordBlob`, which deletes the row). A row never recorded expires long
+// after the sweep has removed its object.
+export const uploadScans = defineCollection({
+  name: "uploadScans",
+  schema: z.object({
+    _id: id(),
+    key: z.string().min(1),
+    scan: z.enum(FILE_SCANS),
+  }),
+  timestamps: true,
+  indexes: [
+    { key: { key: 1 }, unique: true, name: "uploadScans_key_unique" },
+    {
+      key: { createdAt: 1 },
+      expireAfterSeconds: 30 * 24 * 60 * 60,
+      name: "uploadScans_expiry",
+    },
   ],
 });
 

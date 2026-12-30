@@ -5,6 +5,7 @@ export const publicTypeDefs = `
   enum PublicMode { READ UPLOAD }
   enum PublicFileFamily { ARCHIVE AUDIO CODE DOCUMENT IMAGE OTHER PDF PRESENTATION SPREADSHEET VIDEO }
   enum PublicFileStatus { PROCESSING READY FAILED }
+  enum PublicFileScan { CLEAN PENDING UNSCANNABLE INFECTED }
   enum PublicSortBy { NAME DATE SIZE KIND }
   enum PublicSortDirection { ASC DESC }
 
@@ -42,6 +43,8 @@ export const publicTypeDefs = `
     size: Float!
     family: PublicFileFamily!
     status: PublicFileStatus!
+    "What the antivirus said of the file: null for a file never scanned."
+    scan: PublicFileScan
     "Whether /public/media/files/<key>/<size> has something to show."
     hasPreviews: Boolean!
   }

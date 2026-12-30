@@ -29,6 +29,8 @@ export interface SearchInput {
   ownership: "MINE" | "SHARED" | null;
   modifiedFrom: Date | null;
   modifiedTo: Date | null;
+  // Blob keys whose files the reader does not see.
+  without?: readonly string[] | undefined;
 }
 
 // Where a page ends, and where the next one starts after.
@@ -75,6 +77,9 @@ export function matchOf(
   if (input.tags.length > 0) all.push({ tags: { $all: input.tags } });
   if (input.modifiedFrom) all.push({ updatedAt: { $gte: input.modifiedFrom } });
   if (input.modifiedTo) all.push({ updatedAt: { $lt: input.modifiedTo } });
+  if (input.without?.length) {
+    all.push({ blobKey: { $nin: [...input.without] } });
+  }
   return { $and: all };
 }
 

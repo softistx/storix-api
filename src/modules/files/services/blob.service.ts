@@ -7,22 +7,33 @@ export class KeyRecorded extends Error {}
 
 // Records an uploaded object as a blob held `refs` times: 2 for a file or a
 // version recorded with its node (the node and the version row each hold it).
-// `KeyRecorded` when a blob already holds the key.
+// `KeyRecorded` when a blob already holds the key. The blob takes what the
+// scan said of the upload, and `uploadedBy`, the account that uploaded it.
 export async function recordBlob(
   tx: FilesMongo,
   key: string,
   object: { size: number; mimeType: string },
   refs = 2,
+  uploadedBy?: string,
 ) {
   if (await tx.db.blobs.findFirst({ $or: [{ key }, { crops: key }] }))
     throw new KeyRecorded();
+  const seen = await tx.db.uploadScans.findFirst({ key });
   try {
-    await tx.db.blobs.create({ key, ...object, refs });
+    await tx.db.blobs.create({
+      key,
+      size: object.size,
+      mimeType: object.mimeType,
+      refs,
+      ...(seen && { scan: seen.scan }),
+      ...(uploadedBy !== undefined && { uploadedBy }),
+    });
   } catch (error) {
     // Two recorders of one key at once: the unique index settles it.
     if (error instanceof ConflictError) throw new KeyRecorded();
     throw error;
   }
+  if (seen) await tx.db.uploadScans.deleteMany({ key });
 }
 
 // Lets go of `count` holds on a blob; the blob a last hold leaves is released

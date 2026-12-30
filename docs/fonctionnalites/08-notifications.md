@@ -11,6 +11,7 @@ poussée et par e-mail, en français ou en anglais.
 | Un changement de rôle | le membre concerné |
 | Des fichiers reçus par un lien de dépôt | le créateur du lien |
 | Le quota à 85 % et 95 % | propriétaires et administrateurs |
+| Un fichier où une menace connue est trouvée après son envoi | son propriétaire |
 
 ## Les règles
 

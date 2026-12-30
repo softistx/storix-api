@@ -4,6 +4,7 @@ import {
   type MediaUploadIntent,
 } from "@softistx/alxia-media";
 import { withImageRendition } from "@softistx/alxia-media/image";
+import { memberActor } from "@/core/audit";
 import { hasRoom, workspacesMongo } from "@/core/workspaces";
 import {
   accessOf,
@@ -16,6 +17,7 @@ import type { MediaRequires } from "./storage.context";
 import type { FileReader } from "./storage.keys";
 import type { UploadLimit } from "./storage.limit";
 import { authorizeLogoRead, authorizeLogoWrite } from "./storage.logos";
+import { type Scanning, scanOption } from "./storage.scan";
 
 const MIB = 1024 * 1024;
 
@@ -53,7 +55,38 @@ export function mediaKinds(options: {
   fileReader: FileReader;
   // False when no bucket is configured: every route answers 503.
   available: boolean;
+  // The virus scanner (storage.scan.ts); without one nothing is scanned.
+  scanning?: Scanning | undefined;
 }) {
+  // Whose upload a scan's verdict is about: the hooks before it let it in.
+  const uploadOf = async (ctx: MediaRequires) => {
+    const access = await accessOf(ctx);
+    if (!access.ok) throw new Error("A scanned upload with no workspace");
+    const { workspaceId, scope } = access;
+    const principal = ctx.client ?? ctx.viewer;
+    return {
+      workspaceId,
+      database: scope.mongo,
+      actor: memberActor({
+        accountId: access.accountId,
+        name: principal?.name ?? "",
+      }),
+      target: { type: "WORKSPACE", id: workspaceId },
+    };
+  };
+  const scan = (
+    onUnavailable: "accept" | "refuse" | "member",
+    recorded = false,
+  ) =>
+    scanOption<MediaRequires>(options.scanning, {
+      // Only a signed-in member may send a file the scanner has not seen.
+      onUnavailable:
+        onUnavailable === "member"
+          ? (ctx) => (!ctx.client && ctx.viewer ? "accept" : "refuse")
+          : onUnavailable,
+      uploadOf,
+      recorded,
+    });
   const write = async (ctx: MediaRequires) =>
     options.available ? authorizeWrite(ctx) : { code: "unavailable" };
   const read = async (ctx: MediaRequires) =>
@@ -101,6 +134,7 @@ export function mediaKinds(options: {
       throttle,
       quota,
       cacheControl: "private, no-cache",
+      ...scan("member", true),
     }),
     // Not recorded: no node, no sweep, no quota (storix-api#94). Do not mount
     // this kind until a slice records avatars (or sweeps and counts them);
@@ -115,6 +149,8 @@ export function mediaKinds(options: {
       throttle,
       cacheControl: "private, no-cache",
       keepOriginal: false,
+      // Re-encoded, the original not kept: accepted while the scanner is down.
+      ...scan("accept"),
       // Sizes are named by their side in pixels: 64 (small) and 256 (medium).
       ...withImageRendition({ sizes: [256, 64], minSide: 64 }),
     }),
@@ -126,6 +162,7 @@ export function mediaKinds(options: {
       authorizeRead: readLogo,
       throttle,
       cacheControl: "private, no-cache",
+      ...scan("refuse"),
     }),
   ];
 }

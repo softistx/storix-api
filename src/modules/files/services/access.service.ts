@@ -2,6 +2,7 @@ import { clientOwner } from "@/core/clients/owner";
 import { membersMongo, type Seat, seatOf } from "@/core/members";
 import { grantedNodeIds } from "@/modules/shares/public";
 import type { FilesMongo } from "../models";
+import { mayOpenBlob } from "./scan.service";
 
 // The live nodes that hold a `files` key: in their content, in a kept version or
 // as the crops of either. A reader narrows it to what they may see.
@@ -28,6 +29,9 @@ export async function mayRead(
   mongo: FilesMongo,
   read: { key: string; accountId: string; workspaceId: string; core: unknown },
 ): Promise<boolean> {
+  // An infected file opens to nobody, a pending one to its uploader alone,
+  // whatever else they may reach.
+  if (!(await mayOpenBlob(mongo, read.key, read.accountId))) return false;
   const seat: Seat | null = await seatOf(
     membersMongo(read.core),
     read.workspaceId,

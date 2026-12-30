@@ -93,6 +93,27 @@ input UpdateFileInput {
   version: Int
 }
 
+"""
+What the antivirus said of a file's content. It looks for known threats only.
+An `INFECTED` file opens to nobody; a `PENDING` one, not checked yet, to the
+account that uploaded it alone.
+"""
+enum FileScan {
+  "No known threat was found."
+  CLEAN
+  "Not checked yet: the scanner could not answer, it is asked again."
+  PENDING
+  "The scanner cannot look inside (encrypted, or past its limits)."
+  UNSCANNABLE
+  "A known threat was found."
+  INFECTED
+}
+
+extend type File {
+  "What the antivirus said of the content; null for a file never scanned."
+  scan: FileScan
+}
+
 "One version of a file: the blob it held from this number on."
 type FileVersion {
   id: ID!
@@ -111,6 +132,8 @@ type FileVersion {
   "The version the file shows now; it is never deleted."
   current: Boolean!
   createdAt: DateTime!
+  "What the antivirus said of the content; null for a version never scanned."
+  scan: FileScan
 }
 
 extend type File {

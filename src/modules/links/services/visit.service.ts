@@ -2,6 +2,7 @@ import { toObjectId, tryObjectId } from "@softistx/mongo";
 import { bindingById, bindingOfOwner, isClientOwner } from "@/core/clients";
 import { membersMongo, seatOf } from "@/core/members";
 import { activeWorkspaceName } from "@/core/workspaces";
+import { filesMongo, mayOpenBlob } from "@/modules/files/public";
 import { type NodeDoc, nodesMongo } from "@/modules/nodes/public";
 import { reaches, roleOn } from "@/modules/shares/public";
 import { type LinkDoc, linksCoreMongo, linksMongo } from "../models";
@@ -107,6 +108,13 @@ export async function visitOf(
   if (statusOf(link, new Date()) !== "ACTIVE") return null;
   const node = await liveNode(database, link.nodeId);
   if (!node) return null;
+  // A link on a file that is not to be opened is a link that opens nothing.
+  if (
+    node.type === "FILE" &&
+    !(await mayOpenBlob(filesMongo(database), node.blobKey as string, null))
+  ) {
+    return null;
+  }
   const visit = { workspaceId: entry.workspaceId, database, node };
   for (const accountId of new Set([link.createdBy ?? "", link.issuedBy])) {
     if (!(await mayShare(deps, visit, accountId))) return null;

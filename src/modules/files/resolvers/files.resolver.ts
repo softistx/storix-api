@@ -11,13 +11,14 @@ import {
   nodeView,
   ownerOf,
 } from "@/modules/nodes/public";
-import { starredOf } from "../data-loaders";
+import { scanOf, starredOf } from "../data-loaders";
 import { metaTooLong, notAFile } from "../files.errors";
 import { filesMongo } from "../models";
 import { checkTags, metaFits } from "../rules";
 import {
   addFile,
   copyNodes,
+  enqueueScan,
   listRecent,
   listStarred,
   openFile,
@@ -72,8 +73,12 @@ export const filesResolvers: Resolvers = {
     ...fileRenditionResolvers,
     ...fileVersionResolvers,
     ...fileAiResolvers,
+    scan: (file, _, ctx) => scanOf(file, ctx),
     owner: (node, _, ctx) => ownerOf(node, ctx),
     ...nodeRoleFields,
+  },
+  FileVersion: {
+    scan: (version, _, ctx) => scanOf(version, ctx),
   },
   Folder: {
     starred: (node, _, ctx) => starredOf(node, ctx),
@@ -148,6 +153,12 @@ export const filesResolvers: Resolvers = {
         throw error;
       }
       const { node, appended } = added;
+      await enqueueScan(
+        filesMongo(scope.mongo),
+        ctx.scans,
+        scope.tenant.id,
+        input.key,
+      );
       if (appended === null) await recordFileAdd(done, node);
       else
         await recordVersion(done, "file.version-add", node, {

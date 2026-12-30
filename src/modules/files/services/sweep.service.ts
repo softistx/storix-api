@@ -8,6 +8,7 @@ import {
   RELEASE_GRACE_MS,
   RELEASED_BRAKE,
   type RenditionsQueue,
+  type ScansQueue,
 } from "../rules";
 import { AI_BATCH, type AiQueue, type AiSettingsOf } from "../rules/ai.rules";
 import {
@@ -22,6 +23,8 @@ import {
 } from "../utils";
 import { queueUnanalysed } from "./ai.requeue.service";
 import { queueUnreadTexts } from "./extraction.requeue.service";
+import { queuePendingScans } from "./scan.requeue.service";
+import { blockedKeys } from "./scan.service";
 import {
   giveSweepLockBack,
   renewSweepLock,
@@ -56,6 +59,9 @@ export interface SweepOptions extends StuckOptions {
   // Given (a provider is configured), the sweep also queues for the AI the
   // blobs it had no say on, in the workspaces that opted in.
   ai?: { queue: AiQueue; settingsOf: AiSettingsOf };
+  // Given (a scanner is configured), the sweep also queues the rescan of the
+  // blobs still `PENDING`.
+  scans?: ScansQueue;
   log?: (message: string) => void;
   now?: () => Date;
   orphanMarginMs?: number;
@@ -149,12 +155,14 @@ async function requeueScope(
 }
 
 // The nodes still `PROCESSING` since before `cutoff`, the oldest first.
-function stuckNodes(
+async function stuckNodes(
   mongo: FilesMongo,
   field: RequeueStep["field"],
   cutoff: Date,
   batch: number,
 ) {
+  // A file that waits for its scan (or failed it) is not stuck.
+  const blocked = await blockedKeys(mongo);
   return mongo.db.nodes.raw
     .find({
       [field]: "PROCESSING",
@@ -165,7 +173,7 @@ function stuckNodes(
         { renditionsAt: { $lt: cutoff } },
         { renditionsAt: null, updatedAt: { $lt: cutoff } },
       ],
-      blobKey: { $type: "string" },
+      blobKey: { $type: "string", $nin: blocked },
     })
     .sort({ renditionsAt: 1 })
     .limit(batch)
@@ -357,6 +365,7 @@ async function sweepLocked(
   if (options.renditions) await requeueStep(run, options.renditions, options);
   if (options.extraction) await textStep(run, options.extraction, options);
   if (options.ai) await aiStep(run, options.ai);
+  if (options.scans) await scanStep(run, options.scans);
   return report;
 }
 
@@ -462,6 +471,22 @@ async function aiStep(
   } catch (error) {
     run.log(
       `unread pictures ${run.workspaceId}: not queued: ${error instanceof Error ? error.message : error}`,
+    );
+    run.report.failed += 1;
+  }
+}
+
+// The pending files left behind are queued for their scan again.
+async function scanStep(run: Sweep, scans: ScansQueue): Promise<void> {
+  try {
+    run.report.scans = await queuePendingScans(
+      run.mongo,
+      scans,
+      run.workspaceId,
+    );
+  } catch (error) {
+    run.log(
+      `pending scans ${run.workspaceId}: not queued: ${error instanceof Error ? error.message : error}`,
     );
     run.report.failed += 1;
   }

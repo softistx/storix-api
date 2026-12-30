@@ -7,24 +7,32 @@ import { serverMailer, startMailer } from "./config/mailer";
 import { noticesOf } from "./config/notices";
 import { serverPush } from "./config/push";
 import { appRedis, closeQueues } from "./config/redis";
+import { serverScanner } from "./config/scan";
+import { auditor } from "./config/wiring";
 import { loadTranslations } from "./core/translations/translations.load";
-import { settingsOf, workspacesMongo } from "./core/workspaces";
+import {
+  activeWorkspaceName,
+  settingsOf,
+  workspacesMongo,
+} from "./core/workspaces";
 import {
   type AiAnnounce,
   type AiSettingsOf,
   enqueueAi,
   readPdfText,
 } from "./modules/files/public";
+import { Notifier } from "./modules/notifications/public";
 import { startAiWorker } from "./workers/ai";
 import { startExtractionWorker } from "./workers/extraction";
 import { startHeartbeat } from "./workers/heartbeat";
 import { startMailsWorker } from "./workers/mails";
 import { startNoticesWorkers } from "./workers/notify";
 import { startRenditionsWorker } from "./workers/renditions";
+import { startScansWorker } from "./workers/scans";
 
 // The background jobs as their own process (dist/worker.js): today the
-// renditions (`thumb` and `preview` of pictures and PDFs), the text extraction
-// and the notification deliveries (mail and Web Push). It needs the same MONGO_URI, REDIS_URL, S3_*,
+// renditions (`thumb` and `preview` of pictures and PDFs), the text extraction,
+// the antivirus rescans (with SCAN_HOST) and the notification deliveries (mail and Web Push). It needs the same MONGO_URI, REDIS_URL, S3_*,
 // MAIL_* and VAPID_KEYS_FILE as the server. Any number may run; each job goes to
 // one of them. SIGTERM and SIGINT stop it gracefully: the running jobs
 // get 20 seconds to finish, then Redis and Mongo close.
@@ -60,6 +68,18 @@ const notices = noticesOf(identity, {
 });
 const noticesWorkers = startNoticesWorkers(redis, notices);
 console.log("notify workers started");
+// Without a scanner nothing is ever `PENDING` and no scan worker starts.
+const scanner = serverScanner();
+if (scanner) {
+  startScansWorker(redis, {
+    scanner,
+    bucket,
+    auditor,
+    notify: new Notifier({ centre: notices, accounts: identity.accounts }),
+    workspaceName: (id) => activeWorkspaceName(workspacesMongo(core), id),
+  });
+  console.log("scans worker started");
+}
 // Read by the container's healthcheck (deploy/docker-compose.yaml).
 const stopHeartbeat = startHeartbeat({
   answers: async () =>

@@ -198,6 +198,8 @@ enum AuditActorType {
   LINK
   """A signed-in account."""
   MEMBER
+  """The app itself: the antivirus."""
+  SYSTEM
   """A scoped access token."""
   TOKEN
 }
@@ -207,7 +209,7 @@ One thing that happened in the workspace. Never holds an address, a code, a pass
 """
 type AuditEvent {
   """
-  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, node.share, node.unshare, node.grant-change, file.add, file.update, file.focal, file.version-add, file.version-restore, file.version-delete, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, workspace.picture, quota.exceeded, link.create, link.update, link.reissue, link.revoke, client-app.create, client-app.update, client-app.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove.
+  `<area>.<verb>`: workspace.create, member.role-change, member.remove, member.leave, invitation.issue, invitation.resend, invitation.revoke, invitation.accept, team.create, team.rename, team.set-members, team.delete, node.folder-create, node.rename, node.move, node.copy, node.share, node.unshare, node.grant-change, file.add, file.update, file.focal, file.version-add, file.version-restore, file.version-delete, node.trash, node.restore, node.purge, trash.empty, workspace.settings, workspace.rename, workspace.picture, quota.exceeded, link.create, link.update, link.reissue, link.revoke, client-app.create, client-app.update, client-app.revoke, access.mint, access.revoke, file.usage.set, file.usage.remove, file.upload-infected, file.infected.
   """
   action: String!
   actor: AuditActor!
@@ -486,6 +488,8 @@ type File implements Node {
   is `READY`.
   """
   renditions: [Rendition!]!
+  """What the antivirus said of the content; null for a file never scanned."""
+  scan: FileScan
   """The size in bytes, as the storage reported it."""
   size: Float!
   """Whether the caller has starred it (`setStarred`), batched per request."""
@@ -526,6 +530,22 @@ enum FileFamily {
   PRESENTATION
   SPREADSHEET
   VIDEO
+}
+
+"""
+What the antivirus said of a file's content. It looks for known threats only.
+An `INFECTED` file opens to nobody; a `PENDING` one, not checked yet, to the
+account that uploaded it alone.
+"""
+enum FileScan {
+  """No known threat was found."""
+  CLEAN
+  """A known threat was found."""
+  INFECTED
+  """Not checked yet: the scanner could not answer, it is asked again."""
+  PENDING
+  """The scanner cannot look inside (encrypted, or past its limits)."""
+  UNSCANNABLE
 }
 
 """
@@ -585,6 +605,10 @@ type FileVersion {
   number: Int!
   """The number of the version a restore copied; null for an upload."""
   restoredFrom: Int
+  """
+  What the antivirus said of the content; null for a version never scanned.
+  """
+  scan: FileScan
   """The size in bytes, as the storage reported it."""
   size: Float!
 }
@@ -879,6 +903,10 @@ type LinkNode {
   key: String
   mimeType: String
   name: String!
+  """
+  What the antivirus said of the file: null for a folder or a file never scanned.
+  """
+  scan: FileScan
   size: Float
   status: FileStatus
   type: NodeType!
@@ -1540,7 +1568,7 @@ type Notice {
   readAt: DateTime
   """Worded in your language."""
   title: String!
-  """`share`, `role-changed`, `quota` or `drop`."""
+  """`share`, `role-changed`, `quota`, `drop` or `infected`."""
   type: String!
   """The workspace it is about."""
   workspaceId: ID
@@ -1575,7 +1603,7 @@ enum NotificationChannel {
 type NotificationPreference {
   channel: NotificationChannel!
   enabled: Boolean!
-  """`share`, `role-changed`, `quota` or `drop`."""
+  """`share`, `role-changed`, `quota`, `drop` or `infected`."""
   type: String!
 }
 

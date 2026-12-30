@@ -10,6 +10,7 @@ import {
   AI_TIMEOUT_MS,
   type AiSettingsOf,
   insightSchema,
+  isBlockedScan,
   isPermanentAiError,
 } from "../rules";
 import { monthOf, sanitisedInsight } from "../utils";
@@ -81,6 +82,7 @@ export function aiHandler(deps: AiWorkDeps): Handler<typeof aiJob> {
     const mongo = await deps.mongoOf(workspaceId);
     const blob = await mongo.db.blobs.findFirst({ key });
     if (!blob || blob.refs <= 0 || !isMediaKey(key)) return;
+    if (isBlockedScan(blob.scan)) return;
     if (await mongo.db.fileInsights.findFirst({ key })) {
       await markAnalysed(mongo, key);
       return;

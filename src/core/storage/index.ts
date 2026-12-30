@@ -16,3 +16,9 @@ export {
 } from "./storage.limit";
 export { refusalReply } from "./storage.refusal";
 export { storageRoutes } from "./storage.routes";
+export {
+  type ScannedUpload,
+  type Scanning,
+  type StoredVerdict,
+  scanOption,
+} from "./storage.scan";

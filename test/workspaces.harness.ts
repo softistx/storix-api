@@ -26,6 +26,7 @@ export interface Gql {
 type WorldOptions = {
   limits?: Limits;
   media?: HarnessOptions["media"];
+  scans?: HarnessOptions["scans"];
   renditions?: HarnessOptions["renditions"];
   extraction?: HarnessOptions["extraction"];
   // The configured AI provider's name and model; none by default.
@@ -56,6 +57,7 @@ function identityHarness(options: WorldOptions) {
     ...(options.media && { media: options.media }),
     ...(options.renditions && { renditions: options.renditions }),
     ...(options.extraction && { extraction: options.extraction }),
+    ...(options.scans && { scans: options.scans }),
     ...(options.ai && { ai: options.ai }),
     ...(options.members && { members: options.members }),
     ...(options.teams && { teams: options.teams }),

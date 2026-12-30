@@ -17,7 +17,7 @@ The staging stack of storix-api. Everything lives in `deploy/` plus the `Dockerf
 | `backup`               | `deploy/backup/Dockerfile`    | profile `backup`, started with `--backup`: nightly `mongodump --oplog`, offsite copy, files mirror                                                        |
 | `ui`                   | `../../storix-ui`             | profile `ui`, started with `--ui`; serves the widget's `dist` (see "The widget bundle")                                                                   |
 
-No service publishes a port. Two networks: `internal`, private to the stack, holds every service; the external `proxy` network (the host's reverse proxy stack creates it) holds only `api` and `ui` as well, so Traefik reaches them by container name. `api`, `worker` and `backup`, which send mail, also join bumail's external `bumail-internal` network; `mongo`, `redis`, `seaweedfs` and the jobs are on `internal` only. In development (`docker-compose.yml`) the published ports are bound to `127.0.0.1`.
+No service publishes a port. Networks: `internal`, private to the stack, holds every service; the external `proxy` network (the host's reverse proxy stack creates it) holds only `api` and `ui` as well, so Traefik reaches them by container name. `api`, `worker` and `backup`, which send mail, also join bumail's external `bumail-internal` network; `api` and `worker` also join the external `scan-internal` network of the [antivirus](#antivirus). `mongo`, `redis`, `seaweedfs` and the jobs are on `internal` only. In development (`docker-compose.yml`) the published ports are bound to `127.0.0.1`.
 
 Every container is capped (`deploy.resources.limits`: mongo and api 1 cpu / 1G, ui, seaweedfs, worker, jobs, migrate and backup 0.5 / 512M, redis 0.25 / 256M, one-shots 0.25 / 256M). Healthchecks run every 30 s or more (a bash TCP probe for mongo, `redis-cli ping`, a bash HTTP probe for the api, `wget` for seaweedfs and the ui, the loop's heartbeat for the jobs), never `mongosh` or `bun -e`. The worker has none: it serves nothing, and `restart: unless-stopped` brings it back. Images are pinned: mongo, Redis, SeaweedFS and the bucket client by digest, like `docker-compose.yml`.
 
@@ -85,7 +85,7 @@ bun deploy/deploy.ts
 
 One deploy at a time on the host: a real run re-runs itself under `flock -w 900 /var/lock/softistx-deploy.lock`, the lock every app's deploy takes, so a second one waits up to 15 minutes (skipped where `flock` is missing). `--dry-run` pulls, builds and starts nothing and opens no connection; it exits 1 when the env file has problems, so it is also the preflight. Flags: `--env`, `--prefix` (a second stack), `--no-pull`, `--ui`, `--backup`, `--timeout`. A rerun with nothing changed recreates nothing, except the `ui` container with `--ui` (see "The widget bundle").
 
-The steps: check the env file (mode 600, complete), the identity provider's settings and secret files (below) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy` and `bumail-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
+The steps: check the env file (mode 600, complete), the identity provider's settings and secret files (below) and, with `MAIL_TRANSPORT=api`, the mail key file (mode 600, owner uid 1000), check the external `proxy`, `bumail-internal` and `scan-internal` networks, `git pull --ff-only`, `build`, `migrate`, `up -d --wait`, `ps`. Once the stack is healthy, `deploy.ts` runs `docker image prune -f`, removes this app's previous image tags (never another product's, never one in use) and runs `docker builder prune -f --filter until=24h`. It never runs `system prune -a` and never touches a volume.
 
 Check: `docker compose -f deploy/docker-compose.yaml --env-file deploy/.env ps` shows every service healthy; `GET /ready` answers 200 inside the API container. There is no bootstrap script: a person signs in through the identity provider, then creates a workspace (`createWorkspace`).
 
@@ -157,6 +157,16 @@ Then set `MAIL_TRANSPORT=api` and `MAIL_API_KEY_FILE=./secrets/mail_api_key` in 
 `deploy.ts` (and `--dry-run`) checks the key file with `api`, and with `--backup` and a `BACKUP_ALERT_TO`: `MAIL_API_KEY_FILE` set, the file existing with mode 600 (or 400) and owned by uid 1000 (the image's `bun` user), never its content. With `smtp` it checks `MAIL_URL` instead. Either way `bumail-internal` must exist. With `api`, the API and the worker refuse to start in production without a key that starts with `bumail_` (the refusal quotes no value), and probe it at boot with a send that sends nothing: a revoked or wrong key (`UNAUTHENTICATED`) stops the boot, other answers only warn. `db:sync`, `db:migrate` and the jobs never send, so they need no key. A key revoked or expired is the console's to say: sends fail, so rotate it (new key written by rename as above, redeploy, then revoke the old one).
 
 A refused mail (`MailRefused`: unverified domain, suppressed address, ...) is final and not retried, except a refusal of the key or of the sender's domain, which an operator can fix; an outage, rate limit or quota (`MailFailure`) is retried by the queue. Every notice mail carries an `idempotencyKey`, so a retry never sends it twice. The `worker` still drains the `mails` queue of mails queued by an earlier release.
+
+## Antivirus
+
+Every upload is scanned by a ClamAV daemon (`clamd`) that the host runs, not this stack. It is reached on the external docker network `scan-internal` as `clamav:3310`: `api` and `worker` join it, and the compose file sets `SCAN_HOST=clamav`. `deploy.ts` refuses to deploy while the network is missing, so the antivirus stack is started first.
+
+- Without `SCAN_HOST` (development) nothing is scanned and nothing changes. `SCAN_PORT` defaults to 3310.
+- While the daemon does not answer, a signed-in member's upload is accepted and stays readable by them alone until the worker has scanned it; a share link, a public token or a client app is refused (503). No health check asks the daemon.
+- The worker retries a pending file with growing delays, and the storage sweep (hourly in the `jobs` service) queues again the ones left behind.
+- Files stored before the antivirus are not scanned.
+- A found threat is named in the audit log and the server log only. The stored object of a file found infected later is kept, unreadable, until its owner deletes it.
 
 ## AI tags and OCR
 

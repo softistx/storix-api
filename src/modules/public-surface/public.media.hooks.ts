@@ -3,7 +3,11 @@ import type { MediaDenial, MediaUploadIntent } from "@softistx/alxia-media";
 import { GraphQLError } from "graphql";
 import { accepts } from "@/core/shared/accept.rules";
 import { hashToken } from "@/core/shared/secrets.utils";
-import { FILES_MAX_BYTES, type UploadLimit } from "@/core/storage";
+import {
+  FILES_MAX_BYTES,
+  type Scanning,
+  type UploadLimit,
+} from "@/core/storage";
 import { hasRoom, workspacesMongo } from "@/core/workspaces";
 import type { TokenMode } from "@/modules/client-apps/public";
 import {
@@ -20,6 +24,7 @@ export type MediaContext = BaseContext & PublicRequest;
 
 export interface MediaOptions extends PublicOptions {
   uploadLimit: UploadLimit;
+  scanning?: Scanning | undefined;
 }
 
 // The hooks of `/public/media` answer a denial; the refusal behind it is kept
