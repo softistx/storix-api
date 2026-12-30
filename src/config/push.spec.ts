@@ -19,7 +19,7 @@ describe("serverPush", () => {
   test("a malformed file stops the start-up", async () => {
     const path = join(dir, "broken.json");
     await writeFile(path, "not json", { mode: 0o600 });
-    expect(serverPush(path)).rejects.toThrow("not valid JSON");
+    await expect(serverPush(path)).rejects.toThrow("not valid JSON");
   });
 
   test("a key pair signs, and only the browsers' push services pass", async () => {

@@ -27,7 +27,7 @@ curl localhost:3000/health
 | `bun run dev`          | the Docker services (MongoDB replica set, Redis, Mailpit, SeaweedFS), then the API in watch mode       |
 | `bun run start:worker` | the production worker (`dist/worker.js`), a required second process beside the API when previews are wanted |
 | `bun run worker`       | the queue worker in watch mode (renditions: thumbnails, previews and crops); needs `REDIS_URL`, `S3_*` and `MONGO_URI`; `bun run dev` does not start it |
-| `bun run verify`       | the green bar: generate, schema check, Biome, context and dependency checks, `bun check`, tests, build |
+| `bun run verify`       | the green bar: generate, schema check, Biome, unawaited promises, context and dependency checks, `bun check`, tests, build |
 | `bun run verify:pr`    | the same with only the specs a diff against `origin/develop` affects                                   |
 | `bun run generate`     | scalars and validation SDL, then resolver types and Zod schemas into `src/generated/`                  |
 | `bun run db:migrate`   | applies the pending core and workspace migrations (`--dry-run`, `--status`, `--rollback-to <id>`)      |

@@ -39,6 +39,6 @@ describe("checking the links of the accounts", () => {
       throw new Error("down");
     });
 
-    expect(checkLinks(["same"], down)).rejects.toThrow("down");
+    await expect(checkLinks(["same"], down)).rejects.toThrow("down");
   });
 });

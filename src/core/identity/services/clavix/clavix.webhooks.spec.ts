@@ -26,7 +26,7 @@ describe("the provider's webhooks", () => {
 
       expect(h.asked.length).toBe(before + 1);
     }
-    h.stop();
+    await h.stop();
   });
 
   test("a redelivery is answered 200 and does nothing", async () => {
@@ -48,7 +48,7 @@ describe("the provider's webhooks", () => {
     expect(await webhooks.receive(once())).toBe(200);
 
     expect(forgotten).toEqual(["s1"]);
-    h.stop();
+    await h.stop();
   });
 
   test("a bad or an old signature is refused before the body counts, and nothing is logged of it", async () => {
@@ -67,6 +67,6 @@ describe("the provider's webhooks", () => {
     await h.profiles.user("s1");
     expect(h.asked).toEqual(["s1"]);
     expect(h.logs.join("\n")).not.toContain("s1");
-    h.stop();
+    await h.stop();
   });
 });

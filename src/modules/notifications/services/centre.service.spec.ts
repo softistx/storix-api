@@ -106,7 +106,7 @@ describe("createNoticeCentre", () => {
     expect(
       await centre.subscribePush(recipientOf(id), subscription(endpoint)),
     ).toMatchObject({ endpoint });
-    expect(
+    await expect(
       centre.subscribePush(
         recipientOf(id),
         subscription("https://elsewhere.example.com/x"),
