@@ -37,3 +37,28 @@ Le rôle dans l'espace ne donne aucun droit sur les fichiers des autres membres
 Les images (JPEG, PNG, WebP) et la première page des PDF reçoivent une
 vignette et un aperçu, ainsi que des recadrages (carré, portrait, story,
 paysage) dont on peut choisir le point central.
+
+## Antivirus
+
+Quand la plateforme a un antivirus, chaque envoi est vérifié. Il ne reconnaît
+que les menaces connues.
+
+| État du fichier | Qui peut l'ouvrir |
+| --- | --- |
+| Sain | ceux qui ont accès au fichier |
+| En attente de vérification | la seule personne qui l'a envoyé |
+| Impossible à vérifier (chiffré, trop gros) | ceux qui ont accès au fichier |
+| Menace connue trouvée | personne |
+
+- Un fichier qui contient une menace connue est refusé à l'envoi et n'est pas
+  conservé.
+- Quand la vérification est indisponible, un membre connecté peut envoyer : le
+  fichier reste en attente et sera revérifié. Sans compte (lien, widget) et pour
+  une application, l'envoi est refusé.
+- Un fichier trouvé infecté après coup reste dans la liste de son propriétaire,
+  qui est prévenu et peut le supprimer. Il n'est jamais supprimé à sa place.
+- En attendant le verdict, les vignettes, la recherche dans le contenu et les
+  étiquettes IA attendent aussi.
+- Une copie et une version ont le même état que le contenu qu'elles portent.
+- Les fichiers envoyés avant la mise en place de l'antivirus ne sont pas
+  vérifiés.

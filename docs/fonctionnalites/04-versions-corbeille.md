@@ -6,6 +6,8 @@
   caractères au plus peut l'accompagner.
 - Restaurer une ancienne version en crée une nouvelle : rien n'est écrasé.
 - On peut supprimer une version, sauf la version courante.
+- Envoyer une version saine, ou en restaurer une, rend de nouveau lisible un
+  fichier bloqué par l'[antivirus](03-fichiers.md#antivirus).
 - Les versions au-delà du nombre ou de l'âge fixés par l'espace sont
   supprimées automatiquement, jamais la version courante.
 

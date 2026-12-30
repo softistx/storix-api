@@ -38,3 +38,7 @@ Donner un accès à quelqu'un qui n'a pas de compte :
   plus.
 - Les fichiers déposés appartiennent au propriétaire du dossier. Le visiteur ne
   voit que le nom de ce qu'il envoie. 30 envois par heure au plus.
+- Un lien ne montre ni les fichiers en attente de vérification ni les fichiers
+  infectés ; un lien posé sur un tel fichier répond « introuvable ». Un dépôt
+  est refusé quand la [vérification](03-fichiers.md#antivirus) est
+  indisponible.

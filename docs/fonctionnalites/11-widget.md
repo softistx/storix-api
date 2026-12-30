@@ -23,3 +23,6 @@ Cette fiche décrit ce que l'API offre à une telle page.
   fichiers appartiennent à l'application ; un nom déjà pris reçoit un numéro.
 - Seules des opérations prévues à l'avance sont acceptées, avec des limites de
   fréquence.
+- Avec l'[antivirus](03-fichiers.md#antivirus), le widget ne montre que les
+  fichiers ouvrables, et l'envoi est refusé quand la vérification est
+  indisponible.
