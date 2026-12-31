@@ -75,6 +75,7 @@ describe("the core migrations", () => {
     "2027-01-09-workspaces-icon",
     "2027-01-09-workspaces-icon-errors",
     "2027-01-10-scan-errors",
+    "2027-01-12-scan-subject",
   ];
   const SHIPPED_WORKSPACE = [
     "2026-11-15-nodes-listing-collation",
