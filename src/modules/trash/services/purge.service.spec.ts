@@ -120,7 +120,8 @@ describe("purgeNodes", () => {
     await a.trash([file]);
     await a.purge([file]);
     const blob = await a.mongo.db.blobs.findFirst({ key: file.key });
-    expect(blob?.refs).toBe(1);
+    // The copy's node and its version 1.
+    expect(blob?.refs).toBe(2);
     expect(await a.usage()).toMatchObject({
       bytes: 5,
       files: 1,

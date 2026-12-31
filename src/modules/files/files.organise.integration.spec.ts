@@ -111,7 +111,8 @@ describe("copyNodes", () => {
     expect(await objects(files)).toBe(before);
     const db = await databaseOf(workspace.id);
     expect(await db.db.blobs.findFirst({ key: original.key })).toMatchObject({
-      refs: 4,
+      // Three files, each held by its node and its version 1.
+      refs: 6,
     });
     const doc = await db.db.nodes.getById(same?.id ?? "");
     expect(doc.blobKey).toBe(original.key);
@@ -177,7 +178,7 @@ describe("copyNodes", () => {
     expect(await objects(files)).toBe(before);
     for (const f of [leaf, top]) {
       expect(await db.db.blobs.findFirst({ key: f.key })).toMatchObject({
-        refs: 3,
+        refs: 4,
       });
     }
   });
