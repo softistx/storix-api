@@ -43,9 +43,15 @@ export async function retainTrash(
   const cutoff = new Date(
     (options.now ?? (() => new Date()))().getTime() - days * DAY_MS,
   );
+  // Only entries a purge can take (under their owner's tree lock): one with no
+  // owner would be picked by every run and fill it for good.
   const due = await mongo.db.nodes.raw
     .find(
-      { trashedAt: { $type: "date", $lt: cutoff }, trashRootId: null },
+      {
+        trashedAt: { $type: "date", $lt: cutoff },
+        trashRootId: null,
+        ownerId: { $type: "string" },
+      },
       { projection: { _id: 1, ownerId: 1 } },
     )
     .sort({ trashedAt: 1 })

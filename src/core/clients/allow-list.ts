@@ -96,6 +96,7 @@ export const clientFields: Readonly<
     key: true,
     meta: true,
     tags: true,
+    scan: true,
     focalPoint: true,
     cropsKey: true,
     cropsStatus: true,
@@ -124,6 +125,7 @@ export const clientFields: Readonly<
     size: true,
     note: true,
     current: true,
+    scan: true,
     createdAt: true,
     createdBy: true,
     restoredFrom: true,
@@ -188,7 +190,7 @@ export const clientFields: Readonly<
   },
 };
 
-// Media kinds a client may use; `avatars` is a person's.
+// Media kinds a client may use.
 export const clientMediaKinds = {
   files: { read: "FILES_READ", write: "FILES_WRITE" },
 } as const satisfies Record<string, { read: ClientScope; write: ClientScope }>;

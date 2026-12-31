@@ -94,18 +94,17 @@ list of modules (`@softistx/alxia-modules`). Each module follows `<name>.<role>.
 | `invitations` | core | invitations by e-mail, proved by their token |
 | `access` | core | permissions `<area>:<action>`, guards, the effective role of a caller on a node |
 | `translations` | core | error and mail texts in the database, `errorCatalogue` |
+| `platform` | core | the platform operators' operations (workspaces, plans, quotas, suspension) |
+| `storage` | core | the bucket, the media kinds, `/media` routes, upload rate limit (the orphan sweep is `src/scripts/storage-sweep.ts`) |
+| `system` | core | the health query and the errors every module shares |
 | `audit` | core | the append-only audit log and its query |
 | `teams` | modules | teams of members |
 | `nodes` | modules | the tree: folders and files as one `nodes` collection; create, rename, move, copy, list |
-| `files` | modules | recording an upload (`addFile`), blobs, tags, metadata, favourites, recents |
-| `storage` | modules | the bucket, the media kinds, `/media` routes, upload rate limit, orphan sweep |
-| `renditions` | modules | thumbnails, previews, the five crop presets, focal point, PDF first page |
-| `versions` | modules | versions of a file, restore, retention |
+| `files` | modules | recording an upload (`addFile`), blobs, tags, metadata, favourites, recents, versions of a file (restore, retention), renditions and crops with the focal point, text extraction, OCR and AI tags, the antivirus scan (the last ones run in the worker) |
 | `trash` | modules | trash, restore, purge, retention |
 | `shares` | modules | grants to members and teams (viewer, editor), "shared with me" |
 | `links` | modules | share links: download and drop, password, expiry, revocation |
 | `search` | modules | the `search` query over the names and tags of the nodes (A25 adds the extracted text) |
-| `extraction` | modules | text extraction, OCR and AI tags (worker) |
 | `quotas` | modules | usage counters, the quota check, the storage breakdown |
 | `notifications` | modules | the notices of sharing and quota events, their preferences and Web Push |
 | `usages` | modules | where a consumer uses a file (ported from a media library's `media.usage`) |
@@ -122,29 +121,35 @@ ObjectIds; account ids are opaque strings from the identity port.
 
 | Collection | Key fields | Key indexes |
 | --- | --- | --- |
-| janus stores | users, sessions, tokens, second factors (`@softistx/janus-mongo`) | the adapter's |
-| `workspaces` | `slug`, `name`, `quotaBytes`, `usage {bytes, files, versionBytes, trashBytes}`, `settings {trashDays, versionsMax, versionsDays, linkMaxDays, linkPasswordRequired, ai {enabled, monthlyBudget}}`, `version` | `slug` unique |
+| janus stores | users, sessions, tokens, second factors, invitations (`@softistx/janus-mongo`) | the adapter's |
+| `clavixLinks` | `issuer`, `subject`, `accountId`, `via` | `{issuer, subject}` unique; `{issuer, accountId}` unique where `via` is `address` |
+| `workspaces` | `slug`, `name`, `logoKey`, `iconName`, `status`, `suspendedAt`, `plan`, `quotaBytes`, `usage {bytes, files, versionBytes, trashBytes}`, `settings {trashDays, versionsMax, versionsDays, linkMaxDays, linkPasswordRequired, ai {enabled, monthlyBudget}}`, `version` | `slug` unique |
 | `members` | `workspaceId`, `accountId`, `role`, `removedAt` | `{workspaceId, accountId}` unique; `{accountId}` |
-| `invitations` | `workspaceId`, `email`, `role`, `tokenHash`, `expiresAt` | `tokenHash` unique; `{workspaceId, email}` |
 | `clientBindings` (core database) | `workspaceId`, `clientId`, `name`, `scopes[]`, `rootFolderId`, `allowedOrigins[]`, `status` (`ACTIVE`, `DISABLED`, `REVOKED`), `slot`, `grantedBy`, `grantedAt`, `revokedBy`, `revokedAt`, `lastUsedAt` | `{workspaceId, clientId}` and `{workspaceId, slot}` unique while not revoked; `{workspaceId, _id}`. No secret |
-| `linkIndex` | `tokenHash`, `workspaceId`, `linkId` | `tokenHash` unique (a link is found before its workspace is known) |
+| `linkIndex` | `tokenHash`, `workspaceId`, `linkId` | `tokenHash` unique (a link is found before its workspace is known); `{workspaceId, linkId}` |
+| `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | owned by `@softistx/notify-mongo`; the recipient is `(issuer, account)` | the package's own |
+| `quotaMarks` | `workspaceId`, `level` (the quota threshold already told) | `workspaceId` unique |
 | `translations` | code, language, text (written by data migrations) | `{code, language}` unique |
 
 **Workspace database**
 
 | Collection | Key fields | Key indexes |
 | --- | --- | --- |
-| `nodes` | `type` (`FOLDER`, `FILE`), `name`, `parentId` (null = a root), `ancestors[]` (root first), `ownerId` (account) or `spaceId` (a client's app space), files: `currentVersionId`, `blobKey`, `mimeType`, `size`, `family`, `width`, `height`, `durationMs`, `tags[]`, `meta{}`, `focalPoint`, `renditions[]`, `status` (`READY`, `PROCESSING`, `FAILED`), `trashedAt`, `trashedBy`, `trashRootId`, `treeRev`, `version`; soft delete, optimistic lock | `{parentId, name}` unique, collation `en` strength 2, partial on live and not trashed; `{parentId, type, name, _id}`; `{parentId, updatedAt, _id}`; `{parentId, size, _id}`; `{ancestors}`; `{ownerId, parentId}`; `{tags}`; `{trashedAt}` partial; `{blobKey}` |
-| `versions` | `fileId`, `number`, `blobKey`, `size`, `mimeType`, `createdBy`, `note`, `restoredFrom` | `{fileId, number}` unique; `{blobKey}`; `{createdAt}` |
-| `blobs` | `key` (the media key), `size`, `mimeType`, `refs` (count of nodes, versions and copies holding it), `releasedAt` | `key` unique; `{refs, releasedAt}` |
+| `nodes` | `type` (`FOLDER`, `FILE`), `name`, `parentId` (null = a root), `ancestors[]` (root first), `ownerId` (account) or `spaceId` (a client's app space), files: `currentVersionId`, `blobKey`, `mimeType`, `size`, `family`, `tags[]`, `meta{}`, `focalPoint`, `cropsKey`, `status` and `cropsStatus` (`READY`, `PROCESSING`, `FAILED`), `renditionRequeues`, `renditionsAt`, `trashedAt`, `trashedBy`, `trashRootId`, `treeRev`, `version`; soft delete, optimistic lock | `{parentId, ownerId, spaceId, name}` unique, collation `en` strength 2, partial on not trashed; one root per member; `{parentId, type, name, _id}`; `{parentId, updatedAt, _id}`; `{parentId, size, _id}`; `{ancestors}`; `{ownerId, parentId}`; `{tags}`; `{trashedAt}` partial; `{blobKey}` |
+| `versions` | `fileId`, `number`, `blobKey`, `size`, `mimeType`, `createdBy`, `note`, `restoredFrom`, `focalPoint` | `{fileId, number}` unique; `{blobKey}`; `{createdAt}` |
+| `blobs` | `key` (the media key), `size`, `mimeType`, `refs` (count of the nodes and version rows holding it), `releasedAt`, `crops[]`, `textAt`, `aiAt`, `scan`, `uploadedBy` | `key` unique; `{refs, releasedAt}` |
 | `grants` | `nodeId`, `principal {type: MEMBER or TEAM, id}`, `role` (`VIEWER`, `EDITOR`), `grantedBy` | `{nodeId, principal.type, principal.id}` unique; `{principal.type, principal.id}` |
 | `teams` | `name`, `memberIds[]` | `name` unique (collation); `{memberIds}` |
 | `stars` | `accountId`, `nodeId` | `{accountId, nodeId}` unique |
 | `recents` | `accountId`, `nodeId`, `at` (capped at 200 per account) | `{accountId, at}`; `{accountId, nodeId}` unique |
-| `links` | `nodeId`, `mode` (`VIEW`, `DROP`), `tokenHash`, `hint`, `passwordHash`, `expiresAt`, `revokedAt`, `maxDownloads`, `downloads`, drop: `maxFiles`, `maxBytes`, `accept[]`, `received {files, bytes}`, `label`, `lastUsedAt` | `{nodeId}`; `{createdBy}`; `{expiresAt}` |
+| `links` | `nodeId`, `mode` (`VIEW`, `DROP`), `tokenHash`, `hint`, `passwordHash`, `expiresAt`, `revokedAt`, `maxDownloads`, `downloads`, `issuedBy`, drop: `maxFiles`, `maxBytes`, `accept[]`, `received {files, bytes}`, `label`, `lastUsedAt` | `{nodeId}`; `{createdBy}`; `{expiresAt}` |
+| `uploadScans` | `key`, `scan` (the verdict of an upload not yet recorded; kept 30 days) | `key` unique |
+| `fileInsights` | `key` (the blob's), `status`, `tags[]`, `description`, `language` (what the AI said) | `key` unique |
+| `aiUsage` | `month`, `files`, `inputTokens`, `outputTokens` | `month` unique |
+| `sweepLocks` | one row, `heldBy`, `until` (one sweep at a time) | `_id` |
+| `tokenUploads` | what a scoped token has uploaded: `files`, `bytes`, `keys[]`, `expiresAt` | TTL on `expiresAt` |
 | `usages` | `fileId`, `app`, `refType`, `refId`, `label`, `url` | `{fileId}`; `{app, refType, refId, fileId}` unique |
 | `fileTexts` (the extracted text, its own collection) | `key` (the blob's), `status` (`extracted`, `none`, `failed`), `text` (at most 200 KB), `truncated`; `blobs.textAt` marks a blob that has been read | `{key}` unique; `blobs` `{textAt, _id}` for the backfill; names, tags and the tree stay on `nodes` |
-| `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | owned by `@softistx/notify-mongo`; the recipient is `(issuer, account)` | the package's own |
 | `auditEvents` | `at`, `actor {type: MEMBER, CLIENT, TOKEN, LINK; id; label}` (`API_KEY` is deprecated and never written), `action`, `target {type, id, name}`, `ipHash`, `meta` | `{at, _id}`; `{target.id, at}`; `{actor.id, at}`; TTL 365 days |
 
 Rules that follow from the model:
@@ -172,7 +177,7 @@ Rules that follow from the model:
 | Kind | Accepts | Max bytes | Sizes | Notes |
 | --- | --- | --- | --- | --- |
 | `files` | any type (needs UP-1) | 95 MiB (Q1) | `thumb`, `preview`, `square`, `portrait`, `story`, `landscape` | sniffed where a signature is known; a type outside the inline-safe list is served as `attachment` |
-| `avatars` | JPEG, PNG, WebP | 10 MiB | `s`, `m` | account and workspace pictures, `keepOriginal: false` |
+| `logos` | JPEG, PNG, WebP | 1 MiB | none | a workspace's logo, stored as sent, outside the quota |
 
 - `cacheControl: 'private, no-cache'` on `files`: a reader can lose access (a revoked grant, a
   revoked link), so every use revalidates, `authorizeRead` runs, and an unchanged file costs a
@@ -330,7 +335,7 @@ scoped token 60 a minute; per link see §3.8. Uploads fail closed when Redis doe
   `trashRootId` (one `updateMany` on `ancestors`). Trashed nodes leave lists, search, links
   (404) and grants' effect. `restoreNodes` puts them back (to the owner's root, with a
   suffixed name, when the parent or the name is gone). `purgeNodes` and `emptyTrash` delete for
-  good (owner or admin). The retention job purges after `trashDays` (30).
+  good (the owner only, of what is in their own trash). The retention job purges after `trashDays` (30).
 - **Purge** removes the node, its versions, grants, stars, links, usages, search document,
   decrements `blobs.refs`; the sweep removes released blobs and their renditions.
 - **Quota**: `workspaces.quotaBytes` (default 10 GiB, Q8), set by an operator on

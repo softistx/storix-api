@@ -6,6 +6,7 @@ import {
   isFocal,
   roundFocal,
   sameFocal,
+  sizeOwner,
 } from "./focal.rules";
 
 describe("isFocal", () => {
@@ -85,5 +86,14 @@ describe("focalChange", () => {
       status: "PROCESSING",
       ...queued,
     });
+  });
+});
+
+describe("sizeOwner", () => {
+  test("a preview is the blob's, a crop the focal point's", () => {
+    const point = { x: 0.9, y: 0.5 };
+    expect(sizeOwner("thumb", "k", point)).toBe("k");
+    expect(sizeOwner("square", "k", point)).toBe(cropsKeyOf("k", point));
+    expect(sizeOwner("square", "k", null)).toBe("k");
   });
 });

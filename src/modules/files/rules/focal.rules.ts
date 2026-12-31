@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Focal } from "./crops.rules";
+import { CROP_SIZES, type Focal } from "./crops.rules";
 
 // A coordinate is a number from 0 to 1 (fractions of the picture).
 export const isFocal = (focal: Focal) =>
@@ -37,6 +37,17 @@ export function cropsKeyOf(blobKey: string, focal: Focal | null | undefined) {
     .digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+
+// The key a size of a blob is stored under: the blob's own for the previews,
+// that of the focal point for the crops.
+export const sizeOwner = (
+  size: string,
+  blobKey: string,
+  focal: Focal | null | undefined,
+) =>
+  (CROP_SIZES as readonly string[]).includes(size)
+    ? cropsKeyOf(blobKey, focal)
+    : blobKey;
 
 // What a moved focal point writes on a picture's nodes. With a queue, the
 // crops alone are made again for a `READY` file, the full job otherwise.

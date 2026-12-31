@@ -257,18 +257,35 @@ export function renditionsHandler(
       const last = attempt >= attempts;
       throw await giveUp(mongo, { key, scope, focal, error, last });
     }
-    await setStatus(mongo, key, "READY", {
+    await finishRendered(
+      { ...deps, mongo },
+      { workspaceId, key, kind },
       scope,
-      authoritative: true,
-      rendered: { focal: focal ?? null },
-    });
-    if (scope === "file" && kind === "image") {
-      await deps.announce?.(workspaceId, key);
-    }
-    await pruneCrops({ ...deps, mongo }, workspaceId, key).catch((error) =>
-      console.warn(`renditions ${key}: crops not pruned: ${error}`),
+      focal,
     );
   };
+}
+
+// The files are stored: the nodes at this point are `READY`, the new file is
+// announced and the crops no node asks for are removed.
+async function finishRendered(
+  deps: RenditionsWorkDeps & { mongo: FilesMongo },
+  job: { workspaceId: string; key: string; kind: string },
+  scope: "file" | "crops",
+  focal: Focal | null | undefined,
+) {
+  const { workspaceId, key, kind } = job;
+  await setStatus(deps.mongo, key, "READY", {
+    scope,
+    authoritative: true,
+    rendered: { focal: focal ?? null },
+  });
+  if (scope === "file" && kind === "image") {
+    await deps.announce?.(workspaceId, key);
+  }
+  await pruneCrops(deps, workspaceId, key).catch((error) =>
+    console.warn(`renditions ${key}: crops not pruned: ${error}`),
+  );
 }
 
 // A job that failed: on a permanent error or its last attempt the nodes are

@@ -186,15 +186,13 @@ describe("pictures with a scanner", () => {
       headers: { "content-type": "image/png" },
     });
 
-  test("while the scanner is down, a re-encoded avatar is accepted and a logo refused", async () => {
+  test("while the scanner is down, a logo is refused", async () => {
     scan.answer("down");
-    expect((await picture("avatars")).status).toBe(200);
     expect((await picture("logos")).status).toBe(503);
   });
 
-  test("an infected picture is refused on both", async () => {
+  test("an infected logo is refused", async () => {
     scan.answer("infected");
-    expect((await picture("avatars")).status).toBe(422);
     expect((await picture("logos")).status).toBe(422);
   });
 });

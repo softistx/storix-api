@@ -127,3 +127,21 @@ describe("workspace settings", () => {
     });
   });
 });
+
+describe("who changes the settings", () => {
+  test("a member is refused and nothing changes", async () => {
+    const w = await world();
+    const workspace = await w.workspaceOf();
+    const at = { workspace: workspace.id };
+    const { user } = await w.join(workspace, "MEMBER");
+    const refused = await w.send(user, UPDATE, {
+      ...at,
+      variables: { input: { trashDays: 7 } },
+    });
+    expect(refused.errors?.[0]?.extensions?.["code"]).toBe(
+      "auth.errors.forbidden",
+    );
+    const read = await w.send(workspace.owner, READ, at);
+    expect(read.data?.["workspace"].settings.trashDays).toBe(30);
+  });
+});

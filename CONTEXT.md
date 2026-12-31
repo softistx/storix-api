@@ -165,7 +165,7 @@ when a code lacks a message in English or French.
 | `files.errors.in-use` | `trashNodes` without `force` named a file, or a folder holding one, that a client app uses (409, field `ids`). |
 | `quotas.errors.exceeded` | The file does not fit in what the workspace has left of its quota (413). The `/media` PUT answers it from the declared length before reading the body (nothing is stored); `addFile` answers it when the recorded size does not fit (the object is deleted). |
 | `storage.errors.too-large` | An upload is larger than its kind allows (413); `params.limitMib` is the limit. |
-| `storage.errors.unsupported-type` | The content type is not one the kind accepts (`avatars`, `logos`: JPEG, PNG, WebP), or the first bytes are not the declared type's (415). |
+| `storage.errors.unsupported-type` | The content type is not one the kind accepts (`logos`: JPEG, PNG, WebP), or the first bytes are not the declared type's (415). |
 | `storage.errors.empty` | The upload has no bytes (400). |
 | `storage.errors.rate-limited` | Too many uploads for this account in this workspace (429); `params.seconds` and `extensions.retryAfter` say when to retry, and the `Retry-After` header too. |
 | `storage.errors.unavailable` | The object store did not answer, or is not configured (503). |

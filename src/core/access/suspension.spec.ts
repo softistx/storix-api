@@ -16,7 +16,7 @@ async function suspended() {
 }
 
 const upload = (
-  path: "files" | "avatars",
+  path: "files" | "logos",
   workspaceId: string,
   headers: Record<string, string>,
 ) =>
@@ -92,9 +92,9 @@ describe("a suspended workspace", () => {
     expect(world.codeOf(write)).toBe(SUSPENDED);
   });
 
-  test("refuses uploads of files and avatars", async () => {
+  test("refuses uploads of files and logos", async () => {
     const { workspace } = await suspended();
-    for (const path of ["files", "avatars"] as const) {
+    for (const path of ["files", "logos"] as const) {
       const answer = await upload(path, workspace.id, workspace.owner.headers);
       expect(await refusalOf(answer)).toEqual([403, SUSPENDED]);
     }

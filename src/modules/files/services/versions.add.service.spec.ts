@@ -69,23 +69,6 @@ describe("versions of a file: adding", () => {
     expect(await a.versions(id)).toHaveLength(2);
   });
 
-  test("a file made before versions gets its version 1 when they are first read", async () => {
-    const a = await versionsArea(files);
-    const file = await a.add("a.txt", "one");
-    await a.mongo.db.versions.raw.deleteMany({});
-    await a.mongo.db.nodes.raw.updateOne(
-      { name: "a.txt" },
-      { $set: { currentVersionId: null } },
-    );
-    await a.mongo.db.blobs.raw.updateOne(
-      { key: file.key },
-      { $set: { refs: 1 } },
-    );
-    const list = await a.versions(file.id);
-    expect(list.map((v) => v.number)).toEqual([1]);
-    expect((await a.mongo.db.blobs.findFirst({ key: file.key }))?.refs).toBe(2);
-  });
-
   test("a folder, an unknown key and an unknown file are refused", async () => {
     const a = await versionsArea(files);
     const file = await a.add("a.txt", "one");

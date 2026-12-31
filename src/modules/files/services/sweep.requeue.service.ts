@@ -21,7 +21,7 @@ export async function requeueOne(
   point: Focal | null,
   tries: number,
 ): Promise<"requeued" | "failed" | "skipped" | "down"> {
-  const { queue, workspaceId, scope, field } = step;
+  const { workspaceId, field } = step;
   const nodes = mongo.db.nodes.raw;
   const where = {
     blobKey: key,
@@ -32,30 +32,8 @@ export async function requeueOne(
     const done = await nodes.updateMany(where, { $set: { [field]: "FAILED" } });
     return done.modifiedCount > 0 ? "failed" : "skipped";
   }
-  try {
-    await queue.add(
-      {
-        workspaceId,
-        key,
-        focalPoint: point,
-        ...(scope === "crops" && { crops: true }),
-      },
-      {
-        id: renditionJobId(
-          { workspaceId, key, focalPoint: point },
-          // Unique per attempt: the counter is reset to 0 by a READY, a
-          // focal move or a new version, and the queue keeps the first job
-          // of an id it already holds (failed ones for 7 days).
-          `stuck${tries + 1}-${crypto.randomUUID()}`,
-        ),
-      },
-    );
-  } catch (error) {
-    step.log(
-      `stuck renditions ${workspaceId}: ${key} not queued: ${error instanceof Error ? error.message : error}`,
-    );
-    return "down";
-  }
+  const job = { workspaceId, key, focalPoint: point };
+  if (!(await queueAgain(step, job, tries))) return "down";
   // On purpose a raw write, past the optimistic lock and the audit: the
   // sweep works at blob level, not on a node's versions.
   await nodes.updateMany(where, {
@@ -63,4 +41,29 @@ export async function requeueOne(
     $set: { renditionsAt: step.now },
   });
   return "requeued";
+}
+
+// Queues the job once more. False when the queue does not answer (logged).
+async function queueAgain(
+  step: RequeueStep,
+  job: { workspaceId: string; key: string; focalPoint: Focal | null },
+  tries: number,
+): Promise<boolean> {
+  try {
+    await step.queue.add(
+      { ...job, ...(step.scope === "crops" && { crops: true }) },
+      {
+        // Unique per attempt: the counter is reset to 0 by a READY, a focal
+        // move or a new version, and the queue keeps the first job of an id
+        // it already holds (failed ones for 7 days).
+        id: renditionJobId(job, `stuck${tries + 1}-${crypto.randomUUID()}`),
+      },
+    );
+    return true;
+  } catch (error) {
+    step.log(
+      `stuck renditions ${job.workspaceId}: ${job.key} not queued: ${error instanceof Error ? error.message : error}`,
+    );
+    return false;
+  }
 }

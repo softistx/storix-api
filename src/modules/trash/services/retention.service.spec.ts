@@ -65,6 +65,29 @@ describe("trash retention", () => {
     });
   });
 
+  test("entries with no owner never fill a run", async () => {
+    const a = await trashArea(files);
+    const file = await files.addFile(a.owner, a.id, a.root.id, "a.txt", "a");
+    await a.trash([file]);
+    await a.mongo.db.nodes.raw.insertMany(
+      [1, 2, 3].map((n) => ({
+        type: "FILE",
+        name: `orphan-${n}`,
+        parentId: null,
+        ownerId: null,
+        spaceId: "space",
+        trashRootId: null,
+        trashedAt: new Date(Date.now() - 100 * DAY),
+      })) as never,
+    );
+    const report = await retainTrash(a.mongo, a.core(), a.id, {
+      days: 0,
+      now: () => new Date(Date.now() + DAY),
+      entries: 1,
+    });
+    expect(report).toEqual({ entries: 1, removed: 1, failed: 0 });
+  });
+
   test("retainTrashAll settles every workspace", async () => {
     const a = await trashArea(files);
     const file = await files.addFile(

@@ -1,6 +1,13 @@
 import { type MediaBucket, mediaPlace } from "@softistx/alxia-media";
+import type { NodeDoc } from "@/modules/nodes/public";
 import type { FilesMongo } from "../models";
-import { CROP_SIZES, cropsKeyOf, type Focal } from "../rules";
+import {
+  CROP_SIZES,
+  cropsKeyOf,
+  type Focal,
+  sizeOwner,
+  sizesOf,
+} from "../rules";
 import type { MadeRendition } from "../utils";
 
 export interface CropsDeps {
@@ -26,13 +33,58 @@ export async function storeRenditions(
     );
   }
   for (const one of made) {
-    const owner = (CROP_SIZES as readonly string[]).includes(one.size)
-      ? cropsKey
-      : job.key;
+    const owner = sizeOwner(one.size, job.key, job.focal);
     await deps.bucket.put({ key: place(owner, one.size) }, one.bytes, {
       type: one.contentType,
     });
   }
+}
+
+// Settles a restored file whose every size is already stored for its blob and
+// its focal point: `READY` under that crops key, with nothing to queue. Null
+// when a size is missing, the store cannot say, or the scan has not cleared the
+// blob: the caller queues the job. Run once the file is committed, so that
+// `pruneCrops` keeps the crops found.
+export async function settleStored(
+  deps: { mongo: FilesMongo; bucket: MediaBucket | undefined },
+  workspaceId: string,
+  node: NodeDoc,
+): Promise<NodeDoc | null> {
+  const { mongo, bucket } = deps;
+  const key = node.blobKey ?? "";
+  if (!bucket) return null;
+  const blob = await mongo.db.blobs.findFirst({ key });
+  if (blob?.scan === "PENDING" || blob?.scan === "INFECTED") return null;
+  const place = mediaPlace("files", `workspaces/${workspaceId}`);
+  // A `MediaBucket` has no `exists`: each object is opened and dropped unread.
+  const found = await Promise.all(
+    sizesOf(node.mimeType ?? "").map(async (size) => {
+      const object = await bucket.open({
+        key: place(sizeOwner(size, key, node.focalPoint), size),
+      });
+      await object?.stream.cancel();
+      return object !== null && object !== undefined;
+    }),
+  ).catch(() => [false]);
+  if (!found.every(Boolean)) return null;
+  const cropsKey = cropsKeyOf(key, node.focalPoint);
+  if (cropsKey !== key) {
+    await mongo.db.blobs.raw.updateOne(
+      { key },
+      { $addToSet: { crops: cropsKey } },
+    );
+  }
+  const settled = { status: "READY" as const, cropsKey };
+  await mongo.db.nodes.updateMany(
+    {
+      _id: node._id,
+      status: "PROCESSING",
+      currentVersionId: node.currentVersionId,
+    },
+    { ...settled, renditionRequeues: 0 },
+    { audit: false },
+  );
+  return { ...node, ...settled };
 }
 
 // Forgets and deletes the crops of the focal points no node of the blob uses

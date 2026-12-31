@@ -33,13 +33,15 @@ import {
 import { discardObject, isQuotaExceeded, storedObject } from "../utils";
 import { accounted } from "./accounting.service";
 import { KeyRecorded, recordBlob, releaseBlob } from "./blob.service";
+import { settleStored } from "./crops.service";
 import { enqueue, enqueueExtraction } from "./enqueue.service";
 
-// The row for the blob a file holds now, as its version 1, made in the caller's transaction. A file that
-// `addFile` recorded gets it at once; a file recorded before versions existed,
-// or a copy, gets it here the first time a version is read or changed. The
-// blob's `refs` is the caller's: `addFile` creates the blob already held by
-// the row; `ensureVersions` raises it.
+// The row for the blob a file holds now, as its version 1, made in the
+// caller's transaction. `addFile` and a copy make it with the file; a file
+// recorded before versions existed got it from the `versions-backfill`
+// migration, or gets it from `ensureVersions`. The blob's `refs` is the
+// caller's: `addFile` and `copyNodes` take the row's hold with the node's;
+// `ensureVersions` raises it.
 export async function makeFirstVersion(
   tx: FilesMongo,
   node: NodeDoc,
@@ -62,14 +64,18 @@ export async function makeFirstVersion(
   return { ...node, currentVersionId: row._id };
 }
 
-// The file with a current version: a file made before versions existed gets
-// its version 1 holding the blob it has, and that blob one more hold.
+// The file with a current version: one that has none gets its version 1
+// holding the blob it has, and that blob one more hold. Only the writes call
+// it, and it stays beside the backfill migration: a deploy migrates while the
+// old API still serves, so a copy made between the migration and the switch has
+// no version row. Without it, a new version would release a blob still held.
 export async function ensureVersions(
   tx: FilesMongo,
   node: NodeDoc,
 ): Promise<NodeDoc> {
   if (node.currentVersionId || !node.blobKey) return node;
-  const made = await makeFirstVersion(tx, node, node.ownerId ?? "");
+  const createdBy = node.ownerId ?? node.createdBy ?? "";
+  const made = await makeFirstVersion(tx, node, createdBy);
   await tx.db.blobs.updateMany({ key: node.blobKey }, { $inc: { refs: 1 } });
   return made;
 }
@@ -85,6 +91,8 @@ export interface Pushed {
   status: "READY" | "PROCESSING";
   note: string | null;
   restoredFrom: number | null;
+  // The restored version's focal point; an upload starts at the centre.
+  focalPoint?: NodeDoc["focalPoint"];
 }
 
 // Appends a version to a file and makes it current, in the caller's
@@ -93,8 +101,9 @@ export interface Pushed {
 // a rolled-back transaction leaves no gap. The file's previous blob stays held
 // by its version row; a restored blob is held once more (no object is made);
 // a fresh blob is recorded and counts in the quota (`quotas.errors.exceeded`).
-// The counters follow who holds each blob (`accounted`). A new picture
-// starts with the centre as its focal point. Answers the file as it is now.
+// The counters follow who holds each blob (`accounted`). The row replaced
+// keeps the focal point the file had; the new one takes `input.focalPoint`
+// (the centre for an upload). Answers the file as it is now.
 export async function pushVersion(
   tx: FilesMongo,
   core: WorkspacesMongo,
@@ -116,6 +125,14 @@ async function appendVersion(tx: FilesMongo, file: NodeDoc, input: Pushed) {
     limit: 1,
   });
   const number = (last?.number ?? 0) + 1;
+  const focalPoint = input.focalPoint ?? null;
+  if (file.currentVersionId) {
+    await tx.db.versions.updateMany(
+      { _id: file.currentVersionId },
+      { focalPoint: file.focalPoint ?? null },
+      { audit: false },
+    );
+  }
   if (input.fresh) {
     await recordBlob(tx, input.blob.key, input.blob, 2, input.accountId);
   } else {
@@ -133,6 +150,7 @@ async function appendVersion(tx: FilesMongo, file: NodeDoc, input: Pushed) {
     createdBy: input.accountId,
     note: input.note,
     restoredFrom: input.restoredFrom,
+    focalPoint,
   });
   const updated = await tx.db.nodes.as(input.accountId).update(file._id, {
     blobKey: input.blob.key,
@@ -146,11 +164,19 @@ async function appendVersion(tx: FilesMongo, file: NodeDoc, input: Pushed) {
     renditionRequeues: 0,
     ...(input.status === "PROCESSING" && { renditionsAt: new Date() }),
     currentVersionId: row._id,
-    ...(input.fresh && { focalPoint: null }),
+    focalPoint,
   });
   // The node no longer holds its previous blob; its version row does.
   await releaseBlob(tx, file.blobKey ?? "", 1);
   return { node: updated, number };
+}
+
+interface AddedVersion {
+  workspaceId: string;
+  accountId: Who;
+  id: string;
+  key: string;
+  note: string | null;
 }
 
 export type VersionDoc = Awaited<
@@ -176,8 +202,8 @@ async function versionOf(tx: FilesMongo, node: NodeDoc, versionId: string) {
 }
 
 // The versions of a file of the caller's tree, newest first, and the id of the
-// current one. A file recorded before versions existed (or a copy) gets its
-// version 1 here, once.
+// current one. It writes nothing: every file has its version 1 from its upload,
+// its copy or the backfill migration.
 export async function listVersions(
   mongo: FilesMongo,
   input: { id: string; accountId: Who },
@@ -190,18 +216,33 @@ export async function listVersions(
   );
   if (node.type !== "FILE") throw notAFile();
   if (node.trashedAt) throw nodeNotFound();
-  const current = node.currentVersionId
-    ? node
-    : await mongo.transaction(async (tx) => {
-        await lockTreesOf(nodesMongo(tx), [input.id]);
-        const fresh = await liveFile(tx, input.id, input.accountId, "VIEWER");
-        return ensureVersions(tx, fresh);
-      });
   const rows = await mongo.db.versions.findMany({
     filter: { fileId: node._id },
     sort: { number: -1 },
   });
-  return { rows, currentId: current.currentVersionId?.toHexString() ?? null };
+  return { rows, currentId: node.currentVersionId?.toHexString() ?? null };
+}
+
+// The transaction of `addVersion`, under the tree lock.
+async function appendUpload(
+  tx: FilesMongo,
+  core: WorkspacesMongo,
+  input: AddedVersion,
+  object: { size: number; mimeType: string },
+  status: Pushed["status"],
+) {
+  await lockTreesOf(nodesMongo(tx), [input.id]);
+  const before = await liveFile(tx, input.id, input.accountId, "EDITOR");
+  const pushed = await pushVersion(tx, core, before, {
+    workspaceId: input.workspaceId,
+    accountId: accountOf(input.accountId),
+    blob: { key: input.key, ...object },
+    fresh: true,
+    status,
+    note: input.note,
+    restoredFrom: null,
+  });
+  return { ...pushed, before };
 }
 
 // Puts an uploaded object (the key `PUT /media/files` answered) into a file as
@@ -215,32 +256,14 @@ export async function addVersion(
   bucket: MediaBucket | undefined,
   renditions: RenditionsQueue | undefined,
   extraction: ExtractionQueue | undefined,
-  input: {
-    workspaceId: string;
-    accountId: Who;
-    id: string;
-    key: string;
-    note: string | null;
-  },
+  input: AddedVersion,
 ): Promise<{ node: NodeDoc; before: NodeDoc; number: number }> {
   const object = await storedObject(bucket, input.workspaceId, input.key);
   const rendered = renditions && renditionKindOf(object.mimeType) !== null;
   try {
+    const status = rendered ? "PROCESSING" : "READY";
     const done = await named(() =>
-      mongo.transaction(async (tx) => {
-        await lockTreesOf(nodesMongo(tx), [input.id]);
-        const before = await liveFile(tx, input.id, input.accountId, "EDITOR");
-        const pushed = await pushVersion(tx, core, before, {
-          workspaceId: input.workspaceId,
-          accountId: accountOf(input.accountId),
-          blob: { key: input.key, ...object },
-          fresh: true,
-          status: rendered ? "PROCESSING" : "READY",
-          note: input.note,
-          restoredFrom: null,
-        });
-        return { ...pushed, before };
-      }),
+      mongo.transaction((tx) => appendUpload(tx, core, input, object, status)),
     );
     const node = rendered
       ? await enqueue(
@@ -266,62 +289,84 @@ export async function addVersion(
   }
 }
 
+interface Restored {
+  workspaceId: string;
+  accountId: Who;
+  id: string;
+  versionId: string;
+  note: string | null;
+}
+
+// The transaction of `restoreVersion`, under the tree lock. `rendered`: the
+// restored blob has previews, which the file waits for.
+async function appendRestored(
+  tx: FilesMongo,
+  core: WorkspacesMongo,
+  input: Restored,
+  renders: boolean,
+) {
+  await lockTreesOf(nodesMongo(tx), [input.id]);
+  const before = await ensureVersions(
+    tx,
+    await liveFile(tx, input.id, input.accountId, "EDITOR"),
+  );
+  const source = await versionOf(tx, before, input.versionId);
+  if (before.currentVersionId?.equals(source._id)) throw isCurrent();
+  const rendered = renders && renditionKindOf(source.mimeType) !== null;
+  const pushed = await pushVersion(tx, core, before, {
+    workspaceId: input.workspaceId,
+    accountId: accountOf(input.accountId),
+    blob: {
+      key: source.blobKey,
+      size: source.size,
+      mimeType: source.mimeType,
+    },
+    fresh: false,
+    status: rendered ? "PROCESSING" : "READY",
+    note: input.note,
+    restoredFrom: source.number,
+    focalPoint: source.focalPoint,
+  });
+  return { ...pushed, before, from: source.number, rendered };
+}
+
 // Makes a new current version that holds the blob of an older one: the object
 // is shared (`blobs.refs`), so none is stored and the quota is untouched. The
-// older version stays in the list. `not-found` for a version this file does
-// not have, `is-current` for the current one. A picture or a PDF has its sizes
-// made again (they are the blob's, so the same ones are written).
+// older version stays in the list and gives the file its focal point back.
+// `not-found` for a version this file does not have, `is-current` for the
+// current one. A picture or a PDF whose sizes are all stored for that point is
+// `READY` at once (`settleStored`); else they are made again.
 export async function restoreVersion(
   mongo: FilesMongo,
   core: WorkspacesMongo,
+  bucket: MediaBucket | undefined,
   renditions: RenditionsQueue | undefined,
-  input: {
-    workspaceId: string;
-    accountId: Who;
-    id: string;
-    versionId: string;
-    note: string | null;
-  },
+  input: Restored,
 ): Promise<{ node: NodeDoc; before: NodeDoc; from: number; number: number }> {
   const done = await named(() =>
-    mongo.transaction(async (tx) => {
-      await lockTreesOf(nodesMongo(tx), [input.id]);
-      const before = await ensureVersions(
-        tx,
-        await liveFile(tx, input.id, input.accountId, "EDITOR"),
-      );
-      const source = await versionOf(tx, before, input.versionId);
-      if (before.currentVersionId?.equals(source._id)) throw isCurrent();
-      const rendered = renditions && renditionKindOf(source.mimeType) !== null;
-      const pushed = await pushVersion(tx, core, before, {
-        workspaceId: input.workspaceId,
-        accountId: accountOf(input.accountId),
-        blob: {
-          key: source.blobKey,
-          size: source.size,
-          mimeType: source.mimeType,
-        },
-        fresh: false,
-        status: rendered ? "PROCESSING" : "READY",
-        note: input.note,
-        restoredFrom: source.number,
-      });
-      return { ...pushed, before, from: source.number, rendered };
-    }),
+    mongo.transaction((tx) =>
+      appendRestored(tx, core, input, renditions !== undefined),
+    ),
   );
-  const node = done.rendered
-    ? await enqueue(
-        mongo,
-        renditions as RenditionsQueue,
-        {
-          workspaceId: input.workspaceId,
-          key: done.node.blobKey ?? "",
-          focalPoint: done.node.focalPoint ?? null,
-        },
-        done.node,
-        crypto.randomUUID(),
-      )
-    : done.node;
+  if (!done.rendered || !renditions) return done;
+  const ready = await settleStored(
+    { mongo, bucket },
+    input.workspaceId,
+    done.node,
+  );
+  if (ready) return { ...done, node: ready };
+  const job = {
+    workspaceId: input.workspaceId,
+    key: done.node.blobKey ?? "",
+    focalPoint: done.node.focalPoint ?? null,
+  };
+  const node = await enqueue(
+    mongo,
+    renditions,
+    job,
+    done.node,
+    crypto.randomUUID(),
+  );
   return { ...done, node };
 }
 
@@ -391,26 +436,57 @@ export interface RetentionReport {
   failed: number;
 }
 
-// The files that have a version to drop: more than one version, and either
-// more than `max` of them or one older than `days` (a lone version is the
-// current one).
-async function candidates(mongo: FilesMongo, cutoff: Date, max: number) {
+// The files that have a version to drop: more than `max` versions, or one
+// older than `days` that is not the current one. Only files that can be
+// settled are taken (an owner, whose tree is locked, and a current version),
+// the oldest version first, so that none fills the window of a run for good.
+async function candidates(
+  mongo: FilesMongo,
+  input: { cutoff: Date; max: number; limit: number },
+) {
+  const old = {
+    $filter: {
+      input: "$rows",
+      cond: { $ne: ["$$this.id", "$node.currentVersionId"] },
+    },
+  };
   const found = await mongo.db.versions.raw
     .aggregate<{ _id: NodeDoc["_id"] }>([
       {
         $group: {
           _id: "$fileId",
           n: { $sum: 1 },
-          oldest: { $min: "$createdAt" },
+          rows: { $push: { id: "$_id", at: "$createdAt" } },
+        },
+      },
+      { $match: { n: { $gt: 1 } } },
+      {
+        $lookup: {
+          from: "nodes",
+          localField: "_id",
+          foreignField: "_id",
+          as: "node",
+        },
+      },
+      { $unwind: "$node" },
+      {
+        $match: {
+          "node.ownerId": { $type: "string" },
+          "node.currentVersionId": { $type: "objectId" },
+        },
+      },
+      {
+        $addFields: {
+          oldest: { $min: { $map: { input: old, in: "$$this.at" } } },
         },
       },
       {
         $match: {
-          n: { $gt: 1 },
-          $or: [{ n: { $gt: max } }, { oldest: { $lt: cutoff } }],
+          $or: [{ n: { $gt: input.max } }, { oldest: { $lt: input.cutoff } }],
         },
       },
-      { $limit: FILES_PER_RUN },
+      { $sort: { oldest: 1, _id: 1 } },
+      { $limit: input.limit },
     ])
     .toArray();
   return found.map((row) => row._id);
@@ -435,8 +511,8 @@ export async function retainVersions(
   const now = (options.now ?? (() => new Date()))();
   const cutoff = new Date(now.getTime() - days * DAY_MS);
   const report: RetentionReport = { files: 0, removed: 0, failed: 0 };
-  const ids = await candidates(mongo, cutoff, max);
-  for (const fileId of ids.slice(0, options.files ?? ids.length)) {
+  const limit = options.files ?? FILES_PER_RUN;
+  for (const fileId of await candidates(mongo, { cutoff, max, limit })) {
     try {
       const node = await mongo.db.nodes.findFirst({ _id: fileId });
       if (!node?.ownerId) continue;
