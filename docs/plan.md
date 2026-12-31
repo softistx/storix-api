@@ -136,7 +136,7 @@ ObjectIds; account ids are opaque strings from the identity port.
 | Collection | Key fields | Key indexes |
 | --- | --- | --- |
 | `nodes` | `type` (`FOLDER`, `FILE`), `name`, `parentId` (null = a root), `ancestors[]` (root first), `ownerId` (account) or `spaceId` (a client's app space), files: `currentVersionId`, `blobKey`, `mimeType`, `size`, `family`, `tags[]`, `meta{}`, `focalPoint`, `cropsKey`, `status` and `cropsStatus` (`READY`, `PROCESSING`, `FAILED`), `renditionRequeues`, `renditionsAt`, `trashedAt`, `trashedBy`, `trashRootId`, `treeRev`, `version`; soft delete, optimistic lock | `{parentId, ownerId, spaceId, name}` unique, collation `en` strength 2, partial on not trashed; one root per member; `{parentId, type, name, _id}`; `{parentId, updatedAt, _id}`; `{parentId, size, _id}`; `{ancestors}`; `{ownerId, parentId}`; `{tags}`; `{trashedAt}` partial; `{blobKey}` |
-| `versions` | `fileId`, `number`, `blobKey`, `size`, `mimeType`, `createdBy`, `note`, `restoredFrom` | `{fileId, number}` unique; `{blobKey}`; `{createdAt}` |
+| `versions` | `fileId`, `number`, `blobKey`, `size`, `mimeType`, `createdBy`, `note`, `restoredFrom`, `focalPoint` | `{fileId, number}` unique; `{blobKey}`; `{createdAt}` |
 | `blobs` | `key` (the media key), `size`, `mimeType`, `refs` (count of the nodes and version rows holding it), `releasedAt`, `crops[]`, `textAt`, `aiAt`, `scan`, `uploadedBy` | `key` unique; `{refs, releasedAt}` |
 | `grants` | `nodeId`, `principal {type: MEMBER or TEAM, id}`, `role` (`VIEWER`, `EDITOR`), `grantedBy` | `{nodeId, principal.type, principal.id}` unique; `{principal.type, principal.id}` |
 | `teams` | `name`, `memberIds[]` | `name` unique (collation); `{memberIds}` |

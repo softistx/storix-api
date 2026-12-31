@@ -5,6 +5,7 @@
 - Envoyer une nouvelle version d'un fichier garde l'ancienne. Une note de 500
   caractères au plus peut l'accompagner.
 - Restaurer une ancienne version en crée une nouvelle : rien n'est écrasé.
+  Le fichier reprend le point focal qu'il avait avec cette version.
 - On peut supprimer une version, sauf la version courante.
 - Envoyer une version saine, ou en restaurer une, rend de nouveau lisible un
   fichier bloqué par l'[antivirus](03-fichiers.md#antivirus).

@@ -146,6 +146,12 @@ export const versions = defineCollection({
     createdBy: z.string().min(1),
     note: z.string().nullable().default(null),
     restoredFrom: z.number().int().positive().nullable().default(null),
+    // The focal point the file had while this version was current, written when
+    // another version replaces it: a restore puts it back. Null is the centre.
+    focalPoint: z
+      .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
+      .nullable()
+      .default(null),
   }),
   timestamps: true,
   indexes: [

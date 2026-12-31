@@ -75,6 +75,7 @@ export const versionMutations: Pick<
     const { node, from, number } = await restoreVersion(
       filesMongo(scope.mongo),
       workspacesMongo(ctx.tenancy.core),
+      ctx.media,
       ctx.renditions,
       {
         workspaceId: scope.tenant.id,
