@@ -317,12 +317,12 @@ Any operation can answer 403 with this code.
 
 **Why and fix, by code:**
 - `not-found` (404; a `files` object is also 404 until `addFile` records its key, and for any member but its owner): the key is not in the workspace named by `x-storix-workspace`. A key of another workspace, an unknown one and a caller who may not read are the same answer. Send the header of the workspace that stored the file.
-- `too-large` (413, `params.limitMib`): the `Content-Length` is over the kind's limit (`files` 95 MiB, `avatars` 10 MiB, `logos` 1 MiB); nothing was read or stored.
-- `unsupported-type` (415): `avatars` and `logos` take JPEG, PNG and WebP only, and the first bytes must match the declared `Content-Type`. `files` takes any type.
+- `too-large` (413, `params.limitMib`): the `Content-Length` is over the kind's limit (`files` 95 MiB, `logos` 1 MiB); nothing was read or stored.
+- `unsupported-type` (415): `logos` takes JPEG, PNG and WebP only, and the first bytes must match the declared `Content-Type`. `files` takes any type.
 - `empty` (400): a zero-length body. `interrupted` (400): the body ended short of, or ran past, its `Content-Length`; send it again.
 - `rate-limited` (429): 30 uploads a minute per account and workspace (burst 60). Wait `params.seconds` (also the `Retry-After` header). Uploads fail closed: with Redis down the answer is the same 429 with `params.seconds` 5.
 - `unavailable` (503): `S3_BUCKET`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` are not all set, or the store did not answer. Locally run `bun run services:up` and copy the `S3_*` lines of `.env.example`.
-- `unprocessable` (422): an avatar could not be decoded or is smaller than 64 px on its short side; nothing stays stored. Send a valid JPEG, PNG or WebP.
+- `unprocessable` (422): a picture could not be decoded; no kind re-encodes pictures today.
 - `stalled` (408): the client sent nothing for 60 seconds during the upload; send it again and keep the connection moving.
 - `range-not-satisfiable` (416): the `Range` starts past the end; `Content-Range: bytes */<size>` carries the size.
 - A guest or a refused token is 401 `auth.errors.unauthenticated`, and a request with no workspace header 400 `workspaces.errors.workspace-required`.
@@ -373,7 +373,7 @@ Any operation can answer 403 with this code.
 
 **When:** `addFile` named a `key` (field `key`) that is not a recordable upload.
 
-**Why:** the object is looked up under this workspace's `files` prefix, so a key of another workspace or of another kind (an avatar), a malformed key and a key never uploaded all fail alike; so does an empty object and a key a file already holds (a key is recorded once).
+**Why:** the object is looked up under this workspace's `files` prefix, so a key of another workspace or of another kind (a logo), a malformed key and a key never uploaded all fail alike; so does an empty object and a key a file already holds (a key is recorded once).
 
 **Fix:** upload again with `PUT /media/files` in the same workspace (`x-storix-workspace`) and record the key it answers, once. For a second file, upload again.
 

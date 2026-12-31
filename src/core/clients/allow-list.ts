@@ -188,7 +188,7 @@ export const clientFields: Readonly<
   },
 };
 
-// Media kinds a client may use; `avatars` is a person's.
+// Media kinds a client may use.
 export const clientMediaKinds = {
   files: { read: "FILES_READ", write: "FILES_WRITE" },
 } as const satisfies Record<string, { read: ClientScope; write: ClientScope }>;

@@ -33,12 +33,12 @@ describe("addFile refusals and races", () => {
       r.errors?.[0]?.extensions?.code;
     const foreign = await files.upload(other.owner, other.id, "foreign");
     expect(code(await add(foreign.key))).toBe("files.errors.key-unknown");
-    const avatar = await files
-      .upload(workspace.owner, workspace.id, "png", "image/png", "avatars")
+    const logo = await files
+      .upload(workspace.owner, workspace.id, "png", "image/png", "logos")
       .catch(() => null);
-    // An avatar's key is not a `files` object (it may even be refused as not a PNG).
-    if (avatar)
-      expect(code(await add(avatar.key))).toBe("files.errors.key-unknown");
+    // A logo's key is not a `files` object (it may even be refused as not a PNG).
+    if (logo)
+      expect(code(await add(logo.key))).toBe("files.errors.key-unknown");
     expect(code(await add("not-a-key"))).toBe("files.errors.key-unknown");
     expect(code(await add(crypto.randomUUID()))).toBe(
       "files.errors.key-unknown",

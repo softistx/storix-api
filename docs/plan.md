@@ -177,7 +177,7 @@ Rules that follow from the model:
 | Kind | Accepts | Max bytes | Sizes | Notes |
 | --- | --- | --- | --- | --- |
 | `files` | any type (needs UP-1) | 95 MiB (Q1) | `thumb`, `preview`, `square`, `portrait`, `story`, `landscape` | sniffed where a signature is known; a type outside the inline-safe list is served as `attachment` |
-| `avatars` | JPEG, PNG, WebP | 10 MiB | `s`, `m` | account and workspace pictures, `keepOriginal: false` |
+| `logos` | JPEG, PNG, WebP | 1 MiB | none | a workspace's logo, stored as sent, outside the quota |
 
 - `cacheControl: 'private, no-cache'` on `files`: a reader can lose access (a revoked grant, a
   revoked link), so every use revalidates, `authorizeRead` runs, and an unchanged file costs a

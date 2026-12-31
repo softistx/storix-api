@@ -3,16 +3,9 @@ import {
   MEDIA_SIGNATURES,
   type MediaUploadIntent,
 } from "@softistx/alxia-media";
-import { withImageRendition } from "@softistx/alxia-media/image";
 import { memberActor } from "@/core/audit";
 import { hasRoom, workspacesMongo } from "@/core/workspaces";
-import {
-  accessOf,
-  authorizeAvatarWrite,
-  authorizeFileRead,
-  authorizeRead,
-  authorizeWrite,
-} from "./storage.access";
+import { accessOf, authorizeFileRead, authorizeWrite } from "./storage.access";
 import type { MediaRequires } from "./storage.context";
 import type { FileReader } from "./storage.keys";
 import type { UploadLimit } from "./storage.limit";
@@ -33,7 +26,6 @@ export const FILES_SIZES = [
   "story",
   "landscape",
 ] as const;
-export const AVATARS_MAX_BYTES = 10 * MIB;
 export const LOGOS_MAX_BYTES = MIB;
 // Whether an upload of this declared type has its first bytes checked.
 export const sniffable = (type: string): boolean =>
@@ -42,10 +34,9 @@ export const sniffable = (type: string): boolean =>
 // The kinds (plan §3.4). `files` takes any type: known signatures are sniffed
 // and a type outside the inline-safe list is served as an attachment.
 // Every use revalidates (`private, no-cache`): a reader can lose access.
-// Only `files` is counted against the quota: an avatar or a logo is not
-// recorded as a file and weighs at most 10 MiB, a logo 1 MiB. `logos` are
-// workspaces' pictures (storage.logos.ts); the storage sweep removes the ones
-// no workspace shows (src/scripts/storage-sweep.logos.ts).
+// Only `files` is counted against the quota: a logo is not recorded as a file
+// and weighs at most 1 MiB. `logos` are workspaces' pictures
+// (storage.logos.ts); the storage sweep removes the ones no workspace shows (src/scripts/storage-sweep.logos.ts).
 // `files` names its sizes (`thumb`, `preview` and the four crops) and the worker writes them
 // (src/modules/files/services/renditions.service.ts): @softistx/alxia-media serves
 // `GET /media/files/<key>/<size>` once one is stored, a 404 before.
@@ -74,10 +65,7 @@ export function mediaKinds(options: {
       target: { type: "WORKSPACE", id: workspaceId },
     };
   };
-  const scan = (
-    onUnavailable: "accept" | "refuse" | "member",
-    recorded = false,
-  ) =>
+  const scan = (onUnavailable: "refuse" | "member", recorded = false) =>
     scanOption<MediaRequires>(options.scanning, {
       // Only a signed-in member may send a file the scanner has not seen.
       onUnavailable:
@@ -89,10 +77,6 @@ export function mediaKinds(options: {
     });
   const write = async (ctx: MediaRequires) =>
     options.available ? authorizeWrite(ctx) : { code: "unavailable" };
-  const read = async (ctx: MediaRequires) =>
-    options.available ? authorizeRead(ctx) : { code: "unavailable" };
-  const writeAvatar = async (ctx: MediaRequires) =>
-    options.available ? authorizeAvatarWrite(ctx) : { code: "unavailable" };
   const writeLogo = async (ctx: MediaRequires) =>
     options.available ? authorizeLogoWrite(ctx) : { code: "unavailable" };
   const readLogo = async (ctx: MediaRequires, key: string) =>
@@ -135,24 +119,6 @@ export function mediaKinds(options: {
       quota,
       cacheControl: "private, no-cache",
       ...scan("member", true),
-    }),
-    // Not recorded: no node, no sweep, no quota (storix-api#94). Do not mount
-    // this kind until a slice records avatars (or sweeps and counts them);
-    // storage.media.spec.ts, services/files.add.refusals.service.spec.ts and
-    // storage.access.ts still use it, so it stays mounted for now.
-    defineMediaKind<MediaRequires>({
-      name: "avatars",
-      accept: ["image/jpeg", "image/png", "image/webp"],
-      maxBytes: AVATARS_MAX_BYTES,
-      authorizeWrite: writeAvatar,
-      authorizeRead: read,
-      throttle,
-      cacheControl: "private, no-cache",
-      keepOriginal: false,
-      // Re-encoded, the original not kept: accepted while the scanner is down.
-      ...scan("accept"),
-      // Sizes are named by their side in pixels: 64 (small) and 256 (medium).
-      ...withImageRendition({ sizes: [256, 64], minSide: 64 }),
     }),
     defineMediaKind<MediaRequires>({
       name: "logos",

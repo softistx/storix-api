@@ -76,24 +76,6 @@ export async function authorizeWrite(ctx: MediaRequires) {
   return access.suspended ? suspendedDenial : true;
 }
 
-// Uploads of a kind that is not recorded as files (avatars): who may read it,
-// outside a suspended workspace.
-export async function authorizeAvatarWrite(ctx: MediaRequires) {
-  if (ctx.client) return noScope;
-  const access = await accessOf(ctx);
-  if (!access.ok) return access.denial;
-  return access.suspended ? suspendedDenial : true;
-}
-
-// Reads of a kind that is not recorded as files (avatars): a member of the
-// workspace; the key's own workspace is the prefix, so another workspace's key
-// is a missing object. No client app reaches them.
-export async function authorizeRead(ctx: MediaRequires) {
-  if (ctx.client) return noScope;
-  const access = await accessOf(ctx);
-  return access.ok ? true : access.denial;
-}
-
 // Reads of `files`: a member of the workspace, and a key some node the
 // caller owns or reads through a share holds (the check is `files`'s, passed in: storage.keys.ts). An
 // object nobody recorded, another member's file and a missing key are one 404.

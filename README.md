@@ -44,7 +44,7 @@ curl localhost:3000/health
 | Path                            | Holds                                                               |
 | ------------------------------- | ------------------------------------------------------------------- |
 | `src/core/`                     | the kernel: `workspaces`, `members`, `invitations`, `audit`, `access`, `identity`, `translations`, `storage`, `system` |
-| `src/core/storage/`             | `/media`: `@softistx/alxia-media` over one private S3 bucket (`files`, `avatars`, `logos` kinds) |
+| `src/core/storage/`             | `/media`: `@softistx/alxia-media` over one private S3 bucket (`files`, `logos` kinds) |
 | `src/modules/teams/`            | a workspace's teams                                                  |
 | `src/modules/nodes/`            | the folder tree: each member's root, create, rename, move, `node` and `nodes` (filter, sort, cursor) |
 | `src/modules/files/`            | files: `addFile`, `copyNodes`, `updateFile`, `setFocalPoint`, `setStarred`, `openFile` (`blobs`, `stars`, `recents`) |
@@ -165,7 +165,6 @@ curl -s localhost:3000/media/files/<key> \
 | Kind      | Accepts                  | Limit   | Stored as                                  |
 | --------- | ------------------------ | ------- | ------------------------------------------ |
 | `files`   | any type                 | 95 MiB  | as sent; a type outside the inline-safe list is served as a download; JPEG, PNG, WebP and PDF also get `thumb` (320 px) and `preview` (1600 px) WebP renditions from the worker, and pictures four JPEG crops centred on the focal point (`square`, `portrait`, `story`, `landscape`) |
-| `avatars` | JPEG, PNG and WebP       | 10 MiB  | only its 64 and 256 px squares (EXIF dropped) |
 | `logos`   | JPEG, PNG and WebP       | 1 MiB   | as sent; a workspace's logo, outside the quota |
 
 - **Storage settings**: `S3_BUCKET`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` (and `S3_ENDPOINT`, `S3_REGION`), set together;

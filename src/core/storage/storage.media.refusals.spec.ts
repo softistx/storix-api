@@ -10,12 +10,12 @@ describe("/media on SeaweedFS: refusals", () => {
     const empty = await m.put(ws.owner, ws.id, "");
     expect(empty.status).toBe(400);
     expect(await m.codeOf(empty)).toBe("storage.errors.empty");
-    const big = await m.call(ws.owner, ws.id, "/media/avatars", {
+    const big = await m.call(ws.owner, ws.id, "/media/logos", {
       method: "PUT",
       body: "x",
       headers: {
         "content-type": "image/png",
-        "content-length": String(11 * 1024 * 1024),
+        "content-length": String(2 * 1024 * 1024),
       },
     });
     expect(big.status).toBe(413);
@@ -23,12 +23,12 @@ describe("/media on SeaweedFS: refusals", () => {
       errors: { extensions: { code: string; params: { limitMib: number } } }[];
     };
     expect(body.errors[0]?.extensions.code).toBe("storage.errors.too-large");
-    expect(body.errors[0]?.extensions.params.limitMib).toBe(10);
+    expect(body.errors[0]?.extensions.params.limitMib).toBe(1);
   });
 
-  test("avatars refuse a type outside JPEG, PNG and WebP", async () => {
+  test("logos refuse a type outside JPEG, PNG and WebP", async () => {
     const ws = m.state.wsA;
-    const res = await m.put(ws.owner, ws.id, text, "text/plain", "avatars");
+    const res = await m.put(ws.owner, ws.id, text, "text/plain", "logos");
     expect(res.status).toBe(415);
     expect(await m.codeOf(res)).toBe("storage.errors.unsupported-type");
   });
