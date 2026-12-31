@@ -69,7 +69,8 @@ export async function setFocalPoint(
 
 // The other nodes of the blob that sit in the same tree (copies the caller's
 // role reaches): silent, as the worker's statuses. A copy another member holds
-// is theirs: the caller has no role on it, so it keeps its point.
+// is theirs: the caller has no role on it, so it keeps its point. A trashed
+// copy keeps its point too: it comes back as it left.
 async function followFocal(
   mongo: FilesMongo,
   source: NodeDoc,
@@ -81,6 +82,7 @@ async function followFocal(
       _id: { $ne: source._id },
       ownerId: source.ownerId,
       spaceId: source.spaceId,
+      trashedAt: null,
     },
     change,
     { audit: false },
