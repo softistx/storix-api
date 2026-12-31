@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { ObjectId } from "mongodb";
 import { tenancy } from "@/config/tenancy";
 import { workspacesMongo } from "@/core/workspaces";
 import { failDeleteOn } from "../../../../test/fail-delete";
@@ -51,6 +52,61 @@ describe("version retention", () => {
     const report = await retainVersions(a.mongo, core(), a.id, {});
     expect(report.removed).toBe(0);
     expect(await a.versions(file.id)).toHaveLength(1);
+  });
+
+  test("files that cannot be settled never fill a run, the oldest goes first", async () => {
+    const a = await versionsArea(files);
+    const older = await a.add("a.txt", "v1");
+    const newer = await a.add("b.txt", "w1");
+    for (const file of [older, newer]) await a.push(file.id, `${file.name}2`);
+    const days = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const rows = a.mongo.db.versions.raw;
+    await rows.updateMany(
+      { blobKey: older.key },
+      { $set: { createdAt: days(300) } },
+    );
+    await rows.updateMany(
+      { blobKey: newer.key },
+      { $set: { createdAt: days(200) } },
+    );
+    // Old rows of files that are gone, have no owner, or whose only old version
+    // is the current one.
+    const template = await rows.findOne({ blobKey: older.key });
+    const stuck = async (n: number, node?: Record<string, unknown>) => {
+      for (let i = 0; i < n; i += 1) {
+        const fileId = new ObjectId();
+        const current = new ObjectId();
+        await rows.insertMany(
+          [1, 2].map((number) => ({
+            ...template,
+            _id: number === 2 ? current : new ObjectId(),
+            fileId,
+            number,
+            createdAt: days(number === 2 ? 900 : 1),
+          })) as never,
+        );
+        if (node) {
+          await a.mongo.db.nodes.raw.insertOne({
+            _id: fileId,
+            type: "FILE",
+            name: `stuck-${fileId}`,
+            parentId: new ObjectId(),
+            currentVersionId: current,
+            ...node,
+          } as never);
+        }
+      }
+    };
+    await stuck(10);
+    await stuck(10, { ownerId: null, spaceId: "space" });
+    await stuck(10, { ownerId: "someone" });
+    const report = await retainVersions(a.mongo, core(), a.id, {
+      days: 90,
+      files: 1,
+    });
+    expect(report).toEqual({ files: 1, removed: 1, failed: 0 });
+    expect(await a.versions(older.id)).toHaveLength(1);
+    expect(await a.versions(newer.id)).toHaveLength(2);
   });
 
   test("a file that fails is counted and logged, and the next files are still settled", async () => {

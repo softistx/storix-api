@@ -389,26 +389,57 @@ export interface RetentionReport {
   failed: number;
 }
 
-// The files that have a version to drop: more than one version, and either
-// more than `max` of them or one older than `days` (a lone version is the
-// current one).
-async function candidates(mongo: FilesMongo, cutoff: Date, max: number) {
+// The files that have a version to drop: more than `max` versions, or one
+// older than `days` that is not the current one. Only files that can be
+// settled are taken (an owner, whose tree is locked, and a current version),
+// the oldest version first, so that none fills the window of a run for good.
+async function candidates(
+  mongo: FilesMongo,
+  input: { cutoff: Date; max: number; limit: number },
+) {
+  const old = {
+    $filter: {
+      input: "$rows",
+      cond: { $ne: ["$$this.id", "$node.currentVersionId"] },
+    },
+  };
   const found = await mongo.db.versions.raw
     .aggregate<{ _id: NodeDoc["_id"] }>([
       {
         $group: {
           _id: "$fileId",
           n: { $sum: 1 },
-          oldest: { $min: "$createdAt" },
+          rows: { $push: { id: "$_id", at: "$createdAt" } },
+        },
+      },
+      { $match: { n: { $gt: 1 } } },
+      {
+        $lookup: {
+          from: "nodes",
+          localField: "_id",
+          foreignField: "_id",
+          as: "node",
+        },
+      },
+      { $unwind: "$node" },
+      {
+        $match: {
+          "node.ownerId": { $type: "string" },
+          "node.currentVersionId": { $type: "objectId" },
+        },
+      },
+      {
+        $addFields: {
+          oldest: { $min: { $map: { input: old, in: "$$this.at" } } },
         },
       },
       {
         $match: {
-          n: { $gt: 1 },
-          $or: [{ n: { $gt: max } }, { oldest: { $lt: cutoff } }],
+          $or: [{ n: { $gt: input.max } }, { oldest: { $lt: input.cutoff } }],
         },
       },
-      { $limit: FILES_PER_RUN },
+      { $sort: { oldest: 1, _id: 1 } },
+      { $limit: input.limit },
     ])
     .toArray();
   return found.map((row) => row._id);
@@ -433,8 +464,8 @@ export async function retainVersions(
   const now = (options.now ?? (() => new Date()))();
   const cutoff = new Date(now.getTime() - days * DAY_MS);
   const report: RetentionReport = { files: 0, removed: 0, failed: 0 };
-  const ids = await candidates(mongo, cutoff, max);
-  for (const fileId of ids.slice(0, options.files ?? ids.length)) {
+  const limit = options.files ?? FILES_PER_RUN;
+  for (const fileId of await candidates(mongo, { cutoff, max, limit })) {
     try {
       const node = await mongo.db.nodes.findFirst({ _id: fileId });
       if (!node?.ownerId) continue;
