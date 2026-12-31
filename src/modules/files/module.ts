@@ -11,6 +11,7 @@ import { nodesNamesNfc } from "./migrations/2026-12-22-nodes-names-nfc.migration
 import { blobsTextIndex } from "./migrations/2026-12-23-blobs-text-index.migration";
 import { blobsAiIndex } from "./migrations/2026-12-31-blobs-ai-index.migration";
 import { blobsScanIndexes } from "./migrations/2027-01-10-blobs-scan-indexes.migration";
+import { versionsBackfill } from "./migrations/2027-01-11-versions-backfill.migration";
 import {
   aiUsage,
   blobs,
@@ -44,6 +45,7 @@ export const filesModule = defineModule({
     blobsTextIndex,
     blobsAiIndex,
     blobsScanIndexes,
+    versionsBackfill,
   ],
   collections: {
     blobs,

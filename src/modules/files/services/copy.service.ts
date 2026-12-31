@@ -15,6 +15,7 @@ import {
 import { copyTooLarge } from "../files.errors";
 import type { FilesMongo } from "../models";
 import { type CopyLimits, copyBlocker, copyOverflow } from "../rules";
+import { makeFirstVersion } from "./versions.service";
 
 // The most nodes one copy makes: a copied folder and everything under it.
 export const MAX_COPY_NODES = 5_000;
@@ -100,7 +101,8 @@ async function checkedBelow(
   return below;
 }
 
-// The copies share the blobs: each key is held once more per copy. The
+// The copies share the blobs: each key is held twice more per copy, by the
+// copied node and by its version 1, as an upload does. The
 // workspace holds no more bytes (a shared blob counts once) and as many more
 // files as there are copies of files.
 async function holdCopiedBlobs(
@@ -111,7 +113,7 @@ async function holdCopiedBlobs(
 ): Promise<void> {
   let copiedFiles = 0;
   for (const [key, count] of refs) {
-    await tx.db.blobs.updateMany({ key }, { $inc: { refs: count } });
+    await tx.db.blobs.updateMany({ key }, { $inc: { refs: count * 2 } });
     copiedFiles += count;
   }
   if (copiedFiles > 0) {
@@ -181,7 +183,7 @@ async function makeCopy(
   parent: NodeDoc,
   accountId: string,
 ): Promise<NodeDoc> {
-  return tx.db.nodes.as(accountId).create({
+  const copy = await tx.db.nodes.as(accountId).create({
     type: node.type,
     name,
     parentId: parent._id,
@@ -205,4 +207,7 @@ async function makeCopy(
       }),
     }),
   });
+  // Its version 1 at once, so that reading a file's versions writes nothing.
+  // The hold of that row is taken with the node's (`holdCopiedBlobs`).
+  return copy.blobKey ? makeFirstVersion(tx, copy, accountId) : copy;
 }

@@ -35,11 +35,12 @@ import { accounted } from "./accounting.service";
 import { KeyRecorded, recordBlob, releaseBlob } from "./blob.service";
 import { enqueue, enqueueExtraction } from "./enqueue.service";
 
-// The row for the blob a file holds now, as its version 1, made in the caller's transaction. A file that
-// `addFile` recorded gets it at once; a file recorded before versions existed,
-// or a copy, gets it here the first time a version is read or changed. The
-// blob's `refs` is the caller's: `addFile` creates the blob already held by
-// the row; `ensureVersions` raises it.
+// The row for the blob a file holds now, as its version 1, made in the
+// caller's transaction. `addFile` and a copy make it with the file; a file
+// recorded before versions existed got it from the `versions-backfill`
+// migration, or gets it from `ensureVersions`. The blob's `refs` is the
+// caller's: `addFile` and `copyNodes` take the row's hold with the node's;
+// `ensureVersions` raises it.
 export async function makeFirstVersion(
   tx: FilesMongo,
   node: NodeDoc,
@@ -62,14 +63,18 @@ export async function makeFirstVersion(
   return { ...node, currentVersionId: row._id };
 }
 
-// The file with a current version: a file made before versions existed gets
-// its version 1 holding the blob it has, and that blob one more hold.
+// The file with a current version: one that has none gets its version 1
+// holding the blob it has, and that blob one more hold. Only the writes call
+// it, and it stays beside the backfill migration: a deploy migrates while the
+// old API still serves, so a copy made between the migration and the switch has
+// no version row. Without it, a new version would release a blob still held.
 export async function ensureVersions(
   tx: FilesMongo,
   node: NodeDoc,
 ): Promise<NodeDoc> {
   if (node.currentVersionId || !node.blobKey) return node;
-  const made = await makeFirstVersion(tx, node, node.ownerId ?? "");
+  const createdBy = node.ownerId ?? node.createdBy ?? "";
+  const made = await makeFirstVersion(tx, node, createdBy);
   await tx.db.blobs.updateMany({ key: node.blobKey }, { $inc: { refs: 1 } });
   return made;
 }
@@ -176,8 +181,8 @@ async function versionOf(tx: FilesMongo, node: NodeDoc, versionId: string) {
 }
 
 // The versions of a file of the caller's tree, newest first, and the id of the
-// current one. A file recorded before versions existed (or a copy) gets its
-// version 1 here, once.
+// current one. It writes nothing: every file has its version 1 from its upload,
+// its copy or the backfill migration.
 export async function listVersions(
   mongo: FilesMongo,
   input: { id: string; accountId: Who },
@@ -190,18 +195,11 @@ export async function listVersions(
   );
   if (node.type !== "FILE") throw notAFile();
   if (node.trashedAt) throw nodeNotFound();
-  const current = node.currentVersionId
-    ? node
-    : await mongo.transaction(async (tx) => {
-        await lockTreesOf(nodesMongo(tx), [input.id]);
-        const fresh = await liveFile(tx, input.id, input.accountId, "VIEWER");
-        return ensureVersions(tx, fresh);
-      });
   const rows = await mongo.db.versions.findMany({
     filter: { fileId: node._id },
     sort: { number: -1 },
   });
-  return { rows, currentId: current.currentVersionId?.toHexString() ?? null };
+  return { rows, currentId: node.currentVersionId?.toHexString() ?? null };
 }
 
 // Puts an uploaded object (the key `PUT /media/files` answered) into a file as
