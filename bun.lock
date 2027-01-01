@@ -25,7 +25,7 @@
         "@softistx/alxia-operators": "^0.4.1",
         "@softistx/alxia-redis": "^0.11.1",
         "@softistx/alxia-tenancy": "^0.8.3",
-        "@softistx/backup": "^0.11.1",
+        "@softistx/backup": "^0.11.2",
         "@softistx/graphql-client": "^0.13.2",
         "@softistx/graphql-scalars": "^0.8.1",
         "@softistx/graphql-validation": "^0.12.0",
@@ -343,7 +343,7 @@
 
     "@softistx/alxia-tenancy": ["@softistx/alxia-tenancy@0.8.3", "", { "peerDependencies": { "@softistx/alxia-modules": "^0.6.2", "@softistx/mongo": ">=0.27.0 <1", "mongodb": ">=7.7.0 <9", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-msGIdzYiZouEeRx76xtebif533FRiaLkXz7uiRpjwLA/fDKdv07RinjRUMYhnlJoPCfFDEf7c0A1oxEVI5vuIA=="],
 
-    "@softistx/backup": ["@softistx/backup@0.11.1", "", { "dependencies": { "age-encryption": "~0.4.0" }, "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-Zkrh1aQt049aPRYrXtNQYhhzOsuBTCBpI4SY/7ffbi8gGKQ1HQwxOk+5UPSx2rXrWf8kjILuxz/R3Esg1pTCOQ=="],
+    "@softistx/backup": ["@softistx/backup@0.11.2", "", { "dependencies": { "age-encryption": "~0.4.0" }, "peerDependencies": { "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-F3nVSC9Vq8yHhbczAQSGLL458TlTVndKSYy7r9sOaFxK7bjadVLqLdCCJH1WtWr+Z+XUxWc6gOFqGp4FVRbkEw=="],
 
     "@softistx/graphql-client": ["@softistx/graphql-client@0.13.2", "", { "dependencies": { "@graphql-typed-document-node/core": "^3.3.0", "@nxgt/httpyz": "^0.5.0" }, "peerDependencies": { "@types/react": "^19.0.0", "graphql": "^16.11.0 || ^17.0.0", "react": "^19.0.0", "typescript": "^6.0.3 || ^7.0.0" }, "optionalPeers": ["@types/react", "react"] }, "sha512-OirxaxTa1WB+lJ3QQUI2n3b2nEcx8lV13BiQajS41qtiZtZ+QY1EfWT+BCXfYJ0P0aiv3ntmnVwgqx2dTzRjZg=="],
 

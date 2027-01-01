@@ -60,7 +60,7 @@
     "@softistx/alxia-operators": "^0.4.1",
     "@softistx/alxia-redis": "^0.11.1",
     "@softistx/alxia-tenancy": "^0.8.3",
-    "@softistx/backup": "^0.11.1",
+    "@softistx/backup": "^0.11.2",
     "@softistx/graphql-client": "^0.13.2",
     "@softistx/graphql-scalars": "^0.8.1",
     "@softistx/graphql-validation": "^0.12.0",
