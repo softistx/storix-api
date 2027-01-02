@@ -1,5 +1,6 @@
 import { type Budget, budgetExceeded, type Usage } from "@softistx/ai-core";
 import type { FilesMongo } from "../models";
+import { AI_MAX_TOKENS } from "../rules";
 
 // A workspace's month of AI, one row per UTC month. Units are files.
 export interface AiMonth {
@@ -67,17 +68,22 @@ export function aiBudget(
   };
 }
 
+// A call that was cut reports a lower bound: its output counts as all it could
+// have written, so a month never looks cheaper than it was.
 export async function addTokens(
   mongo: FilesMongo,
   month: string,
   spent: Usage,
 ): Promise<void> {
+  const outputTokens = spent.partial
+    ? Math.max(spent.outputTokens, AI_MAX_TOKENS)
+    : spent.outputTokens;
   await mongo.db.aiUsage.raw.updateOne(
     { month },
     {
       $inc: {
         inputTokens: spent.inputTokens,
-        outputTokens: spent.outputTokens,
+        outputTokens,
       },
     },
   );

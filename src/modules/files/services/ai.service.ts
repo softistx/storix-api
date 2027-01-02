@@ -1,4 +1,9 @@
-import { AiError, generateObject, type ModelAdapter } from "@softistx/ai-core";
+import {
+  AiError,
+  errorUsage,
+  generateObject,
+  type ModelAdapter,
+} from "@softistx/ai-core";
 import { isMediaKey, type MediaBucket } from "@softistx/alxia-media";
 import { ImageError } from "@softistx/image";
 import { type Handler, JobError } from "@softistx/redis";
@@ -53,7 +58,7 @@ async function analyse(
   try {
     answer = await ask(deps.model, images);
   } catch (error) {
-    const spent = error instanceof AiError ? error.usage : undefined;
+    const spent = errorUsage(error);
     await reservation.record(spent ? 1 : 0);
     if (spent) await addTokens(mongo, month, spent);
     throw error;

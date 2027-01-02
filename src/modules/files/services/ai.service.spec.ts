@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { AiError } from "@softistx/ai-core";
-import { fakeModel } from "@softistx/ai-testing";
+import { type FakeModel, fakeModel } from "@softistx/ai-testing";
 import { ObjectId } from "mongodb";
 import { ANSWER, aiArea, answering, USAGE } from "../../../../test/ai.harness";
 import { field } from "../../../../test/files.area";
 import { filesWorld } from "../../../../test/files.harness";
 import { smallPdf } from "../../../../test/pdf.fixture";
 import { SEARCH } from "../../../../test/search.harness";
+import { AI_MAX_TOKENS } from "../rules";
 import { monthOf } from "../utils";
 import { aiMonth } from "./ai.budget.service";
 import { queueUnanalysed } from "./ai.requeue.service";
@@ -170,6 +171,29 @@ describe("the AI reading of a file", () => {
     ]);
     await expect(a.run(file.key, model)).rejects.toThrow("overloaded");
     expect((await month(a)).files).toBe(0);
+    expect(await aiAt(a, file.key)).toBeUndefined();
+  });
+
+  test("a call cut midway counts the file and all its output", async () => {
+    const a = await area();
+    const file = await a.picture("cut.png");
+    const model: FakeModel = {
+      ...answering(),
+      async *stream() {
+        yield {
+          type: "usage",
+          usage: { ...USAGE, outputTokens: 3, partial: true },
+        };
+        throw new AiError("MODEL_ERROR", "connection lost");
+      },
+    };
+    await expect(a.run(file.key, model)).rejects.toThrow("connection lost");
+    expect(await month(a)).toEqual({
+      files: 1,
+      inputTokens: USAGE.inputTokens,
+      outputTokens: AI_MAX_TOKENS,
+    });
+    // Still unread: the queue tries again.
     expect(await aiAt(a, file.key)).toBeUndefined();
   });
 
